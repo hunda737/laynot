@@ -5,8 +5,9 @@ import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect,
 
 import { AdBanner } from '@/components/AdBanner';
 import { Avatar } from '@/components/Avatar';
-import { CategoryTile } from '@/components/CategoryTile';
+import { CategoryTile, SketchCard } from '@/components/CategoryTile';
 import { GamesPreview } from '@/components/games/GamesPreview';
+import { ModeSketch } from '@/components/ModeSketch';
 import { FadeInUp, PressableScale, useCountUp } from '@/components/motion';
 import { Hearts } from '@/components/status';
 import { Badge, Button, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
@@ -20,7 +21,7 @@ import { dailyNumber, dayKey, formatCountdown, msUntilNextDay } from '@/lib/cloc
 import { DAILY_COUNT } from '@/lib/daily';
 import { effectiveStreak, streakAtRisk } from '@/lib/streak';
 import { useGame } from '@/store/useGameStore';
-import { modeColors, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 const QUESTION_COUNT = QUESTIONS.reduce<Partial<Record<CategoryId, number>>>((counts, q) => {
@@ -344,53 +345,45 @@ export default function Home() {
       <FadeInUp index={5} style={{ gap: space.md }}>
         <SectionHeader title={t('home.friendsTitle')} />
         <View style={styles.pair}>
-          <HeroCard color={modeColors.duel} pattern="rings" onPress={() => router.push('/duels')} style={styles.mode}>
-            <View style={styles.modeTop}>
-              <Icon name="flash" size={26} color={colors.onAccent} />
-              {yourTurn > 0 && <Badge label={t('duel.yourTurnCount', { n: yourTurn })} bg={colors.onAccent} fg={modeColors.duel} />}
-            </View>
-            <Txt variant="heading" tone="onAccent">
-              {t('duel.title')}
-            </Txt>
-            <Txt variant="small" tone="onAccent" numberOfLines={3} style={{ opacity: 0.88 }}>
-              {t('duel.home')}
-            </Txt>
-          </HeroCard>
-          <HeroCard color={modeColors.live} pattern="rings" onPress={() => router.push('/live')} style={styles.mode}>
-            <View style={styles.modeTop}>
-              <Icon name="people" size={26} color={colors.onAccent} />
-            </View>
-            <Txt variant="heading" tone="onAccent">
-              {t('live.title')}
-            </Txt>
-            <Txt variant="small" tone="onAccent" numberOfLines={3} style={{ opacity: 0.88 }}>
-              {t('live.home')}
-            </Txt>
-          </HeroCard>
+          <SketchCard
+            sketch={<ModeSketch kind="duel" color={colors.primaryStrong} bg={colors.bg} />}
+            icon="flash"
+            title={t('duel.title')}
+            caption={t('duel.home')}
+            captionLines={3}
+            badge={yourTurn > 0 && <Badge label={t('duel.yourTurnCount', { n: yourTurn })} bg={colors.primaryStrong} fg={colors.onAccent} />}
+            onPress={() => router.push('/duels')}
+            style={styles.mode}
+          />
+          <SketchCard
+            sketch={<ModeSketch kind="live" color={colors.primaryStrong} bg={colors.bg} />}
+            icon="people"
+            title={t('live.title')}
+            caption={t('live.home')}
+            captionLines={3}
+            onPress={() => router.push('/live')}
+            style={styles.mode}
+          />
         </View>
       </FadeInUp>
 
       {FEATURED && (
         <FadeInUp index={6} style={{ gap: space.md }}>
           <SectionHeader title={t('home.featured')} actionLabel={t('common.seeAll')} onAction={() => router.push('/street')} />
-          <HeroCard
-            color={FEATURED.color}
-            watermark="mic"
+          <SketchCard
+            sketch={<ModeSketch kind="street" color={colors.primaryStrong} bg={colors.bg} wide />}
+            icon="mic"
+            title={L(FEATURED.title)}
+            caption={`${t('home.streetTitle')} · ${L(FEATURED.location)} · ${t('street.asked', { n: FEATURED.peopleAsked })}`}
+            captionLines={2}
+            footer={
+              !streetResults[FEATURED.id] && (
+                <Badge label={t('street.new').toUpperCase()} bg={colors.primaryStrong} fg={colors.onAccent} />
+              )
+            }
             onPress={() => router.push({ pathname: '/street/[episode]', params: { episode: FEATURED.id } })}
-          >
-            <View style={styles.modeTop}>
-              <Txt variant="tiny" tone="onAccent">
-                {t('home.streetTitle').toUpperCase()}
-              </Txt>
-              {!streetResults[FEATURED.id] && <Badge label={t('street.new').toUpperCase()} bg={colors.onAccent} fg={FEATURED.color} />}
-            </View>
-            <Txt variant="title" tone="onAccent" numberOfLines={2}>
-              {L(FEATURED.title)}
-            </Txt>
-            <Txt variant="small" tone="onAccent" style={{ opacity: 0.88 }} numberOfLines={1}>
-              {L(FEATURED.location)} · {t('street.asked', { n: FEATURED.peopleAsked })}
-            </Txt>
-          </HeroCard>
+            style={styles.featured}
+          />
         </FadeInUp>
       )}
 
@@ -449,5 +442,5 @@ const styles = StyleSheet.create({
   tiles: { paddingHorizontal: space.lg, gap: space.md },
   pair: { flexDirection: 'row', gap: space.md },
   mode: { flex: 1, minHeight: 168 },
-  modeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  featured: { minHeight: 140, gap: space.lg },
 });

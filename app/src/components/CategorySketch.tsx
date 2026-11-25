@@ -1,19 +1,8 @@
-import { useId, type ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
+import type { ReactElement } from 'react';
+import { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
 import type { CategoryId } from '@/data/questions';
-
-/** How strongly the sketches show: softened so they sit behind the tile's text. */
-const SKETCH_OPACITY = 0.7;
-
-type Point = [number, number];
-
-const toPoints = (list: Point[]) => list.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
-const polar = (cx: number, cy: number, r: number, deg: number): Point => [
-  cx + r * Math.cos((deg * Math.PI) / 180),
-  cy + r * Math.sin((deg * Math.PI) / 180),
-];
+import { polar, SketchLayer, toPoints, type Point, type SketchDraw } from './sketch';
 
 /** Longitude/latitude to sketch space: Ethiopia large in the top-right, running off the top and right. */
 const MAP_SCALE = 5.6;
@@ -331,10 +320,7 @@ function Book({ color }: { color: string }) {
 }
 
 /** Each category's drawing, and the shape its shading is clipped to, if it has one. */
-const SKETCHES: Record<
-  CategoryId,
-  { clip?: ReactElement; Draw: (props: { color: string; clipId: string }) => ReactElement }
-> = {
+const SKETCHES: Record<CategoryId, { clip?: ReactElement; Draw: SketchDraw }> = {
   ethiopia: { clip: <Polygon points={toPoints(ETHIOPIA)} />, Draw: EthiopiaMap },
   geography: { Draw: Globe },
   football: { clip: <Circle cx={78} cy={30} r={33} />, Draw: Ball },
@@ -345,41 +331,8 @@ const SKETCHES: Record<
   books: { Draw: Book },
 };
 
-/**
- * The sketch layers of a category tile, filling it from behind: the drawing in `color`, anchored
- * top-right and running off the edges, then a fade into `bg` at the bottom so the text reads cleanly.
- */
+/** A category's sketch, filling its tile from behind (see `SketchLayer`). */
 export function CategorySketch({ id, color, bg }: { id: CategoryId; color: string; bg: string }) {
-  const uid = useId().replace(/:/g, '');
-  const clipId = `sketchClip${uid}`;
-  const fadeId = `sketchFade${uid}`;
   const { clip, Draw } = SKETCHES[id];
-  return (
-    <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="xMaxYMin slice"
-        style={{ opacity: SKETCH_OPACITY }}
-      >
-        {clip && (
-          <Defs>
-            <ClipPath id={clipId}>{clip}</ClipPath>
-          </Defs>
-        )}
-        <Draw color={color} clipId={clipId} />
-      </Svg>
-      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0.4" stopColor={bg} stopOpacity={0} />
-            <Stop offset="0.85" stopColor={bg} stopOpacity={0.92} />
-            <Stop offset="1" stopColor={bg} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${fadeId})`} />
-      </Svg>
-    </View>
-  );
+  return <SketchLayer Draw={Draw} clip={clip} color={color} bg={bg} />;
 }

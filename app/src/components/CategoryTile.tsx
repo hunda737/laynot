@@ -46,13 +46,58 @@ export function CategoryTile({
     );
   }
 
-  // The tile sits on the page colour, so its text uses the page's text colour, with a shadow
+  return (
+    <SketchCard
+      sketch={<CategorySketch id={id} color={colors.primaryStrong} bg={colors.bg} />}
+      icon={icon}
+      title={name}
+      caption={caption}
+      badge={badge}
+      onPress={onPress}
+      style={[size === 'md' ? styles.medium : styles.grid, style]}
+    />
+  );
+}
+
+/**
+ * A page-coloured card with a thin brand edge and an ink sketch behind it: the look shared by
+ * everything you can pick (categories, games, modes, episodes). An icon chip and `badge` sit at
+ * the top, the title, caption and `footer` at the bottom. Size it with `style`.
+ */
+export function SketchCard({
+  sketch,
+  icon,
+  title,
+  caption,
+  captionLines = 1,
+  badge,
+  footer,
+  accessibilityLabel,
+  onPress,
+  style,
+}: {
+  /** The sketch layer, e.g. `<CategorySketch>` or `<ModeSketch>`. */
+  sketch: ReactNode;
+  icon: IconName;
+  title: string;
+  caption?: string;
+  captionLines?: number;
+  /** Shown in the top-right corner, e.g. a "Sponsored" badge. */
+  badge?: ReactNode;
+  /** Shown under the caption, e.g. a status pill. */
+  footer?: ReactNode;
+  accessibilityLabel?: string;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { scheme, colors } = useTheme();
+  // The card sits on the page colour, so its text uses the page's text colour, with a shadow
   // that lifts it off the sketch lines: dark on a dark page, a light halo on a light one.
   const textLift = scheme === 'dark' ? styles.liftDark : styles.liftLight;
 
   const body = (
     <>
-      <CategorySketch id={id} color={colors.primaryStrong} bg={colors.bg} />
+      {sketch}
       <View style={styles.top}>
         <View
           style={[
@@ -70,27 +115,34 @@ export function CategoryTile({
       </View>
       <View style={{ gap: 2 }}>
         <Txt variant="bodyStrong" numberOfLines={2} style={[{ fontWeight: '800', lineHeight: 20 }, textLift]}>
-          {name}
+          {title}
         </Txt>
         {caption ? (
-          <Txt variant="small" numberOfLines={1} style={[{ opacity: 0.9 }, textLift]}>
+          <Txt variant="small" numberOfLines={captionLines} style={[{ opacity: 0.9 }, textLift]}>
             {caption}
           </Txt>
         ) : null}
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </View>
     </>
   );
 
   const base = [
     styles.tile,
-    size === 'md' ? styles.medium : styles.grid,
-    // One thin edge in the card colour, the same on every tile.
+    // One thin edge in the brand colour, the same on every card.
     { backgroundColor: colors.bg, borderColor: `${colors.primaryStrong}80` },
     style,
   ];
   if (!onPress) return <View style={base}>{body}</View>;
   return (
-    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={name} style={base} scaleTo={0.95} tapHaptic>
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      style={base}
+      scaleTo={0.95}
+      tapHaptic
+    >
       {body}
     </PressableScale>
   );
@@ -107,6 +159,7 @@ const styles = StyleSheet.create({
   },
   medium: { width: 124, height: 132 },
   grid: { flexBasis: '46%', flexGrow: 1, minHeight: 132, gap: space.lg },
+  footer: { marginTop: space.xs, alignSelf: 'flex-start' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm },
   iconChip: {
     width: 42,
