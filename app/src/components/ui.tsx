@@ -1,5 +1,5 @@
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useT } from '@/i18n';
 import { goBack } from '@/services/nav';
@@ -397,12 +398,18 @@ export function HeroCard({
   pattern = 'circles',
   watermark,
   align = 'start',
+  compact,
+  glass,
   onPress,
   scrollY,
   style,
   children,
 }: {
   color: string;
+  /** Tighter padding, for a smaller card. */
+  compact?: boolean;
+  /** A glassy finish: a soft light sheen and a bright edge instead of decoration. */
+  glass?: boolean;
   pattern?: 'circles' | 'rings' | 'none';
   /** A large faint icon in the bottom-right corner. */
   watermark?: IconName;
@@ -414,6 +421,7 @@ export function HeroCard({
   children: ReactNode;
 }) {
   const { scheme } = useTheme();
+  const sheenId = `sheen${useId().replace(/:/g, '')}`;
   const drift = (factor: number) =>
     scrollY ? [{ translateY: Animated.multiply(scrollY, factor) }] : undefined;
   const ring = pattern === 'rings';
@@ -424,6 +432,20 @@ export function HeroCard({
 
   const body = (
     <>
+      {glass && (
+        <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
+          <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+            <Defs>
+              <LinearGradient id={sheenId} x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor="#ffffff" stopOpacity={0.24} />
+                <Stop offset="0.45" stopColor="#ffffff" stopOpacity={0.06} />
+                <Stop offset="1" stopColor="#000000" stopOpacity={0.12} />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100" height="100" fill={`url(#${sheenId})`} />
+          </Svg>
+        </View>
+      )}
       {pattern !== 'none' && (
         <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
           <Animated.View
@@ -442,7 +464,9 @@ export function HeroCard({
           <Icon name={watermark} size={120} color="rgba(255,255,255,0.18)" />
         </View>
       )}
-      <View style={[styles.heroBody, align === 'center' && { alignItems: 'center' }]}>{children}</View>
+      <View style={[styles.heroBody, compact && { padding: space.lg }, align === 'center' && { alignItems: 'center' }]}>
+        {children}
+      </View>
     </>
   );
 
@@ -450,6 +474,7 @@ export function HeroCard({
     styles.hero,
     { backgroundColor: color },
     scheme === 'dark' && { borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+    glass && { borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
     style,
   ];
   if (!onPress) return <View style={base}>{body}</View>;

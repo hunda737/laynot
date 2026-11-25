@@ -1,3 +1,4 @@
+import { PermanentMarker_400Regular, useFonts } from '@expo-google-fonts/permanent-marker';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
@@ -14,6 +15,9 @@ initTelegram();
 export default function RootLayout() {
   const hydrated = useHydrated();
   const { colors, scheme } = useTheme();
+  // The hand-lettered face on the Home points banner. If it fails to load, text falls back to the system font.
+  const [fontsLoaded, fontError] = useFonts({ PermanentMarker_400Regular });
+  const fontsReady = fontsLoaded || !!fontError;
 
   const navTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -30,7 +34,7 @@ export default function RootLayout() {
     };
   }, [scheme, colors]);
 
-  if (!hydrated) {
+  if (!hydrated || !fontsReady) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
         <ActivityIndicator color={colors.primary} />
