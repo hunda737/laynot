@@ -1,0 +1,168 @@
+package httpx
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"log/slog"
+	"net"
+	"net/http"
+	"runtime/debug"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/time/rate"
+)
+
+type ctxKey int
+
+const requestIDKey ctxKey = iota
+
+func RequestID(ctx context.Context) string {
+	id, _ := ctx.Value(requestIDKey).(string)
+	return id
+}
+
+// Chain applies middleware so the first one listed runs first.
+func Chain(h http.Handler, mw ...func(http.Handler) http.Handler) http.Handler {
+	for i := len(mw) - 1; i >= 0; i-- {
+		h = mw[i](h)
+	}
+	return h
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusRecorder) WriteHeader(code int) {
+	s.status = code
+	s.ResponseWriter.WriteHeader(code)
+}
+
+// Logging assigns a request id and writes one access-log line per request.
+func Logging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b := make([]byte, 8)
+		_, _ = rand.Read(b)
+		id := hex.EncodeToString(b)
+		w.Header().Set("X-Request-Id", id)
+		r = r.WithContext(context.WithValue(r.Context(), requestIDKey, id))
+
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		start := time.Now()
+		next.ServeHTTP(rec, r)
+		slog.Info("http", "id", id, "method", r.Method, "path", r.URL.Path,
+			"status", rec.status, "ms", time.Since(start).Milliseconds())
+	})
+}
+
+func Recover(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				slog.Error("panic", "id", RequestID(r.Context()), "value", v, "stack", string(debug.Stack()))
+				WriteJSON(w, http.StatusInternalServerError,
+					map[string]any{"error": &Error{Code: "internal", Message: "something went wrong"}})
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// CORS allows the listed origins (the Mini App, the Expo web dev server).
+func CORS(origins []string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			origin := r.Header.Get("Origin")
+			if origin != "" && (slices.Contains(origins, origin) || slices.Contains(origins, "*")) {
+				h := w.Header()
+				h.Set("Access-Control-Allow-Origin", origin)
+				h.Add("Vary", "Origin")
+				h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+				h.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+				h.Set("Access-Control-Max-Age", "600")
+			}
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// ClientIP is the remote address. Behind a proxy, set TRUST_PROXY and it uses the first X-Forwarded-For hop.
+func ClientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+			first, _, _ := strings.Cut(fwd, ",")
+			return strings.TrimSpace(first)
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// IPLimiter is a per-key token bucket held in memory. Good enough for a single instance;
+// the OTP limits that matter for cost are enforced in the database.
+type IPLimiter struct {
+	mu      sync.Mutex
+	buckets map[string]*bucket
+	limit   rate.Limit
+	burst   int
+}
+
+type bucket struct {
+	lim  *rate.Limiter
+	seen time.Time
+}
+
+func NewIPLimiter(perSecond float64, burst int) *IPLimiter {
+	l := &IPLimiter{buckets: map[string]*bucket{}, limit: rate.Limit(perSecond), burst: burst}
+	go l.sweep()
+	return l
+}
+
+func (l *IPLimiter) Allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b, ok := l.buckets[key]
+	if !ok {
+		b = &bucket{lim: rate.NewLimiter(l.limit, l.burst)}
+		l.buckets[key] = b
+	}
+	b.seen = time.Now()
+	return b.lim.Allow()
+}
+
+func (l *IPLimiter) sweep() {
+	for range time.Tick(5 * time.Minute) {
+		l.mu.Lock()
+		for k, b := range l.buckets {
+			if time.Since(b.seen) > 10*time.Minute {
+				delete(l.buckets, k)
+			}
+		}
+		l.mu.Unlock()
+	}
+}
+
+func RateLimit(l *IPLimiter, trustProxy bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !l.Allow(ClientIP(r, trustProxy)) {
+				WriteJSON(w, http.StatusTooManyRequests,
+					map[string]any{"error": TooMany("too many requests, slow down")})
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}

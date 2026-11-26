@@ -1,0 +1,468 @@
+package question
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"laynot/backend/internal/auth"
+	"laynot/backend/internal/db"
+	"laynot/backend/internal/httpx"
+)
+
+type Service struct {
+	pool  *pgxpool.Pool
+	tz    *time.Location
+	now   func() time.Time
+	limit time.Duration // time allowed per daily question
+	grace time.Duration // extra allowance for network delay before an answer counts as a timeout
+}
+
+func NewService(pool *pgxpool.Pool, tz *time.Location) *Service {
+	return &Service{pool: pool, tz: tz, now: time.Now, limit: QuestionTime, grace: AnswerGrace}
+}
+
+var errNotFound = httpx.NotFound("question not found")
+
+// --- Player ----------------------------------------------------------------------------------
+
+func (s *Service) Categories(ctx context.Context) ([]Category, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, sort_order, icon, name FROM categories ORDER BY sort_order`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Category{}
+	for rows.Next() {
+		var c Category
+		var name []byte
+		if err := rows.Scan(&c.ID, &c.SortOrder, &c.Icon, &name); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(name, &c.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// Practice returns published questions for the unranked modes. Today's Daily Challenge questions
+// are left out so practice can't leak them.
+func (s *Service) Practice(ctx context.Context, category, level string, n int) ([]PlayQuestion, error) {
+	if n < 1 || n > 20 {
+		return nil, httpx.BadRequest("n_invalid", "n must be 1 to 20")
+	}
+	if level == "" {
+		level = "mixed"
+	}
+	if level != "mixed" && !contains(Difficulties, level) {
+		return nil, httpx.BadRequest("level_invalid", "level must be easy, medium, hard or mixed")
+	}
+	set, err := s.dailySet(ctx, s.Today())
+	if err != nil {
+		return nil, err
+	}
+	exclude := make([]string, len(set))
+	for i, it := range set {
+		exclude[i] = it.QuestionID
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+questionCols+` FROM questions
+		WHERE status = 'published' AND NOT (id = ANY($1))
+		  AND ($2 = '' OR category_id = $2) AND ($3 = 'mixed' OR difficulty = $3)
+		ORDER BY random() LIMIT $4`, exclude, category, level, n)
+	if err != nil {
+		return nil, err
+	}
+	list, err := scanQuestions(rows)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PlayQuestion, len(list))
+	for i, q := range list {
+		out[i] = q.Play()
+	}
+	return out, nil
+}
+
+var reportReasons = []string{"wrong_answer", "typo", "unclear", "offensive", "other"}
+
+func (s *Service) Report(ctx context.Context, userID int64, questionID, reason, note string) error {
+	if !contains(reportReasons, reason) {
+		return httpx.BadRequest("reason_invalid", "reason must be one of "+strings.Join(reportReasons, ", "))
+	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > 500 {
+		return httpx.BadRequest("note_too_long", "note must be 500 characters or fewer")
+	}
+	_, err := s.pool.Exec(ctx, `INSERT INTO question_reports (question_id, user_id, reason, note)
+		SELECT id, $2, $3, $4 FROM questions WHERE id = $1 AND status IN ('published', 'retired')`,
+		questionID, userID, reason, note)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return httpx.Conflict("already_reported", "you already reported this question")
+	}
+	if err != nil {
+		return err
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM question_reports
+		WHERE question_id = $1 AND user_id = $2 AND status = 'open')`, questionID, userID).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return errNotFound
+	}
+	return nil
+}
+
+// --- Admin: questions ------------------------------------------------------------------------
+
+type ListFilter struct {
+	Status, Category, Difficulty, Query string
+	Page                                int
+}
+
+type ListItem struct {
+	*Question
+	OpenReports int `json:"openReports"`
+}
+
+func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, error) {
+	if f.Page < 1 {
+		f.Page = 1
+	}
+	const size = 50
+	where := `($1 = '' OR status = $1) AND ($2 = '' OR category_id = $2) AND ($3 = '' OR difficulty = $3)
+		AND ($4 = '' OR id = $4 OR text->>'en' ILIKE '%' || $4 || '%' OR text->>'am' ILIKE '%' || $4 || '%')`
+	args := []any{f.Status, f.Category, f.Difficulty, strings.TrimSpace(f.Query)}
+
+	var total int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM questions WHERE `+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+questionCols+`,
+			(SELECT count(*) FROM question_reports r WHERE r.question_id = questions.id AND r.status = 'open')
+		FROM questions WHERE `+where+` ORDER BY ord LIMIT $5 OFFSET $6`,
+		append(args, size, (f.Page-1)*size)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []ListItem{}
+	for rows.Next() {
+		var q Question
+		var text, choices, fact []byte
+		var item ListItem
+		if err := rows.Scan(&q.ID, &q.Category, &q.Difficulty, &text, &choices, &fact, &q.Daily, &q.Status, &q.Ord,
+			&q.Version, &q.CreatedBy, &q.UpdatedBy, &q.ReviewedBy, &q.CreatedAt, &q.UpdatedAt, &q.PublishedAt,
+			&item.OpenReports); err != nil {
+			return nil, 0, err
+		}
+		_ = json.Unmarshal(text, &q.Text)
+		_ = json.Unmarshal(choices, &q.Choices)
+		_ = json.Unmarshal(fact, &q.Fact)
+		item.Question = &q
+		out = append(out, item)
+	}
+	return out, total, rows.Err()
+}
+
+type Revision struct {
+	ID        int64     `json:"id"`
+	Version   int       `json:"version"`
+	Action    string    `json:"action"`
+	Snapshot  Content   `json:"snapshot"`
+	ActorID   *int64    `json:"actorId"`
+	Note      string    `json:"note"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type Report struct {
+	ID           int64      `json:"id"`
+	QuestionID   string     `json:"questionId"`
+	QuestionText string     `json:"questionText"`
+	UserID       int64      `json:"userId"`
+	Reason       string     `json:"reason"`
+	Note         string     `json:"note"`
+	Status       string     `json:"status"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	ResolvedBy   *int64     `json:"resolvedBy"`
+	ResolvedAt   *time.Time `json:"resolvedAt"`
+}
+
+type Detail struct {
+	*Question
+	Revisions []Revision `json:"revisions"`
+	Reports   []Report   `json:"reports"`
+}
+
+func (s *Service) Detail(ctx context.Context, id string) (*Detail, error) {
+	q, err := getQuestion(ctx, s.pool, id, false)
+	if errors.Is(err, errNoQuestion) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	d := &Detail{Question: q, Revisions: []Revision{}}
+	rows, err := s.pool.Query(ctx, `SELECT id, version, action, snapshot, actor_id, note, created_at
+		FROM question_revisions WHERE question_id = $1 ORDER BY id DESC LIMIT 50`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r Revision
+		var snap []byte
+		if err := rows.Scan(&r.ID, &r.Version, &r.Action, &snap, &r.ActorID, &r.Note, &r.CreatedAt); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal(snap, &r.Snapshot)
+		d.Revisions = append(d.Revisions, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	d.Reports, err = s.Reports(ctx, "open", id, 1)
+	return d, err
+}
+
+// Create adds a draft. Its id continues the category's numbering ("bks-101" after "bks-100").
+func (s *Service) Create(ctx context.Context, actor auth.Principal, c Content) (*Question, error) {
+	c.Normalize()
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	var q *Question
+	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// One create at a time, so the next id and ord can't collide.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(7301956)`); err != nil {
+			return err
+		}
+		if ok, err := categoryExists(ctx, tx, c.Category); err != nil {
+			return err
+		} else if !ok {
+			return httpx.BadRequest("category_invalid", "unknown category "+strconv.Quote(c.Category))
+		}
+		id, err := nextID(ctx, tx, c.Category)
+		if err != nil {
+			return err
+		}
+		text, choices, fact := marshalContent(c)
+		if _, err := tx.Exec(ctx, `INSERT INTO questions
+			(id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, created_by, updated_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', (SELECT COALESCE(max(ord), -1) + 1 FROM questions), $8, $8)`,
+			id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID); err != nil {
+			return err
+		}
+		if q, err = getQuestion(ctx, tx, id, false); err != nil {
+			return err
+		}
+		return writeRevision(ctx, tx, q, "created", actor.UserID, "")
+	})
+	return q, err
+}
+
+// nextID uses the prefix most of the category's questions have (movies has a few "ent-" ids) and
+// the next number for that prefix across the whole bank.
+func nextID(ctx context.Context, tx pgx.Tx, category string) (string, error) {
+	var prefix string
+	err := tx.QueryRow(ctx, `SELECT split_part(id, '-', 1) p FROM questions WHERE category_id = $1
+		GROUP BY p ORDER BY count(*) DESC, p LIMIT 1`, category).Scan(&prefix)
+	if errors.Is(err, pgx.ErrNoRows) {
+		prefix = category
+		if len(prefix) > 3 {
+			prefix = prefix[:3]
+		}
+	} else if err != nil {
+		return "", err
+	}
+	var n int
+	err = tx.QueryRow(ctx, `SELECT COALESCE(max(split_part(id, '-', 2)::int), 0) + 1 FROM questions
+		WHERE split_part(id, '-', 1) = $1 AND split_part(id, '-', 2) ~ '^[0-9]+$'`, prefix).Scan(&n)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s-%d", prefix, n), nil
+}
+
+// ContentPatch holds the fields to change; nil fields stay as they are.
+type ContentPatch struct {
+	Category   *string       `json:"category"`
+	Difficulty *string       `json:"difficulty"`
+	Text       *Localized    `json:"text"`
+	Choices    *[4]Localized `json:"choices"`
+	Fact       *Localized    `json:"fact"`
+	Daily      *bool         `json:"daily"`
+	// The version the editor started from; a mismatch means someone else saved first.
+	Version int `json:"version"`
+}
+
+// Update edits a question. Editors can change drafts and questions in review; published and retired
+// questions need an admin, because a change to them reaches players straight away.
+func (s *Service) Update(ctx context.Context, actor auth.Principal, id string, p ContentPatch) (*Question, error) {
+	var q *Question
+	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		cur, err := getQuestion(ctx, tx, id, true)
+		if errors.Is(err, errNoQuestion) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if (cur.Status == StatusPublished || cur.Status == StatusRetired) && !actor.IsAdmin() {
+			return httpx.Forbidden("only an admin can edit a " + cur.Status + " question")
+		}
+		if p.Version != 0 && p.Version != cur.Version {
+			return httpx.Conflict("version_conflict", fmt.Sprintf("someone saved this question first (now version %d)", cur.Version))
+		}
+		c := cur.Content()
+		if p.Category != nil {
+			c.Category = *p.Category
+		}
+		if p.Difficulty != nil {
+			c.Difficulty = *p.Difficulty
+		}
+		if p.Text != nil {
+			c.Text = *p.Text
+		}
+		if p.Choices != nil {
+			c.Choices = *p.Choices
+		}
+		if p.Fact != nil {
+			c.Fact = *p.Fact
+		}
+		if p.Daily != nil {
+			c.Daily = *p.Daily
+		}
+		c.Normalize()
+		if err := c.Validate(); err != nil {
+			return err
+		}
+		if ok, err := categoryExists(ctx, tx, c.Category); err != nil {
+			return err
+		} else if !ok {
+			return httpx.BadRequest("category_invalid", "unknown category "+strconv.Quote(c.Category))
+		}
+		text, choices, fact := marshalContent(c)
+		if _, err := tx.Exec(ctx, `UPDATE questions SET category_id = $2, difficulty = $3, text = $4, choices = $5,
+			fact = $6, daily_eligible = $7, version = version + 1, updated_by = $8, updated_at = now()
+			WHERE id = $1`, id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID); err != nil {
+			return err
+		}
+		if q, err = getQuestion(ctx, tx, id, false); err != nil {
+			return err
+		}
+		return writeRevision(ctx, tx, q, "edited", actor.UserID, "")
+	})
+	return q, err
+}
+
+// Workflow actions and the status each one moves from and to.
+var transitions = map[string]struct{ from, to, logged string }{
+	"submit":  {StatusDraft, StatusInReview, "submitted"},
+	"approve": {StatusInReview, StatusPublished, "approved"},
+	"reject":  {StatusInReview, StatusDraft, "rejected"},
+	"retire":  {StatusPublished, StatusRetired, "retired"},
+	"reopen":  {StatusRetired, StatusDraft, "reopened"},
+}
+
+func (s *Service) Transition(ctx context.Context, actor auth.Principal, id, action, note string) (*Question, error) {
+	t, ok := transitions[action]
+	if !ok {
+		return nil, httpx.NotFound("unknown action")
+	}
+	note = strings.TrimSpace(note)
+	if action == "reject" && note == "" {
+		return nil, httpx.BadRequest("note_required", "say why the question is being sent back")
+	}
+	var q *Question
+	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		cur, err := getQuestion(ctx, tx, id, true)
+		if errors.Is(err, errNoQuestion) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if cur.Status != t.from {
+			return httpx.Conflict("bad_status", fmt.Sprintf("can't %s a question that is %s", action, cur.Status))
+		}
+		// Two people see every question before it goes live, unless an admin approves.
+		if action == "approve" && !actor.IsAdmin() && cur.UpdatedBy != nil && *cur.UpdatedBy == actor.UserID {
+			return httpx.Forbidden("someone other than the last editor must approve this question")
+		}
+		sql := `UPDATE questions SET status = $2, updated_at = now() WHERE id = $1`
+		if action == "approve" {
+			sql = `UPDATE questions SET status = $2, reviewed_by = $3, published_at = now(), updated_at = now() WHERE id = $1`
+		}
+		args := []any{id, t.to}
+		if action == "approve" {
+			args = append(args, actor.UserID)
+		}
+		if _, err := tx.Exec(ctx, sql, args...); err != nil {
+			return err
+		}
+		if q, err = getQuestion(ctx, tx, id, false); err != nil {
+			return err
+		}
+		return writeRevision(ctx, tx, q, t.logged, actor.UserID, note)
+	})
+	return q, err
+}
+
+// --- Admin: reports --------------------------------------------------------------------------
+
+func (s *Service) Reports(ctx context.Context, status, questionID string, page int) ([]Report, error) {
+	if page < 1 {
+		page = 1
+	}
+	const size = 50
+	rows, err := s.pool.Query(ctx, `SELECT r.id, r.question_id, q.text->>'en', r.user_id, r.reason, r.note, r.status,
+			r.created_at, r.resolved_by, r.resolved_at
+		FROM question_reports r JOIN questions q ON q.id = r.question_id
+		WHERE ($1 = '' OR r.status = $1) AND ($2 = '' OR r.question_id = $2)
+		ORDER BY r.created_at LIMIT $3 OFFSET $4`, status, questionID, size, (page-1)*size)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Report{}
+	for rows.Next() {
+		var r Report
+		if err := rows.Scan(&r.ID, &r.QuestionID, &r.QuestionText, &r.UserID, &r.Reason, &r.Note, &r.Status,
+			&r.CreatedAt, &r.ResolvedBy, &r.ResolvedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) ResolveReport(ctx context.Context, actor auth.Principal, id int64, status string) error {
+	if status != "resolved" && status != "dismissed" {
+		return httpx.BadRequest("status_invalid", "status must be resolved or dismissed")
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE question_reports SET status = $2, resolved_by = $3, resolved_at = now()
+		WHERE id = $1 AND status = 'open'`, id, status, actor.UserID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return httpx.NewError(http.StatusNotFound, "not_found", "no open report with that id")
+	}
+	return nil
+}
+
+// SetClock replaces the clock (tests only).
+func (s *Service) SetClock(now func() time.Time) { s.now = now }

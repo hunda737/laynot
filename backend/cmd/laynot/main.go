@@ -1,0 +1,176 @@
+// Command laynot runs the Laynot backend.
+//
+//	laynot serve                         start the HTTP API (applies pending migrations first)
+//	laynot migrate [up|status]           apply or list schema migrations
+//	laynot seed <file> [--overwrite]     load the question bank exported from the app
+//	laynot promote <userID> <role>       set a user's role (player, editor, admin)
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"laynot/backend/internal/auth"
+	"laynot/backend/internal/config"
+	"laynot/backend/internal/db"
+	"laynot/backend/internal/question"
+	"laynot/backend/internal/server"
+)
+
+const usage = `usage:
+  laynot serve
+  laynot migrate [up|status]
+  laynot seed <file> [--overwrite]
+  laynot promote <userID> <player|editor|admin>`
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+	if err := config.LoadDotEnv(".env"); err != nil {
+		return err
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	switch args[0] {
+	case "serve":
+		return serve(ctx, cfg, pool)
+
+	case "migrate":
+		sub := "up"
+		if len(args) > 1 {
+			sub = args[1]
+		}
+		switch sub {
+		case "up":
+			ran, err := db.Migrate(ctx, pool)
+			for _, v := range ran {
+				fmt.Println("applied", v)
+			}
+			if err == nil && len(ran) == 0 {
+				fmt.Println("nothing to apply")
+			}
+			return err
+		case "status":
+			all, err := db.Status(ctx, pool)
+			for _, m := range all {
+				state := "pending"
+				if m.Applied {
+					state = "applied"
+				}
+				fmt.Printf("%-8s %s\n", state, m.Version)
+			}
+			return err
+		}
+		return errors.New(usage)
+
+	case "seed":
+		if len(args) < 2 {
+			return errors.New(usage)
+		}
+		overwrite := len(args) > 2 && args[2] == "--overwrite"
+		if _, err := db.Migrate(ctx, pool); err != nil {
+			return err
+		}
+		res, err := question.Seed(ctx, pool, args[1], overwrite)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("categories: %d, questions inserted: %d, updated: %d, skipped: %d\n",
+			res.Categories, res.Inserted, res.Updated, res.Skipped)
+		return nil
+
+	case "promote":
+		if len(args) != 3 {
+			return errors.New(usage)
+		}
+		id, err := strconv.ParseInt(args[1], 10, 64)
+		if err != nil {
+			return fmt.Errorf("user id: %w", err)
+		}
+		role := args[2]
+		if role != auth.RolePlayer && role != auth.RoleEditor && role != auth.RoleAdmin {
+			return errors.New("role must be player, editor or admin")
+		}
+		deps := server.NewDeps(pool, cfg, auth.ConsoleSender{})
+		if err := deps.Users.Promote(ctx, id, role); err != nil {
+			return err
+		}
+		fmt.Printf("user %d is now %s\n", id, role)
+		return nil
+	}
+	return errors.New(usage)
+}
+
+func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
+	ran, err := db.Migrate(ctx, pool)
+	if err != nil {
+		return err
+	}
+	for _, v := range ran {
+		slog.Info("applied migration", "version", v)
+	}
+
+	var sms auth.SMSSender
+	switch cfg.SMSProvider {
+	case "console":
+		sms = auth.ConsoleSender{}
+	default:
+		return fmt.Errorf("unknown SMS_PROVIDER %q", cfg.SMSProvider)
+	}
+	if cfg.BotToken == "" {
+		slog.Warn("BOT_TOKEN is not set: Telegram sign-in will reject everyone")
+	}
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           server.New(pool, cfg, server.NewDeps(pool, cfg, sms)),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("listening", "addr", srv.Addr, "env", cfg.Env)
+		errCh <- srv.ListenAndServe()
+	}()
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+	}
+	slog.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
+}
