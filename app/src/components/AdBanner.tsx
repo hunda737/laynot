@@ -1,43 +1,38 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { Sponsor } from '@/data/sponsors';
 import { useToday } from '@/hooks/useNow';
 import { useT } from '@/i18n';
 import { bannerSponsor, type AdPlacement } from '@/lib/ads';
 import { useGame } from '@/store/useGameStore';
 import { duration, NATIVE_DRIVER } from '@/theme/motion';
-import { radius, space } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
-import { Badge, Icon, Txt } from './ui';
-
-export const AD_BANNER_HEIGHT = 72;
-export const AD_BANNER_HEIGHT_LARGE = 96;
+import { space } from '@/theme/tokens';
+import { PromoMedia } from './PromoMedia';
+import { Badge } from './ui';
 
 /**
- * A banner ad: a rounded card that sits in the page. `large` is the bigger, sponsor-coloured
- * version used on the home page.
+ * A banner ad that shows only the sponsor's creative, edge to edge: no border, no rounded
+ * corners, and it bleeds out of the screen's side padding to touch both sides of the screen.
+ * A video autoplays (muted, looping); a photo is just placed. The creative carries the full
+ * message, so the banner adds no title or subtitle. It keeps the creative's own aspect ratio.
  *
  * The frame (size, "Ad" label, fade-in) is separate from the creative inside it,
- * so a real ad network's banner view can replace `DemoCreative` without touching any screen.
- * It has a fixed height from the first frame and never takes touches, so it cannot
- * shift an answer button under someone's finger.
+ * so a real ad network's banner view can replace the video without touching any screen.
+ * Its height comes from the video's fixed aspect ratio, so it is known from the first
+ * frame, and it never takes touches, so it cannot shift an answer button under someone's finger.
  */
 export function AdBanner({
   placement,
-  size = 'regular',
   seed,
   exclude,
   style,
 }: {
   placement: AdPlacement;
-  size?: 'regular' | 'large';
   seed?: string | number;
   /** A sponsor already shown on this screen. */
   exclude?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors } = useTheme();
   const { t } = useT();
   const enabled = useGame((s) => s.showBanners);
   const today = useToday();
@@ -49,7 +44,6 @@ export function AdBanner({
 
   if (!enabled) return null;
   const sponsor = bannerSponsor(placement, today, seed, exclude);
-  const large = size === 'large';
 
   return (
     <Animated.View
@@ -57,43 +51,15 @@ export function AdBanner({
       accessibilityLabel={t('ad.bannerLabel', { name: sponsor.name })}
       style={[
         styles.frame,
-        {
-          height: large ? AD_BANNER_HEIGHT_LARGE : AD_BANNER_HEIGHT,
-          borderRadius: radius.md,
-          borderWidth: large ? 2 : 1,
-          borderColor: large ? sponsor.color : colors.border,
-          backgroundColor: colors.surface,
-          opacity,
-          pointerEvents: 'none',
-        },
+        { opacity, pointerEvents: 'none' },
         style,
       ]}
     >
-      <DemoCreative sponsor={sponsor} large={large} />
-      <Badge label={t('ad.badge')} bg={colors.surfaceAlt} fg={colors.textMuted} />
+      <PromoMedia sponsorId={sponsor.id} />
+      <View style={styles.badge}>
+        <Badge label={t('ad.badge')} bg="rgba(0,0,0,0.45)" fg="#FFFFFF" />
+      </View>
     </Animated.View>
-  );
-}
-
-/** The demo's stand-in for a network creative: one of the invented sponsors. */
-function DemoCreative({ sponsor, large }: { sponsor: Sponsor; large: boolean }) {
-  const { colors } = useTheme();
-  const { L } = useT();
-  const logo = large ? 58 : 46;
-  return (
-    <>
-      <View style={[styles.logo, { width: logo, height: logo, borderRadius: logo / 2, backgroundColor: sponsor.color }]}>
-        <Icon name={sponsor.icon} size={large ? 28 : 22} color={colors.onAccent} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Txt variant={large ? 'heading' : 'bodyStrong'} numberOfLines={1}>
-          {sponsor.name}
-        </Txt>
-        <Txt variant="small" tone="muted" numberOfLines={large ? 2 : 1}>
-          {L(sponsor.tagline)}
-        </Txt>
-      </View>
-    </>
   );
 }
 
@@ -108,11 +74,7 @@ export function useQuizAd(placement: AdPlacement, { exclude, disabled }: { exclu
 }
 
 const styles = StyleSheet.create({
-  frame: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.md,
-  },
-  logo: { alignItems: 'center', justifyContent: 'center' },
+  // Cancels the screen's side padding (Screen uses space.lg), so the banner spans the full width.
+  frame: { marginHorizontal: -space.lg, overflow: 'hidden' },
+  badge: { position: 'absolute', top: 6, right: 6 },
 });

@@ -196,7 +196,7 @@ export const en = {
   'settings.resetBody': 'This deletes your account, scores, streak and coins on this phone.',
   'settings.resetConfirm': 'Reset',
 
-  'ad.label': 'Demo ad',
+  'ad.label': 'Ad',
   'ad.badge': 'Ad',
   'ad.bannerLabel': 'Advertisement: {name}',
   'ad.claim': 'Claim {reward}',
@@ -240,6 +240,7 @@ export const en = {
   'sponsor.refillSub': "Once a day · no video · doesn't use an ad",
   'sponsor.refillBy': 'This life refill is brought to you by',
   'sponsor.refillUsed': "Today's free life from {name} is used. Back tomorrow.",
+  'sponsor.call': 'Call us',
 
   'street.title': 'Beat the Street',
   'street.body': 'Questions from the videos. Answer first, then see how the people on the street did. No lives needed.',

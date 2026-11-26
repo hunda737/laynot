@@ -199,7 +199,7 @@ export const am: Record<StringKey, string> = {
   'settings.resetBody': 'ይህ በዚህ ስልክ ላይ ያለውን መለያህን፣ ውጤቶችህን፣ ተከታታይነትህንና ሳንቲሞችህን ያጠፋል።',
   'settings.resetConfirm': 'አጥፋ',
 
-  'ad.label': 'የሙከራ ማስታወቂያ',
+  'ad.label': 'ማስታወቂያ',
   'ad.badge': 'ማስታወቂያ',
   'ad.bannerLabel': 'ማስታወቂያ፦ {name}',
   'ad.claim': '{reward} ውሰድ',
@@ -243,6 +243,7 @@ export const am: Record<StringKey, string> = {
   'sponsor.refillSub': 'በቀን አንድ ጊዜ · ቪዲዮ የለም · ማስታወቂያ አይቆጥርም',
   'sponsor.refillBy': 'ይህ የሕይወት መሙያ የቀረበው በ',
   'sponsor.refillUsed': 'የዛሬው ነፃ ሕይወት ከ{name} ተወስዷል። ነገ ይመለሳል።',
+  'sponsor.call': 'ይደውሉልን',
 
   'street.title': 'መንገዱን አሸንፍ',
   'street.body': 'ከቪዲዮዎቹ የተወሰዱ ጥያቄዎች። መጀመሪያ መልስ፣ ከዚያ በመንገድ ላይ ያሉ ሰዎች እንዴት እንደመለሱ እይ። ሕይወት አያስፈልግም።',

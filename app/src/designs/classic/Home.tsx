@@ -110,7 +110,7 @@ export function ClassicHome() {
       </FadeInUp>
 
       <FadeInUp index={2}>
-        <AdBanner placement="home" size="large" />
+        <AdBanner placement="home" />
       </FadeInUp>
 
       <FadeInUp index={3}>

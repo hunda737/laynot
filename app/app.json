@@ -29,7 +29,8 @@
       "expo-status-bar",
       "expo-font",
       "@react-native-vector-icons/ionicons",
-      "./plugins/withShortCmakePaths"
+      "./plugins/withShortCmakePaths",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true

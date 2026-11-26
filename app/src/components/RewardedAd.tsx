@@ -6,10 +6,13 @@ import { SPONSORS, type Sponsor } from '@/data/sponsors';
 import { useT } from '@/i18n';
 import { haptic } from '@/services/haptics';
 import { useGame } from '@/store/useGameStore';
-import { fixed, radius, space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { PopIn } from './motion';
-import { Button, Icon, IconButton, ProgressBar, Txt } from './ui';
+import { PromoMedia } from './PromoMedia';
+import { PsSlideshow } from './PsMarketArt';
+import { SponsorPhones } from './SponsorStrip';
+import { Button, IconButton, ProgressBar, Txt } from './ui';
 
 const AD_SECONDS = 5;
 
@@ -20,8 +23,9 @@ interface Pending {
 }
 
 /**
- * Simulated rewarded video. `show` opens a 5-second "ad"; the reward is given only
- * if the player waits it out and taps Claim. Counts against the daily ad cap.
+ * Rewarded ad. `show` opens a 5-second full-screen promo (pictures, name, phone numbers
+ * and the banner video). The reward is given only if the player waits it out and taps
+ * Claim. Counts against the daily ad cap.
  */
 export function useRewardedAd() {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -86,20 +90,18 @@ function RewardedAdModal({
         </View>
 
         <View style={styles.creative}>
-          <PopIn>
-            <View style={styles.logo}>
-              <Icon name={sponsor.icon} size={56} color={sponsor.color} />
-            </View>
-          </PopIn>
+          <PsSlideshow size={160} />
           <Txt variant="hero" center tone="onAccent">
             {sponsor.name}
           </Txt>
-          <Txt variant="heading" center tone="onAccent" style={{ opacity: 0.9 }}>
+          <Txt variant="bodyStrong" center tone="onAccent" style={{ opacity: 0.9 }}>
             {L(sponsor.tagline)}
           </Txt>
+          <SponsorPhones sponsor={sponsor} />
         </View>
 
         <View style={{ gap: space.md }}>
+          <PromoMedia sponsorId={sponsor.id} style={styles.video} />
           <ProgressBar
             value={AD_SECONDS - left}
             max={AD_SECONDS}
@@ -131,13 +133,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, padding: space.xl, justifyContent: 'space-between' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chip: { backgroundColor: 'rgba(0,0,0,0.3)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
-  creative: { alignItems: 'center', gap: space.lg },
-  logo: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: fixed.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  creative: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingVertical: space.md },
+  video: { borderRadius: radius.sm },
 });

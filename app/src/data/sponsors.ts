@@ -1,38 +1,28 @@
+import type { IconName } from '@/components/ui';
 import type { Localized } from '@/i18n';
 import type { CategoryId, Question } from './questions';
 
-// Invented brands for the demo. None of them refers to a real company.
+// The app's advertisers. The PS Market is a real advertiser (buys and sells PlayStations).
 export interface Sponsor {
   id: string;
   name: string;
   tagline: Localized;
   color: string;
-  icon: 'cafe' | 'cart' | 'sunny';
+  icon: IconName;
+  /** Contact numbers shown on full-screen promos. */
+  phones?: string[];
 }
 
-export const SPONSORS: Sponsor[] = [
-  {
-    id: 'koket',
-    name: 'Koket Biscuits',
-    tagline: { en: 'The crunch for your coffee break.', am: 'ለቡና ሰዓትዎ የሚሆን ጣፋጭ ብስኩት።' },
-    color: '#C2410C',
-    icon: 'cafe',
-  },
-  {
-    id: 'merkato-mart',
-    name: 'Merkato Mart',
-    tagline: { en: 'The whole market, delivered in an hour.', am: 'ገበያው በሙሉ በአንድ ሰዓት ቤትዎ ድረስ።' },
-    color: '#0F766E',
-    icon: 'cart',
-  },
-  {
-    id: 'tsehay',
-    name: 'Tsehay Solar',
-    tagline: { en: 'Light at home, even when the grid is down.', am: 'መብራት ቢጠፋም ቤትዎ ብርሃን አይጠፋም።' },
-    color: '#B45309',
-    icon: 'sunny',
-  },
-];
+export const PS_MARKET: Sponsor = {
+  id: 'ps-market',
+  name: 'The PS Market',
+  tagline: { en: 'Buy. Sell. Games. We buy and sell PlayStations.', am: 'ይግዙ። ይሽጡ። ጌሞች። PlayStation እንገዛለን፤ እንሸጣለን።' },
+  color: '#B5386A',
+  icon: 'game-controller',
+  phones: ['0941709229', '0950029922', '0929890727'],
+};
+
+export const SPONSORS: Sponsor[] = [PS_MARKET];
 
 export const SPONSOR_BY_ID: Record<string, Sponsor> = Object.fromEntries(SPONSORS.map((s) => [s.id, s]));
 
@@ -42,57 +32,63 @@ export interface SponsoredQuestion extends Question {
 
 export const SPONSORED_QUESTIONS: SponsoredQuestion[] = [
   {
-    id: 'sp-koket-01',
-    sponsorId: 'koket',
-    category: 'general',
+    id: 'sp-psmarket-01',
+    sponsorId: 'ps-market',
+    category: 'entertainment',
     difficulty: 'easy',
-    text: { en: 'Which grain is used most to bake everyday dabo bread?', am: 'የዕለት ተዕለት ዳቦ ለመጋገር በብዛት የሚውለው እህል የትኛው ነው?' },
+    text: { en: 'Which company makes the PlayStation?', am: 'PlayStationን የሚሠራው የትኛው ኩባንያ ነው?' },
     choices: [
-      { en: 'Wheat', am: 'ስንዴ' },
-      { en: 'Teff', am: 'ጤፍ' },
-      { en: 'Rice', am: 'ሩዝ' },
-      { en: 'Barley', am: 'ገብስ' },
+      { en: 'Sony', am: 'ሶኒ' },
+      { en: 'Nintendo', am: 'ኔንቴንዶ' },
+      { en: 'Microsoft', am: 'ማይክሮሶፍት' },
+      { en: 'Sega', am: 'ሴጋ' },
     ],
-    fact: { en: 'Teff goes into injera; dabo is usually made from wheat flour.', am: 'ጤፍ ለእንጀራ ይውላል፤ ዳቦ ግን አብዛኛውን ጊዜ ከስንዴ ዱቄት ይጋገራል።' },
+    fact: { en: 'The first PlayStation went on sale in Japan in 1994.', am: 'የመጀመሪያው PlayStation በ1994 በጃፓን ለገበያ ቀረበ።' },
   },
   {
-    id: 'sp-merkato-01',
-    sponsorId: 'merkato-mart',
+    id: 'sp-psmarket-02',
+    sponsorId: 'ps-market',
     category: 'general',
     difficulty: 'easy',
-    text: { en: "Addis Ababa's Merkato is known as one of Africa's largest what?", am: 'የአዲስ አበባው መርካቶ ከአፍሪካ ትልልቅ ምን ተብሎ ይታወቃል?' },
+    text: { en: 'On a game controller, what does the "D" in "D-pad" stand for?', am: 'በጌም መቆጣጠሪያ ላይ ባለው "D-pad" ውስጥ "D" ምንን ያመለክታል?' },
     choices: [
-      { en: 'Open-air markets', am: 'ክፍት ገበያዎች' },
-      { en: 'Football stadiums', am: 'ስታዲየሞች' },
-      { en: 'Airports', am: 'አውሮፕላን ማረፊያዎች' },
-      { en: 'Universities', am: 'ዩኒቨርሲቲዎች' },
+      { en: 'Directional', am: 'Directional (አቅጣጫ)' },
+      { en: 'Digital', am: 'Digital (ዲጂታል)' },
+      { en: 'Double', am: 'Double (ድርብ)' },
+      { en: 'Dual', am: 'Dual (ጥንድ)' },
     ],
-    fact: { en: 'It covers several square kilometres and employs thousands of traders.', am: 'በበርካታ ካሬ ኪሎ ሜትሮች ላይ የተዘረጋ ሲሆን በሺዎች ለሚቆጠሩ ነጋዴዎች የሥራ ቦታ ነው።' },
+    fact: {
+      en: 'The cross-shaped directional pad moves characters and menus up, down, left and right.',
+      am: 'የመስቀል ቅርጽ ያለው የአቅጣጫ ቁልፍ ገጸ-ባሕሪያትንና ምናሌዎችን ወደ ላይ፣ ታች፣ ግራና ቀኝ ያንቀሳቅሳል።',
+    },
   },
   {
-    id: 'sp-tsehay-01',
-    sponsorId: 'tsehay',
-    category: 'general',
+    id: 'sp-psmarket-03',
+    sponsorId: 'ps-market',
+    category: 'football',
     difficulty: 'easy',
-    text: { en: 'About how long does sunlight take to reach the Earth?', am: 'የፀሐይ ብርሃን ምድር ለመድረስ በግምት ምን ያህል ጊዜ ይወስድበታል?' },
+    text: { en: 'Which football video game series used to be called FIFA?', am: 'ቀደም ሲል FIFA ይባል የነበረው የእግር ኳስ ቪዲዮ ጌም ተከታታይ የትኛው ነው?' },
     choices: [
-      { en: '8 minutes', am: '8 ደቂቃ' },
-      { en: '8 seconds', am: '8 ሰከንድ' },
-      { en: '8 hours', am: '8 ሰዓት' },
-      { en: '8 days', am: '8 ቀን' },
+      { en: 'EA Sports FC', am: 'EA Sports FC' },
+      { en: 'eFootball', am: 'eFootball' },
+      { en: 'Football Manager', am: 'Football Manager' },
+      { en: 'Rocket League', am: 'Rocket League' },
     ],
-    fact: { en: 'Light covers the 150 million km in about 8 minutes 20 seconds.', am: 'ብርሃን 150 ሚሊዮን ኪሎ ሜትሩን በ8 ደቂቃ ከ20 ሰከንድ ገደማ ያቋርጣል።' },
+    fact: {
+      en: 'EA and FIFA ended their partnership in 2023, so the series was renamed EA Sports FC.',
+      am: 'EA እና FIFA ስምምነታቸውን በ2023 ስላቋረጡ ተከታታዩ EA Sports FC ተብሎ ተሰየመ።',
+    },
   },
 ];
 
-/** The three "presented by" pairs. One is live each month. */
+/** The "presented by" categories. One is live each month. */
 const CATEGORY_SPONSORS: { category: CategoryId; sponsorId: string }[] = [
-  { category: 'football', sponsorId: 'merkato-mart' },
-  { category: 'science', sponsorId: 'tsehay' },
-  { category: 'movies', sponsorId: 'koket' },
+  { category: 'football', sponsorId: 'ps-market' },
+  { category: 'science', sponsorId: 'ps-market' },
+  { category: 'movies', sponsorId: 'ps-market' },
 ];
 
-/** This month's sponsored category: "Football, presented by Merkato Mart". */
+/** This month's sponsored category: "Football, presented by The PS Market". */
 export function sponsoredCategory(day: string): { category: CategoryId; sponsor: Sponsor } {
   const [y, m] = day.split('-').map(Number);
   const pair = CATEGORY_SPONSORS[(y * 12 + (m - 1)) % CATEGORY_SPONSORS.length];
@@ -101,5 +97,5 @@ export function sponsoredCategory(day: string): { category: CategoryId; sponsor:
 
 /** The brand behind the once-a-day free life ("This refill is brought to you by..."). */
 export function refillSponsor(): Sponsor {
-  return SPONSOR_BY_ID.tsehay;
+  return PS_MARKET;
 }

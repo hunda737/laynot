@@ -9,7 +9,9 @@ import { dayKey, formatCountdown } from '@/lib/clock';
 import { useGame } from '@/store/useGameStore';
 import { fixed, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
+import { PsMarketArt } from './PsMarketArt';
 import { useRewardedAd } from './RewardedAd';
+import { SponsorPhones } from './SponsorStrip';
 import { PopIn, PressableScale } from './motion';
 import { Button, Card, Icon, ProgressBar, Txt, type IconName } from './ui';
 
@@ -169,9 +171,7 @@ function SponsoredRefill({ sponsor, onDone }: { sponsor: Sponsor; onDone: () => 
           {t('common.sponsored').toUpperCase()}
         </Txt>
         <PopIn>
-          <View style={styles.refillBig}>
-            <Icon name={sponsor.icon} size={56} color={sponsor.color} />
-          </View>
+          <PsMarketArt kind="console" size={150} />
         </PopIn>
         <Txt center tone="onAccent" style={{ opacity: 0.9 }}>
           {t('sponsor.refillBy')}
@@ -182,6 +182,7 @@ function SponsoredRefill({ sponsor, onDone }: { sponsor: Sponsor; onDone: () => 
         <Txt center tone="onAccent" style={{ opacity: 0.9 }}>
           {L(sponsor.tagline)}
         </Txt>
+        <SponsorPhones sponsor={sponsor} />
         <PopIn delay={REFILL_MS * 0.6} style={styles.refillLife}>
           <Icon name="heart" size={22} color={colors.onAccent} />
           <Txt variant="heading" tone="onAccent">
@@ -239,7 +240,6 @@ const styles = StyleSheet.create({
   refill: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md },
   refillLogo: { width: 36, height: 36, borderRadius: 18, backgroundColor: fixed.white, alignItems: 'center', justifyContent: 'center' },
   refillScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
-  refillBig: { width: 110, height: 110, borderRadius: 55, backgroundColor: fixed.white, alignItems: 'center', justifyContent: 'center' },
   refillLife: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
   refillTrack: { width: '70%', marginTop: space.lg },
 });

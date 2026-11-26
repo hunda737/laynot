@@ -34,8 +34,8 @@ describe('rounds', () => {
   });
 
   it('uses the presenting sponsor for its own question, and the chosen level for the rest', () => {
-    const round = topicRound('science', { level: 'hard', sponsorId: 'tsehay' }, seeded('y'));
-    expect(round[1].sponsorId).toBe('tsehay');
+    const round = topicRound('science', { level: 'hard', sponsorId: 'ps-market' }, seeded('y'));
+    expect(round[1].sponsorId).toBe('ps-market');
     expect(round.filter((r) => !r.sponsorId).every((r) => r.question.difficulty === 'hard')).toBe(true);
   });
 

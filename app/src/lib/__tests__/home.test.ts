@@ -79,11 +79,12 @@ describe('bannerSponsor', () => {
     expect(seen.size).toBe(SPONSORS.length);
   });
 
-  it('never shows a brand that is already on the screen', () => {
+  it('skips a brand already on the screen when another one exists', () => {
     for (const sponsor of SPONSORS) {
       for (let day = 1; day <= 28; day++) {
         const pick = bannerSponsor('topic', `2026-11-${String(day).padStart(2, '0')}`, '', sponsor.id);
-        expect(pick.id).not.toBe(sponsor.id);
+        if (SPONSORS.length > 1) expect(pick.id).not.toBe(sponsor.id);
+        else expect(pick).toBe(sponsor);
       }
     }
   });

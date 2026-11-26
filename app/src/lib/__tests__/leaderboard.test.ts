@@ -1,3 +1,4 @@
+import { SPONSORS } from '@/data/sponsors';
 import { BOTS } from '@/data/players';
 import { weeklySponsor } from '@/data/prizes';
 import {
@@ -86,7 +87,8 @@ describe('prizes', () => {
 
   it('rotates the sponsor weekly', () => {
     expect(weeklySponsor('2026-11-10').id).toBe(weeklySponsor('2026-11-15').id);
-    expect(weeklySponsor('2026-11-10').id).not.toBe(weeklySponsor('2026-11-17').id);
+    // With a single sponsor every week is the same brand.
+    if (SPONSORS.length > 1) expect(weeklySponsor('2026-11-10').id).not.toBe(weeklySponsor('2026-11-17').id);
   });
 });
 

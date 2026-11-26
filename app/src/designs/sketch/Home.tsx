@@ -290,7 +290,7 @@ export function SketchHome() {
       </FadeInUp>
 
       <FadeInUp index={2}>
-        <AdBanner placement="home" size="large" />
+        <AdBanner placement="home" />
       </FadeInUp>
 
       <FadeInUp index={3} style={{ gap: space.md }}>
