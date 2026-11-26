@@ -1,15 +1,15 @@
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { GAME_CARDS } from '@/components/games/catalog';
+import { Icon, SectionHeader, Txt } from '@/components/ui';
 import { useOpenGame } from '@/hooks/useOpenGame';
 import { useT } from '@/i18n';
 import type { DayGames } from '@/lib/games/common';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
-import { SketchCard } from '../CategoryTile';
-import { ModeSketch } from '../ModeSketch';
-import { Icon, SectionHeader, Txt } from '../ui';
-import { GAME_CARDS } from './catalog';
+import { SketchCard } from './CategoryTile';
+import { ModeSketch } from './ModeSketch';
 
 /**
  * The Games row on Home: one sketch tile per game. A tile opens that game's daily puzzle

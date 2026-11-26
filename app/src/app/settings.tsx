@@ -3,8 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { FadeInUp } from '@/components/motion';
 import { Card, Icon, Segmented, Screen, TopBar, Txt } from '@/components/ui';
+import { DESIGN_ORDER, DESIGNS } from '@/designs';
 import { useT, type Language } from '@/i18n';
-import { useGame, type ThemePref } from '@/store/useGameStore';
+import { useGame, type DesignId, type ThemePref } from '@/store/useGameStore';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -14,6 +15,8 @@ export default function Settings() {
   const themePref = useGame((s) => s.themePref);
   const setLanguage = useGame((s) => s.setLanguage);
   const setThemePref = useGame((s) => s.setThemePref);
+  const designPref = useGame((s) => s.designPref);
+  const setDesignPref = useGame((s) => s.setDesignPref);
 
   return (
     <Screen>
@@ -49,6 +52,17 @@ export default function Settings() {
       </FadeInUp>
 
       <FadeInUp index={2}>
+        <Card>
+          <Txt variant="bodyStrong">{t('settings.design')}</Txt>
+          <Segmented<DesignId>
+            value={designPref}
+            onChange={setDesignPref}
+            options={DESIGN_ORDER.map((id) => ({ value: id, label: t(DESIGNS[id].label) }))}
+          />
+        </Card>
+      </FadeInUp>
+
+      <FadeInUp index={3}>
         <Card onPress={() => router.push('/demo')} style={styles.row}>
           <View style={[styles.chip, { backgroundColor: colors.surfaceAlt }]}>
             <Icon name="construct" size={18} color={colors.text} />

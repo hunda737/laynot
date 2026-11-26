@@ -36,9 +36,11 @@ import { FAST_REFILL_MS, gainLife, loseLife, MAX_LIVES, REFILL_MS, settleLives }
 import { samplePlayer } from '@/lib/sample';
 import { countCorrect, dailyCoins, type AnswerMark } from '@/lib/scoring';
 import { applyDailyPlay, EMPTY_STREAK, type Streak } from '@/lib/streak';
+import type { DesignId } from '@/designs/types';
 import { gameStorage } from '@/services/storage';
 
 export type ThemePref = 'system' | 'light' | 'dark';
+export type { DesignId };
 
 export interface Profile {
   name: string;
@@ -88,6 +90,8 @@ export interface FlashStats {
 interface PersistedState {
   language: Language;
   themePref: ThemePref;
+  /** Which look the app has (see `designs/`). Separate from light/dark. */
+  designPref: DesignId;
   onboarded: boolean;
   profile: Profile | null;
   signupPromptDismissed: boolean;
@@ -132,6 +136,7 @@ interface PersistedState {
 interface Actions {
   setLanguage: (language: Language) => void;
   setThemePref: (pref: ThemePref) => void;
+  setDesignPref: (pref: DesignId) => void;
   setTopicLevel: (level: LevelChoice) => void;
   markOnboarded: () => void;
   recordDailyAnswer: (day: DayKey, answer: AnswerLog) => void;
@@ -192,6 +197,7 @@ export type GameState = PersistedState & Actions;
 const initialState = (): PersistedState => ({
   language: 'en',
   themePref: 'system',
+  designPref: 'sketch',
   onboarded: false,
   profile: null,
   signupPromptDismissed: false,
@@ -230,6 +236,7 @@ export const useGame = create<GameState>()(
 
       setLanguage: (language) => set({ language }),
       setThemePref: (themePref) => set({ themePref }),
+      setDesignPref: (designPref) => set({ designPref }),
       setTopicLevel: (topicLevel) => set({ topicLevel }),
       markOnboarded: () => set({ onboarded: true }),
 
@@ -461,11 +468,12 @@ export const useGame = create<GameState>()(
       demoEmptyLives: () => set({ lives: 0, livesAnchor: nowTs() }),
       demoResetAds: () => set({ ads: { day: '', count: 0 } }),
       demoLoadSample: () => {
-        const { language, themePref, dayOffset, fastRefill, fastFriends, showBanners } = get();
+        const { language, themePref, designPref, dayOffset, fastRefill, fastFriends, showBanners } = get();
         set({
           ...initialState(),
           language,
           themePref,
+          designPref,
           dayOffset,
           fastRefill,
           fastFriends,
@@ -491,8 +499,8 @@ export const useGame = create<GameState>()(
       demoResetClock: () => set({ dayOffset: 0 }),
 
       resetAll: () => {
-        const { language, themePref } = get();
-        set({ ...initialState(), language, themePref });
+        const { language, themePref, designPref } = get();
+        set({ ...initialState(), language, themePref, designPref });
       },
     }),
     {
