@@ -13,10 +13,12 @@ interface DialogProps {
   footer?: ReactNode;
   /** Set when closing must not be possible (for example while a request is running). */
   dismissible?: boolean;
+  /** For dialogs that hold a list or a form with several columns. */
+  wide?: boolean;
 }
 
 /** A modal that traps focus, closes with Esc and returns focus to what opened it. */
-export function Dialog({ open, onClose, title, children, footer, dismissible = true }: DialogProps) {
+export function Dialog({ open, onClose, title, children, footer, dismissible = true, wide = false }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // Reads the latest props from the key handler without re-running the focus setup on every render.
@@ -73,7 +75,7 @@ export function Dialog({ open, onClose, title, children, footer, dismissible = t
         if (e.target === e.currentTarget && dismissible) onClose();
       }}
     >
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="w-full max-w-lg rounded-lg bg-white shadow-xl">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`w-full rounded-lg bg-white shadow-xl ${wide ? 'max-w-3xl' : 'max-w-lg'}`}>
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <h2 id={titleId} className="text-base font-semibold text-slate-900">
             {title}

@@ -8,6 +8,7 @@ const NAV = [
   { to: '/review', label: 'Review queue', admin: false },
   { to: '/reports', label: 'Reports', admin: false },
   { to: '/daily', label: 'Daily Challenge', admin: false },
+  { to: '/pool', label: 'Pool health', admin: false },
   { to: '/users', label: 'Users', admin: true },
 ];
 

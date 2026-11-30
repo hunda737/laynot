@@ -1,11 +1,14 @@
-import { request } from './client';
+import { ApiError } from '@/lib/errors';
+import { RawBody, request } from './client';
 import type {
   Content,
   ContentPatch,
+  ImportReport,
   Question,
   QuestionDetail,
   QuestionList,
   QuestionListParams,
+  SavedQuestion,
   WorkflowAction,
 } from './types';
 
@@ -18,10 +21,35 @@ export const listQuestions = (params: QuestionListParams, signal?: AbortSignal) 
 export const getQuestion = (id: string) =>
   request<QuestionDetail>('GET', `/v1/admin/questions/${encodeURIComponent(id)}`);
 
-export const createQuestion = (content: Content) =>
-  request<Question>('POST', '/v1/admin/questions', { body: content });
+/** The server stores an instant; the editor picks a date, and the question is served through the end of it. */
+const endOfDay = (date: string) => `${date}T23:59:59Z`;
 
-const PATCHABLE = ['category', 'difficulty', 'text', 'choices', 'fact', 'daily'] as const;
+export const createQuestion = (content: Content) =>
+  request<Question>('POST', '/v1/admin/questions', {
+    body: { ...content, expiresAt: content.expiresAt ? endOfDay(content.expiresAt) : null },
+  });
+
+function isReport(data: unknown): data is ImportReport {
+  return typeof data === 'object' && data !== null && Array.isArray((data as ImportReport).errors);
+}
+
+/**
+ * Check (dryRun) or import a CSV. A file with problems is a normal answer, not a failure: the server
+ * replies 422 with the same report a dry run gives, and nothing is created.
+ */
+export async function importQuestions(csv: string, dryRun: boolean): Promise<ImportReport> {
+  try {
+    return await request<ImportReport>('POST', '/v1/admin/questions/import', {
+      body: new RawBody(csv, 'text/csv'),
+      query: { dryRun: dryRun ? 'true' : undefined },
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422 && isReport(err.details)) return err.details;
+    throw err;
+  }
+}
+
+const PATCHABLE = ['category', 'difficulty', 'text', 'choices', 'fact', 'daily', 'tags', 'groupId', 'levelLocked'] as const;
 
 /**
  * Send only the changed fields plus the version the editor loaded. The server rejects unknown
@@ -32,7 +60,10 @@ export const updateQuestion = (id: string, patch: ContentPatch, version: number)
   for (const key of PATCHABLE) {
     if (patch[key] !== undefined) body[key] = patch[key];
   }
-  return request<Question>('PATCH', `/v1/admin/questions/${encodeURIComponent(id)}`, { body });
+  // null can't be told apart from "unchanged" in the server's patch, so removing the expiry is its own flag.
+  if (patch.expiresAt === null) body.clearExpiry = true;
+  else if (patch.expiresAt !== undefined) body.expiresAt = endOfDay(patch.expiresAt);
+  return request<SavedQuestion>('PATCH', `/v1/admin/questions/${encodeURIComponent(id)}`, { body });
 };
 
 export const transitionQuestion = (id: string, action: WorkflowAction, note?: string) =>

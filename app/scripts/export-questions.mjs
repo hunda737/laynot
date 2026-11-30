@@ -1,8 +1,5 @@
 // Exports the app's question bank for the Go backend, in bank order:
 //   backend/seed/questions.json              categories + questions (the seed file)
-//   backend/internal/question/testdata/daily_golden.json
-//                                            the app's own Daily Challenge picks for a few days,
-//                                            so the Go port can be checked against them
 //
 // Run from the repo root:
 //   node --import ./server/src/register.js app/scripts/export-questions.mjs
@@ -11,7 +8,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CATEGORIES, QUESTIONS } from '../src/data/questions.ts';
-import { dailyQuestions } from '../src/lib/daily.ts';
 import { en } from '../src/i18n/en.ts';
 import { am } from '../src/i18n/am.ts';
 
@@ -43,12 +39,4 @@ const seed = {
 };
 write('backend/seed/questions.json', seed);
 
-const days = ['2026-11-01', '2026-11-26', '2026-12-31', '2027-02-14', '2027-06-30'];
-write(
-  'backend/internal/question/testdata/daily_golden.json',
-  days.map((day) => ({
-    day,
-    items: dailyQuestions(day).map((pq) => ({ id: pq.question.id, order: pq.order })),
-  })),
-);
 console.log(`${seed.categories.length} categories, ${seed.questions.length} questions`);

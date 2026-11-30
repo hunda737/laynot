@@ -43,6 +43,39 @@ type Question struct {
 	CreatedAt   time.Time    `json:"createdAt"`
 	UpdatedAt   time.Time    `json:"updatedAt"`
 	PublishedAt *time.Time   `json:"publishedAt"`
+
+	// Game metadata. MeasuredLevel and LastDailyDay are set by the server, never by editors.
+	Tags          []string   `json:"tags"`
+	GroupID       *string    `json:"groupId"`
+	ExpiresAt     *time.Time `json:"expiresAt"`
+	LevelLocked   bool       `json:"levelLocked"`
+	MeasuredLevel *string    `json:"measuredLevel"`
+	LastDailyDay  *string    `json:"lastDailyDay"`
+}
+
+// EffectiveLevel is the level the game serves the question at: the editor's when it is locked,
+// otherwise what real answers say once there are enough of them, otherwise the editor's first guess.
+func (q *Question) EffectiveLevel() string {
+	if !q.LevelLocked && q.MeasuredLevel != nil {
+		return *q.MeasuredLevel
+	}
+	return q.Difficulty
+}
+
+// SeenKey identifies a question for "has this player seen it": near-duplicates share a group id.
+func (q *Question) SeenKey() string {
+	if q.GroupID != nil && *q.GroupID != "" {
+		return *q.GroupID
+	}
+	return q.ID
+}
+
+// Subtopic is the first tag, or "" when the question has none.
+func (q *Question) Subtopic() string {
+	if len(q.Tags) > 0 {
+		return q.Tags[0]
+	}
+	return ""
 }
 
 // PlayQuestion is the shape practice modes get: the app's own Question type (first choice correct).
@@ -60,6 +93,9 @@ type Category struct {
 	SortOrder int       `json:"sortOrder"`
 	Icon      string    `json:"icon"`
 	Name      Localized `json:"name"`
+	// Servable is how many questions category play can serve now; the category is Playable from MinPlayable.
+	Servable int  `json:"servable"`
+	Playable bool `json:"playable"`
 }
 
 // Content is the editable part of a question.
@@ -70,12 +106,21 @@ type Content struct {
 	Choices    [4]Localized `json:"choices"`
 	Fact       Localized    `json:"fact"`
 	Daily      bool         `json:"daily"`
+
+	// Game metadata, all optional. The first tag is the subtopic: two questions in a row never share it.
+	Tags        []string   `json:"tags"`
+	GroupID     string     `json:"groupId"`
+	ExpiresAt   *time.Time `json:"expiresAt"`
+	LevelLocked bool       `json:"levelLocked"`
 }
 
 const (
 	maxTextLen   = 300
 	maxChoiceLen = 120
 	maxFactLen   = 500
+	maxTags      = 8
+	maxTagLen    = 40
+	maxGroupLen  = 64
 )
 
 // Normalize trims whitespace in every field.
@@ -91,6 +136,23 @@ func (c *Content) Normalize() {
 	}
 	c.Category = strings.TrimSpace(c.Category)
 	c.Difficulty = strings.TrimSpace(c.Difficulty)
+	c.GroupID = strings.TrimSpace(c.GroupID)
+	c.Tags = normalizeTags(c.Tags)
+}
+
+// normalizeTags lower-cases, trims and de-duplicates tags, keeping their order (the first is the subtopic).
+func normalizeTags(tags []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, t := range tags {
+		t = strings.ToLower(strings.TrimSpace(t))
+		if t == "" || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	return out
 }
 
 // Validate checks everything except whether the category exists (the store does that).
@@ -125,6 +187,18 @@ func (c *Content) Validate() error {
 		}
 		seenEn[en], seenAm[am] = true, true
 	}
+	if len(c.Tags) > maxTags {
+		add("at most %d tags", maxTags)
+	}
+	for _, t := range c.Tags {
+		if utf8.RuneCountInString(t) > maxTagLen {
+			add("a tag is longer than %d characters", maxTagLen)
+			break
+		}
+	}
+	if utf8.RuneCountInString(c.GroupID) > maxGroupLen {
+		add("group_id is longer than %d characters", maxGroupLen)
+	}
 	if len(problems) > 0 {
 		return httpx.BadRequest("question_invalid", strings.Join(problems, "; "))
 	}
@@ -132,7 +206,15 @@ func (c *Content) Validate() error {
 }
 
 func (q *Question) Content() Content {
-	return Content{Category: q.Category, Difficulty: q.Difficulty, Text: q.Text, Choices: q.Choices, Fact: q.Fact, Daily: q.Daily}
+	c := Content{Category: q.Category, Difficulty: q.Difficulty, Text: q.Text, Choices: q.Choices, Fact: q.Fact,
+		Daily: q.Daily, Tags: q.Tags, ExpiresAt: q.ExpiresAt, LevelLocked: q.LevelLocked}
+	if q.GroupID != nil {
+		c.GroupID = *q.GroupID
+	}
+	if c.Tags == nil {
+		c.Tags = []string{}
+	}
+	return c
 }
 
 func (q *Question) Play() PlayQuestion {

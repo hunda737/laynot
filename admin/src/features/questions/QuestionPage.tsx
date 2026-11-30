@@ -51,6 +51,47 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const percent = (part: number, whole: number) => (whole > 0 ? `${Math.round((100 * part) / whole)}%` : '–');
+
+/** How the game treats the question: the level it is served at, its tags, and what players' answers say. */
+function GameDetails({ question: q }: { question: QuestionDetail }) {
+  const served = q.levelLocked || !q.measuredLevel ? q.difficulty : q.measuredLevel;
+  const st = q.stats;
+  return (
+    <section aria-label="In the game" className="rounded-lg border border-slate-200 bg-white p-4">
+      <h2 className="mb-3 text-sm font-semibold text-slate-900">In the game</h2>
+      <dl className="grid grid-cols-2 gap-3">
+        <Meta label="Served as">
+          <DifficultyBadge difficulty={served} />
+          {q.levelLocked && <span className="ml-1 text-xs text-slate-500">locked</span>}
+        </Meta>
+        <Meta label="Editor's level">{q.difficulty}</Meta>
+        <Meta label="Measured level">{q.measuredLevel ?? 'not enough answers yet'}</Meta>
+        <Meta label="Tags">{q.tags.length ? q.tags.join(', ') : '–'}</Meta>
+        <Meta label="Group">{q.groupId ?? '–'}</Meta>
+        <Meta label="Expires">
+          <DateTime value={q.expiresAt} />
+        </Meta>
+        <Meta label="Last in a daily set">{q.lastDailyDay ?? '–'}</Meta>
+      </dl>
+      <h3 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">What players' answers say</h3>
+      {st ? (
+        <dl className="grid grid-cols-2 gap-3">
+          <Meta label="Shown">{st.shown}</Meta>
+          <Meta label="Answered">{st.answered}</Meta>
+          <Meta label="Right first time">
+            {percent(st.firstCorrect, st.firstAnswered)} <span className="text-xs text-slate-500">of {st.firstAnswered}</span>
+          </Meta>
+          <Meta label="Skipped">{percent(st.skips, st.shown)}</Meta>
+          <Meta label="Average time (daily)">{st.avgMs > 0 ? `${(st.avgMs / 1000).toFixed(1)} s` : '–'}</Meta>
+        </dl>
+      ) : (
+        <p className="text-sm text-slate-500">No one has seen this question yet.</p>
+      )}
+    </section>
+  );
+}
+
 function OpenReports({ question }: { question: QuestionDetail }) {
   const resolve = useResolveReport();
   const editable = useCurrentUser();
@@ -143,6 +184,11 @@ export function QuestionPage() {
             <h1 className="font-mono text-xl font-semibold text-slate-900">{q.id}</h1>
             <StatusBadge status={q.status} />
             <DifficultyBadge difficulty={q.difficulty} />
+            {!q.levelLocked && q.measuredLevel && q.measuredLevel !== q.difficulty && (
+              <Badge tone="blue" title="Players' answers say it is harder or easier than the editor thought">
+                served as {q.measuredLevel}
+              </Badge>
+            )}
             {q.daily && <Badge tone="indigo">Daily pool</Badge>}
             <span className="text-sm text-slate-500">{categoryName(categories.data, q.category)}</span>
           </div>
@@ -204,6 +250,7 @@ export function QuestionPage() {
               </Meta>
             </dl>
           </section>
+          <GameDetails question={q} />
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,9 @@ type Service struct {
 	now   func() time.Time
 	limit time.Duration // time allowed per daily question
 	grace time.Duration // extra allowance for network delay before an answer counts as a timeout
+
+	mu     sync.Mutex
+	marked string // the day whose questions were last marked as used
 }
 
 func NewService(pool *pgxpool.Pool, tz *time.Location) *Service {
@@ -36,7 +40,9 @@ var errNotFound = httpx.NotFound("question not found")
 // --- Player ----------------------------------------------------------------------------------
 
 func (s *Service) Categories(ctx context.Context) ([]Category, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, sort_order, icon, name FROM categories ORDER BY sort_order`)
+	rows, err := s.pool.Query(ctx, `SELECT c.id, c.sort_order, c.icon, c.name, count(DISTINCT coalesce(q.group_id, q.id))
+		FROM categories c LEFT JOIN questions q ON q.category_id = c.id AND `+ServableSQL("$1", "$2", "$3")+`
+		GROUP BY c.id, c.sort_order, c.icon, c.name ORDER BY c.sort_order`, s.now(), s.Today(), ReleaseDays)
 	if err != nil {
 		return nil, err
 	}
@@ -45,18 +51,19 @@ func (s *Service) Categories(ctx context.Context) ([]Category, error) {
 	for rows.Next() {
 		var c Category
 		var name []byte
-		if err := rows.Scan(&c.ID, &c.SortOrder, &c.Icon, &name); err != nil {
+		if err := rows.Scan(&c.ID, &c.SortOrder, &c.Icon, &name, &c.Servable); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(name, &c.Name); err != nil {
 			return nil, err
 		}
+		c.Playable = c.Servable >= MinPlayable
 		out = append(out, c)
 	}
 	return out, rows.Err()
 }
 
-// Practice returns published questions for the unranked modes. Today's Daily Challenge questions
+// Practice returns published questions for the unranked modes. Questions reserved for the Daily Challenge
 // are left out so practice can't leak them.
 func (s *Service) Practice(ctx context.Context, category, level string, n int) ([]PlayQuestion, error) {
 	if n < 1 || n > 20 {
@@ -68,18 +75,12 @@ func (s *Service) Practice(ctx context.Context, category, level string, n int) (
 	if level != "mixed" && !contains(Difficulties, level) {
 		return nil, httpx.BadRequest("level_invalid", "level must be easy, medium, hard or mixed")
 	}
-	set, err := s.dailySet(ctx, s.Today())
-	if err != nil {
-		return nil, err
-	}
-	exclude := make([]string, len(set))
-	for i, it := range set {
-		exclude[i] = it.QuestionID
-	}
-	rows, err := s.pool.Query(ctx, `SELECT `+questionCols+` FROM questions
-		WHERE status = 'published' AND NOT (id = ANY($1))
-		  AND ($2 = '' OR category_id = $2) AND ($3 = 'mixed' OR difficulty = $3)
-		ORDER BY random() LIMIT $4`, exclude, category, level, n)
+	// The same rule as Topic Play: questions reserved for the Daily Challenge stay out of it until they
+	// are released, and so does anything an editor has scheduled for today or later.
+	rows, err := s.pool.Query(ctx, `SELECT `+questionCols+` FROM questions q
+		WHERE `+ServableSQL("$1", "$2", "$3")+`
+		  AND ($4 = '' OR q.category_id = $4) AND ($5 = 'mixed' OR q.difficulty = $5)
+		ORDER BY random() LIMIT $6`, s.now(), s.Today(), ReleaseDays, category, level, n)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +130,10 @@ func (s *Service) Report(ctx context.Context, userID int64, questionID, reason, 
 
 type ListFilter struct {
 	Status, Category, Difficulty, Query string
-	Page                                int
+	// Daily is "true" for the questions reserved for the Daily Challenge, "false" for the category ones,
+	// and anything else for both.
+	Daily string
+	Page  int
 }
 
 type ListItem struct {
@@ -143,8 +147,12 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, erro
 	}
 	const size = 50
 	where := `($1 = '' OR status = $1) AND ($2 = '' OR category_id = $2) AND ($3 = '' OR difficulty = $3)
-		AND ($4 = '' OR id = $4 OR text->>'en' ILIKE '%' || $4 || '%' OR text->>'am' ILIKE '%' || $4 || '%')`
-	args := []any{f.Status, f.Category, f.Difficulty, strings.TrimSpace(f.Query)}
+		AND ($4 = '' OR id = $4 OR text->>'en' ILIKE '%' || $4 || '%' OR text->>'am' ILIKE '%' || $4 || '%')
+		AND ($5 = '' OR daily_eligible = ($5 = 'true'))`
+	if f.Daily != "true" && f.Daily != "false" {
+		f.Daily = ""
+	}
+	args := []any{f.Status, f.Category, f.Difficulty, strings.TrimSpace(f.Query), f.Daily}
 
 	var total int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM questions WHERE `+where, args...).Scan(&total); err != nil {
@@ -152,7 +160,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, erro
 	}
 	rows, err := s.pool.Query(ctx, `SELECT `+questionCols+`,
 			(SELECT count(*) FROM question_reports r WHERE r.question_id = questions.id AND r.status = 'open')
-		FROM questions WHERE `+where+` ORDER BY ord LIMIT $5 OFFSET $6`,
+		FROM questions WHERE `+where+` ORDER BY ord LIMIT $6 OFFSET $7`,
 		append(args, size, (f.Page-1)*size)...)
 	if err != nil {
 		return nil, 0, err
@@ -160,18 +168,12 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, erro
 	defer rows.Close()
 	out := []ListItem{}
 	for rows.Next() {
-		var q Question
-		var text, choices, fact []byte
 		var item ListItem
-		if err := rows.Scan(&q.ID, &q.Category, &q.Difficulty, &text, &choices, &fact, &q.Daily, &q.Status, &q.Ord,
-			&q.Version, &q.CreatedBy, &q.UpdatedBy, &q.ReviewedBy, &q.CreatedAt, &q.UpdatedAt, &q.PublishedAt,
-			&item.OpenReports); err != nil {
+		q, err := scanQuestionExtra(rows, &item.OpenReports)
+		if err != nil {
 			return nil, 0, err
 		}
-		_ = json.Unmarshal(text, &q.Text)
-		_ = json.Unmarshal(choices, &q.Choices)
-		_ = json.Unmarshal(fact, &q.Fact)
-		item.Question = &q
+		item.Question = q
 		out = append(out, item)
 	}
 	return out, total, rows.Err()
@@ -200,10 +202,23 @@ type Report struct {
 	ResolvedAt   *time.Time `json:"resolvedAt"`
 }
 
+// QuestionStats is what players' answers say about a question. FirstAnswered and FirstCorrect count each
+// player's first answer only: that is the honest signal of how hard it is.
+type QuestionStats struct {
+	Shown         int `json:"shown"`
+	Answered      int `json:"answered"`
+	Correct       int `json:"correct"`
+	FirstAnswered int `json:"firstAnswered"`
+	FirstCorrect  int `json:"firstCorrect"`
+	Skips         int `json:"skips"`
+	AvgMs         int `json:"avgMs"` // average time to answer in the Daily Challenge, the only mode with a timer
+}
+
 type Detail struct {
 	*Question
-	Revisions []Revision `json:"revisions"`
-	Reports   []Report   `json:"reports"`
+	Revisions []Revision     `json:"revisions"`
+	Reports   []Report       `json:"reports"`
+	Stats     *QuestionStats `json:"stats"` // nil until someone has seen the question
 }
 
 func (s *Service) Detail(ctx context.Context, id string) (*Detail, error) {
@@ -234,7 +249,25 @@ func (s *Service) Detail(ctx context.Context, id string) (*Detail, error) {
 		return nil, err
 	}
 	d.Reports, err = s.Reports(ctx, "open", id, 1)
-	return d, err
+	if err != nil {
+		return nil, err
+	}
+	var st QuestionStats
+	var totalMs int64
+	err = s.pool.QueryRow(ctx, `SELECT shown, answered, correct, first_answered, first_correct, skips, total_ms
+		FROM question_stats WHERE question_id = $1`, id).
+		Scan(&st.Shown, &st.Answered, &st.Correct, &st.FirstAnswered, &st.FirstCorrect, &st.Skips, &totalMs)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return d, nil
+	case err != nil:
+		return nil, err
+	}
+	if st.Answered > 0 {
+		st.AvgMs = int(totalMs / int64(st.Answered))
+	}
+	d.Stats = &st
+	return d, nil
 }
 
 // Create adds a draft. Its id continues the category's numbering ("bks-101" after "bks-100").
@@ -254,23 +287,35 @@ func (s *Service) Create(ctx context.Context, actor auth.Principal, c Content) (
 		} else if !ok {
 			return httpx.BadRequest("category_invalid", "unknown category "+strconv.Quote(c.Category))
 		}
-		id, err := nextID(ctx, tx, c.Category)
-		if err != nil {
-			return err
-		}
-		text, choices, fact := marshalContent(c)
-		if _, err := tx.Exec(ctx, `INSERT INTO questions
-			(id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', (SELECT COALESCE(max(ord), -1) + 1 FROM questions), $8, $8)`,
-			id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID); err != nil {
-			return err
-		}
-		if q, err = getQuestion(ctx, tx, id, false); err != nil {
-			return err
-		}
-		return writeRevision(ctx, tx, q, "created", actor.UserID, "")
+		var err error
+		q, err = insertDraft(ctx, tx, actor, c, "")
+		return err
 	})
 	return q, err
+}
+
+// insertDraft adds one validated question as a draft and logs its first revision. The caller holds
+// the advisory lock and has checked the category.
+func insertDraft(ctx context.Context, tx pgx.Tx, actor auth.Principal, c Content, note string) (*Question, error) {
+	id, err := nextID(ctx, tx, c.Category)
+	if err != nil {
+		return nil, err
+	}
+	text, choices, fact := marshalContent(c)
+	if _, err := tx.Exec(ctx, `INSERT INTO questions
+		(id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, created_by, updated_by,
+		 tags, group_id, expires_at, level_locked)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', (SELECT COALESCE(max(ord), -1) + 1 FROM questions), $8, $8,
+		 $9, NULLIF($10, ''), $11, $12)`,
+		id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID,
+		c.Tags, c.GroupID, c.ExpiresAt, c.LevelLocked); err != nil {
+		return nil, err
+	}
+	q, err := getQuestion(ctx, tx, id, false)
+	if err != nil {
+		return nil, err
+	}
+	return q, writeRevision(ctx, tx, q, "created", actor.UserID, note)
 }
 
 // nextID uses the prefix most of the category's questions have (movies has a few "ent-" ids) and
@@ -304,6 +349,12 @@ type ContentPatch struct {
 	Choices    *[4]Localized `json:"choices"`
 	Fact       *Localized    `json:"fact"`
 	Daily      *bool         `json:"daily"`
+
+	Tags        *[]string  `json:"tags"`
+	GroupID     *string    `json:"groupId"`
+	ExpiresAt   *time.Time `json:"expiresAt"`
+	ClearExpiry bool       `json:"clearExpiry"` // expiresAt: null can't be told apart from "unchanged"
+	LevelLocked *bool      `json:"levelLocked"`
 	// The version the editor started from; a mismatch means someone else saved first.
 	Version int `json:"version"`
 }
@@ -345,6 +396,20 @@ func (s *Service) Update(ctx context.Context, actor auth.Principal, id string, p
 		if p.Daily != nil {
 			c.Daily = *p.Daily
 		}
+		if p.Tags != nil {
+			c.Tags = *p.Tags
+		}
+		if p.GroupID != nil {
+			c.GroupID = *p.GroupID
+		}
+		if p.ExpiresAt != nil {
+			c.ExpiresAt = p.ExpiresAt
+		} else if p.ClearExpiry {
+			c.ExpiresAt = nil
+		}
+		if p.LevelLocked != nil {
+			c.LevelLocked = *p.LevelLocked
+		}
 		c.Normalize()
 		if err := c.Validate(); err != nil {
 			return err
@@ -356,8 +421,10 @@ func (s *Service) Update(ctx context.Context, actor auth.Principal, id string, p
 		}
 		text, choices, fact := marshalContent(c)
 		if _, err := tx.Exec(ctx, `UPDATE questions SET category_id = $2, difficulty = $3, text = $4, choices = $5,
-			fact = $6, daily_eligible = $7, version = version + 1, updated_by = $8, updated_at = now()
-			WHERE id = $1`, id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID); err != nil {
+			fact = $6, daily_eligible = $7, version = version + 1, updated_by = $8, updated_at = now(),
+			tags = $9, group_id = NULLIF($10, ''), expires_at = $11, level_locked = $12
+			WHERE id = $1`, id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID,
+			c.Tags, c.GroupID, c.ExpiresAt, c.LevelLocked); err != nil {
 			return err
 		}
 		if q, err = getQuestion(ctx, tx, id, false); err != nil {

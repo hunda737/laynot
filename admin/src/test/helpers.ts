@@ -49,6 +49,14 @@ export function apiError(status: number, code: string, message = code): Response
   return json(status, { error: { code, message } });
 }
 
+function parseBody(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
 /** Replace global fetch with a recorder that answers through `handler`. */
 export function mockFetch(handler: Handler) {
   const calls: RecordedCall[] = [];
@@ -59,7 +67,8 @@ export function mockFetch(handler: Handler) {
       path: url.pathname,
       url,
       headers: (init?.headers ?? {}) as Record<string, string>,
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      // JSON bodies are recorded parsed. Anything else (a CSV upload) is kept as the raw string.
+      body: typeof init?.body === 'string' ? parseBody(init.body) : undefined,
     };
     calls.push(call);
     return handler(call);

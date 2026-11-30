@@ -11,21 +11,28 @@ import (
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/config"
 	"laynot/backend/internal/httpx"
+	"laynot/backend/internal/play"
 	"laynot/backend/internal/question"
 	"laynot/backend/internal/user"
+	"laynot/backend/internal/wallet"
 )
 
 type Deps struct {
 	Users     *user.Service
 	Questions *question.Service
+	Wallet    *wallet.Service
+	Play      *play.Service
 	Tokens    *auth.Tokens
 }
 
 func NewDeps(pool *pgxpool.Pool, cfg *config.Config, sms auth.SMSSender) *Deps {
 	tokens := auth.NewTokens(cfg.JWTSecret)
+	w := wallet.NewService(pool, cfg.DailyTZ)
 	return &Deps{
 		Users:     user.NewService(pool, cfg, tokens, sms),
 		Questions: question.NewService(pool, cfg.DailyTZ),
+		Wallet:    w,
+		Play:      play.NewService(pool, w),
 		Tokens:    tokens,
 	}
 }
@@ -39,6 +46,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 
 	user.NewHandlers(d.Users, cfg.TrustProxy).Mount(mux, requireUser, requireAdmin)
 	question.NewHandlers(d.Questions).Mount(mux, requireUser, requireEditor)
+	wallet.NewHandlers(d.Wallet).Mount(mux, requireUser)
+	play.NewHandlers(d.Play).Mount(mux, requireUser, requireEditor)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -67,5 +76,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 func (d *Deps) SetClock(now func() time.Time) {
 	d.Users.SetClock(now)
 	d.Questions.SetClock(now)
+	d.Wallet.SetClock(now)
+	d.Play.SetClock(now)
 	d.Tokens.SetClock(now)
 }

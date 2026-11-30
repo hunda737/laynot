@@ -174,7 +174,16 @@ async function doRefresh(stale: string | null): Promise<void> {
 
 // --- Requests ---------------------------------------------------------------------------------
 
+/** A request body that is sent as-is instead of as JSON (a CSV upload). */
+export class RawBody {
+  constructor(
+    readonly text: string,
+    readonly contentType: string,
+  ) {}
+}
+
 export interface RequestOptions {
+  /** JSON-encoded unless it is a RawBody. */
   body?: unknown;
   query?: Record<string, string | number | boolean | null | undefined>;
   /** Send the bearer token and refresh on expiry. Off for sign-in and OTP calls. */
@@ -201,7 +210,9 @@ async function send<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const raw = body instanceof RawBody;
+  if (raw) headers['Content-Type'] = body.contentType;
+  else if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res: Response;
@@ -209,7 +220,7 @@ async function send<T>(
     res = await fetch(buildUrl(path, query), {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ? body.text : body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
   } catch (err) {
@@ -231,7 +242,7 @@ async function send<T>(
 
   if (!res.ok) {
     const e = (data as Partial<ApiErrorBody> | undefined)?.error;
-    throw new ApiError(res.status, e?.code ?? 'internal', e?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(res.status, e?.code ?? 'internal', e?.message ?? `Request failed (${res.status})`, data);
   }
   return data as T;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { FieldPath } from 'react-hook-form';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { createQuestion, getQuestion, updateQuestion } from '@/api/questions';
@@ -11,10 +11,11 @@ import { BilingualField } from '@/components/BilingualField';
 import { Button } from '@/components/Button';
 import { ConfirmDialog, Dialog } from '@/components/Dialog';
 import { ErrorBanner, Notice, PageHeader, Skeleton } from '@/components/feedback';
-import { Select } from '@/components/fields';
+import { Input, Select } from '@/components/fields';
 import { useToast } from '@/components/Toast';
 import { friendlyMessage, isApiError } from '@/lib/errors';
 import { ChoicesEditor } from './ChoicesEditor';
+import { TagsField } from './TagsField';
 import { categoryName, invalidateQuestions, useCategories, useQuestion } from './queries';
 import {
   EMPTY_FORM,
@@ -124,6 +125,11 @@ export function QuestionEditor({ question }: { question?: Question }) {
     try {
       const saved = await updateQuestion(base.id, patch, base.version);
       toast.success(`${saved.id} saved`);
+      if (saved.exposure) {
+        toast.info(
+          `${saved.exposure.players} ${saved.exposure.players === 1 ? 'player has' : 'players have'} already seen this question, so reserving it for the Daily Challenge gives them an edge on the leaderboard.`,
+        );
+      }
       invalidateQuestions(qc, saved.id);
       setBaseline(saved);
       reset(toFormValues(saved));
@@ -272,10 +278,54 @@ export function QuestionEditor({ question }: { question?: Question }) {
           <option value="medium">Medium</option>
           <option value="hard">Hard</option>
         </Select>
-        <div className="flex items-end">
-          <label className="flex items-center gap-2 pb-2 text-sm font-medium text-slate-700">
-            <input type="checkbox" role="switch" disabled={readOnly} className="size-4 rounded border-slate-300" {...register('daily')} />
-            Daily Challenge pool
+        <div className="flex items-start">
+          <label className="mt-6 flex items-start gap-2 text-sm font-medium text-slate-700">
+            <input type="checkbox" role="switch" disabled={readOnly} className="mt-0.5 size-4 rounded border-slate-300" {...register('daily')} />
+            <span>
+              Reserve for the Daily Challenge
+              <span className="block text-xs font-normal text-slate-500">Kept out of category play until 30 days after it is used. Decide before it is published.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <Controller
+          control={control}
+          name="tags"
+          render={({ field, fieldState }) => (
+            <TagsField value={field.value} onChange={field.onChange} disabled={readOnly} error={fieldState.error?.message ?? errors.tags?.root?.message} />
+          )}
+        />
+        <Input
+          label="Group"
+          hint="Shared by translations and near-duplicates, so a player never gets both."
+          disabled={readOnly}
+          error={errors.groupId?.message}
+          {...register('groupId')}
+        />
+        <Controller
+          control={control}
+          name="expiresAt"
+          render={({ field, fieldState }) => (
+            <Input
+              label="Expires"
+              type="date"
+              hint="Last day it may be served. Leave empty for never."
+              disabled={readOnly}
+              error={fieldState.error?.message}
+              value={field.value ?? ''}
+              onChange={(e) => field.onChange(e.target.value || null)}
+            />
+          )}
+        />
+        <div className="flex items-start">
+          <label className="mt-6 flex items-start gap-2 text-sm font-medium text-slate-700">
+            <input type="checkbox" role="switch" disabled={readOnly} className="mt-0.5 size-4 rounded border-slate-300" {...register('levelLocked')} />
+            <span>
+              Lock level
+              <span className="block text-xs font-normal text-slate-500">Ignore what players' answers say about how hard it is.</span>
+            </span>
           </label>
         </div>
       </div>

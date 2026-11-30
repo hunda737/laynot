@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -52,6 +53,7 @@ type env struct {
 	pool  *pgxpool.Pool
 	srv   *httptest.Server
 	sms   *fakeSMS
+	deps  *Deps
 	mu    sync.Mutex
 	clock time.Time
 }
@@ -67,6 +69,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, pool: pool, sms: &fakeSMS{last: map[string]string{}},
 		clock: time.Date(2026, 11, 26, 9, 0, 0, 0, eat)}
 	deps := NewDeps(pool, cfg, e.sms)
+	e.deps = deps
 	deps.SetClock(e.now)
 	e.srv = httptest.NewServer(New(pool, cfg, deps))
 	t.Cleanup(e.srv.Close)
@@ -434,7 +437,7 @@ func TestQuestionWorkflow(t *testing.T) {
 		}
 	}
 
-	// Practice serves only published questions, never today's daily ones.
+	// Practice serves only published questions, never the ones reserved for the Daily Challenge.
 	var practice struct {
 		Questions []struct {
 			ID, Category string
@@ -445,15 +448,20 @@ func TestQuestionWorkflow(t *testing.T) {
 		t.Fatalf("practice: %d", len(practice.Questions))
 	}
 	e.must(400, "GET", "/v1/practice?n=500", player.AccessToken, nil, nil)
+	// Questions reserved for the Daily Challenge stay out of it until they are released.
 	daily := map[string]bool{}
-	var set []byte
-	if err := e.pool.QueryRow(context.Background(), `SELECT items FROM daily_sets`).Scan(&set); err != nil {
+	rows, err := e.pool.Query(context.Background(), `SELECT id FROM questions WHERE daily_eligible`)
+	if err != nil {
 		t.Fatal(err)
 	}
-	var items []question.DailyItem
-	_ = json.Unmarshal(set, &items)
-	for _, it := range items {
-		daily[it.QuestionID] = true
+	for rows.Next() {
+		var id string
+		_ = rows.Scan(&id)
+		daily[id] = true
+	}
+	rows.Close()
+	if len(daily) == 0 {
+		t.Fatal("the seed bank reserves questions for the Daily Challenge")
 	}
 	e.must(200, "GET", "/v1/practice?n=20&level=easy", player.AccessToken, nil, &practice)
 	for _, p := range practice.Questions {
@@ -490,6 +498,7 @@ type served struct {
 	Idx        int    `json:"idx"`
 	Total      int    `json:"total"`
 	QuestionID string `json:"questionId"`
+	Difficulty string `json:"difficulty"`
 	Choices    []struct {
 		En string `json:"en"`
 	} `json:"choices"`
@@ -509,164 +518,121 @@ type answerRes struct {
 	Mark        string `json:"mark"`
 	CorrectPick int    `json:"correctPick"`
 	Points      int    `json:"points"`
+	ElapsedMs   int64  `json:"elapsedMs"`
 	Score       int    `json:"score"`
 	Finished    bool   `json:"finished"`
 }
 
-func goldenDay(t *testing.T, day string) []question.DailyItem {
-	b, err := os.ReadFile(filepath.Join(testutil.ModuleRoot(t), "internal", "question", "testdata", "daily_golden.json"))
+// postCSV sends a raw CSV body and decodes the import report. Returns the status.
+func (e *env) postCSV(path, token, csv string) (int, question.ImportReport) {
+	e.t.Helper()
+	req, _ := http.NewRequest("POST", e.srv.URL+path, bytes.NewBufferString(csv))
+	req.Header.Set("Content-Type", "text/csv")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatal(err)
+		e.t.Fatal(err)
 	}
-	var golden []struct {
-		Day   string `json:"day"`
-		Items []struct {
-			ID    string `json:"id"`
-			Order [4]int `json:"order"`
-		} `json:"items"`
-	}
-	_ = json.Unmarshal(b, &golden)
-	for _, g := range golden {
-		if g.Day == day {
-			out := make([]question.DailyItem, len(g.Items))
-			for i, it := range g.Items {
-				out[i] = question.DailyItem{QuestionID: it.ID, Order: it.Order}
-			}
-			return out
-		}
-	}
-	t.Fatalf("no golden day %s", day)
-	return nil
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	var rep question.ImportReport
+	_ = json.Unmarshal(raw, &rep)
+	return res.StatusCode, rep
 }
 
-func TestDailyChallenge(t *testing.T) {
+func TestQuestionCSVImport(t *testing.T) {
 	e := newEnv(t)
 	e.seed()
-	p := e.phoneLogin("0955000001")
-	set := goldenDay(t, "2026-11-26") // the env's clock day; the server must pick what the app picks
+	editor := e.phoneLogin("0955000001")
+	player := e.phoneLogin("0955000002")
+	e.promote(editor.User.ID, "editor")
 
-	var st struct {
-		Day, Status string
-		Number      int
+	const header = "category,difficulty,daily,text_en,text_am,correct_en,correct_am,wrong1_en,wrong1_am,wrong2_en,wrong2_am,wrong3_en,wrong3_am,fact_en,fact_am\n"
+	quote := func(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
+	row := func(cat, text string) string {
+		return fmt.Sprintf("%s,medium,yes,%s,%s,A,ሀ,B,ለ,C,ሐ,D,መ,Fact.,እውነታ።\n", cat, quote(text), quote(text+" ማን?"))
 	}
-	e.must(200, "GET", "/v1/daily", p.AccessToken, nil, &st)
-	if st.Day != "2026-11-26" || st.Number != 26 || st.Status != "not_started" {
-		t.Fatalf("state: %+v", st)
+	good := header + row("books", "Import one") + row("books", "Import two") + row("football", "Import three")
+	count := func() int {
+		var n int
+		if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM questions`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
 	}
-	e.must(409, "POST", "/v1/daily/answer", p.AccessToken, map[string]any{"idx": 0, "pick": 0}, nil)
+	before := count()
 
-	total := 0
-	for i := 0; i < len(set); i++ {
-		var n nextRes
-		e.must(200, "POST", "/v1/daily/next", p.AccessToken, nil, &n)
-		if n.Question == nil || n.Question.Idx != i || n.Question.QuestionID != set[i].QuestionID {
-			t.Fatalf("q%d: got %+v, want %s", i, n.Question, set[i].QuestionID)
-		}
-		// Calling next again re-serves the same question with its clock running.
-		e.advance(2 * time.Second)
-		var again nextRes
-		e.must(200, "POST", "/v1/daily/next", p.AccessToken, nil, &again)
-		if again.Question.Idx != i {
-			t.Fatalf("next skipped ahead: %d", again.Question.Idx)
-		}
-		correctPick := -1
-		for k, o := range set[i].Order {
-			if o == 0 {
-				correctPick = k
-			}
-		}
-
-		var a answerRes
-		switch {
-		case i == 3: // too slow
-			e.advance(20 * time.Second)
-			e.must(200, "POST", "/v1/daily/answer", p.AccessToken, map[string]any{"idx": i, "pick": correctPick}, &a)
-			if a.Mark != "timeout" || a.Points != 0 {
-				t.Fatalf("late answer: %+v", a)
-			}
-		case i == 5: // wrong
-			e.advance(time.Second)
-			e.must(200, "POST", "/v1/daily/answer", p.AccessToken, map[string]any{"idx": i, "pick": (correctPick + 1) % 4}, &a)
-			if a.Mark != "wrong" || a.Points != 0 || a.CorrectPick != correctPick {
-				t.Fatalf("wrong answer: %+v", a)
-			}
-		default: // correct, 3s after serving
-			e.advance(time.Second)
-			e.must(200, "POST", "/v1/daily/answer", p.AccessToken, map[string]any{"idx": i, "pick": correctPick}, &a)
-			if want := question.ScoreAnswer(true, 3*time.Second, question.QuestionTime); a.Mark != "correct" || a.Points != want {
-				t.Fatalf("q%d answer: %+v, want %d points", i, a, want)
-			}
-		}
-		total += a.Points
-		if a.Score != total {
-			t.Fatalf("running score %d, want %d", a.Score, total)
-		}
-		e.must(409, "POST", "/v1/daily/answer", p.AccessToken, map[string]any{"idx": i, "pick": 0}, nil)
-		if (i == len(set)-1) != a.Finished {
-			t.Fatalf("finished=%v at %d", a.Finished, i)
-		}
+	// Players can't import.
+	if status, _ := e.postCSV("/v1/admin/questions/import", player.AccessToken, good); status != 403 {
+		t.Fatalf("player import: %d", status)
 	}
 
-	var n nextRes
-	e.must(200, "POST", "/v1/daily/next", p.AccessToken, nil, &n)
-	if !n.Finished || n.Summary == nil || n.Summary.Score != total || n.Summary.Correct != 8 || len(n.Summary.Answers) != 10 {
-		t.Fatalf("summary: %+v", n.Summary)
+	// A dry run reports what would happen and creates nothing.
+	status, rep := e.postCSV("/v1/admin/questions/import?dryRun=true", editor.AccessToken, good)
+	if status != 200 || !rep.DryRun || rep.Rows != 3 || rep.Created != 0 || len(rep.Errors) != 0 {
+		t.Fatalf("dry run: %d %+v", status, rep)
 	}
-	var flagged bool
-	if err := e.pool.QueryRow(context.Background(), `SELECT flagged FROM daily_attempts WHERE user_id = $1`, p.User.ID).Scan(&flagged); err != nil {
+	if count() != before {
+		t.Fatal("dry run created questions")
+	}
+
+	// One bad row (unknown category) and one repeat of an existing question: 422 and nothing is created.
+	existing := ""
+	if err := e.pool.QueryRow(context.Background(), `SELECT text->>'en' FROM questions LIMIT 1`).Scan(&existing); err != nil {
 		t.Fatal(err)
 	}
-	if flagged {
-		t.Fatal("a 3-second player was flagged")
+	bad := good + row("nowhere", "Import four") + row("books", strings.ToUpper(existing))
+	status, rep = e.postCSV("/v1/admin/questions/import", editor.AccessToken, bad)
+	if status != 422 || rep.Created != 0 || len(rep.Errors) != 2 || rep.Errors[0].Row != 5 || rep.Errors[1].Row != 6 {
+		t.Fatalf("bad file: %d %+v", status, rep)
 	}
-}
-
-func TestDailyFlagsAndAbandonedQuestions(t *testing.T) {
-	e := newEnv(t)
-	e.seed()
-	bot := e.phoneLogin("0955000002")
-	set := goldenDay(t, "2026-11-26")
-
-	for i := range set {
-		var n nextRes
-		e.must(200, "POST", "/v1/daily/next", bot.AccessToken, nil, &n)
-		if i == 0 {
-			// Walk away from the first question: the next call counts it as a timeout.
-			e.advance(time.Minute)
-			e.must(200, "POST", "/v1/daily/next", bot.AccessToken, nil, &n)
-			if n.Question.Idx != 1 {
-				t.Fatalf("abandoned question not skipped: %+v", n.Question)
-			}
-			continue
-		}
-		correctPick := 0
-		for k, o := range set[i].Order {
-			if o == 0 {
-				correctPick = k
-			}
-		}
-		e.advance(400 * time.Millisecond)
-		var a answerRes
-		e.must(200, "POST", "/v1/daily/answer", bot.AccessToken, map[string]any{"idx": i, "pick": correctPick}, &a)
+	if count() != before {
+		t.Fatal("a failed import created questions")
 	}
-	var flagged bool
-	var reason string
-	var correct int
-	if err := e.pool.QueryRow(context.Background(), `SELECT flagged, flag_reason, correct FROM daily_attempts WHERE user_id = $1`,
-		bot.User.ID).Scan(&flagged, &reason, &correct); err != nil {
-		t.Fatal(err)
-	}
-	if !flagged || correct != 9 {
-		t.Fatalf("bot not flagged: flagged=%v reason=%q correct=%d", flagged, reason, correct)
+	// A dry run of the same file reports the same problems with a 200.
+	if status, rep = e.postCSV("/v1/admin/questions/import?dryRun=true", editor.AccessToken, bad); status != 200 || len(rep.Errors) != 2 {
+		t.Fatalf("dry run of bad file: %d %+v", status, rep)
 	}
 
-	// The next day is a fresh challenge (after refreshing the long-expired access token).
-	e.advance(24 * time.Hour)
-	var s session
-	e.must(200, "POST", "/v1/auth/refresh", "", map[string]string{"refreshToken": bot.RefreshToken}, &s)
-	var st struct{ Day, Status string }
-	e.must(200, "GET", "/v1/daily", s.AccessToken, nil, &st)
-	if st.Day != "2026-11-27" || st.Status != "not_started" {
-		t.Fatalf("next day: %+v", st)
+	// A file that isn't valid CSV at all is reported as a whole-file problem.
+	if status, rep = e.postCSV("/v1/admin/questions/import", editor.AccessToken, "nothing useful\n"); status != 422 || len(rep.Errors) != 1 || rep.Errors[0].Row != 0 {
+		t.Fatalf("junk file: %d %+v", status, rep)
+	}
+
+	// The clean file creates three drafts with their own ids, in file order, each with a revision.
+	status, rep = e.postCSV("/v1/admin/questions/import", editor.AccessToken, good)
+	if status != 200 || rep.Created != 3 || len(rep.Errors) != 0 {
+		t.Fatalf("import: %d %+v", status, rep)
+	}
+	if count() != before+3 {
+		t.Fatalf("count %d, want %d", count(), before+3)
+	}
+	var list struct {
+		Questions []struct {
+			ID, Status, Category string
+			Daily                bool
+			Text                 question.Localized
+		} `json:"questions"`
+	}
+	e.must(200, "GET", "/v1/admin/questions?status=draft", editor.AccessToken, nil, &list)
+	if len(list.Questions) != 3 {
+		t.Fatalf("drafts: %+v", list.Questions)
+	}
+	if list.Questions[0].ID != "bks-101" || list.Questions[1].ID != "bks-102" || list.Questions[0].Text.En != "Import one" || !list.Questions[0].Daily {
+		t.Fatalf("drafts: %+v", list.Questions)
+	}
+	var detail struct {
+		Revisions []struct{ Action, Note string } `json:"revisions"`
+	}
+	e.must(200, "GET", "/v1/admin/questions/bks-101", editor.AccessToken, nil, &detail)
+	if len(detail.Revisions) != 1 || detail.Revisions[0].Action != "created" || detail.Revisions[0].Note != "csv import" {
+		t.Fatalf("revisions: %+v", detail.Revisions)
+	}
+
+	// Uploading the same file again is refused: every question is already in the bank.
+	if status, rep = e.postCSV("/v1/admin/questions/import", editor.AccessToken, good); status != 422 || len(rep.Errors) != 3 {
+		t.Fatalf("re-import: %d %+v", status, rep)
 	}
 }

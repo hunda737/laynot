@@ -1,6 +1,9 @@
 package question
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -26,15 +29,26 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor func(htt
 	user("GET /v1/daily", h.dailyState)
 	user("POST /v1/daily/next", h.dailyNext)
 	user("POST /v1/daily/answer", h.dailyAnswer)
+	user("GET /v1/daily/leaderboard", h.dailyBoard)
 
 	editor("GET /v1/admin/questions", h.adminList)
 	editor("POST /v1/admin/questions", h.adminCreate)
+	editor("POST /v1/admin/questions/import", h.adminImport)
+	editor("GET /v1/admin/questions/attention", h.adminAttention)
 	editor("GET /v1/admin/questions/{id}", h.adminGet)
 	editor("PATCH /v1/admin/questions/{id}", h.adminUpdate)
 	editor("POST /v1/admin/questions/{id}/{action}", h.adminTransition)
 	editor("GET /v1/admin/reports", h.adminReports)
 	editor("POST /v1/admin/reports/{id}/resolve", h.adminResolve)
+	editor("GET /v1/admin/daily", h.adminSchedule)
+	editor("POST /v1/admin/daily/autofill", h.adminWeekAutofill)
 	editor("GET /v1/admin/daily/{day}", h.adminDaily)
+	editor("PUT /v1/admin/daily/{day}", h.adminDayReplace)
+	editor("POST /v1/admin/daily/{day}/approve", h.adminDayApprove)
+	editor("POST /v1/admin/daily/{day}/autofill", h.adminDayAutofill)
+	editor("GET /v1/admin/daily/{day}/candidates", h.adminDayCandidates)
+	editor("GET /v1/admin/settings", h.adminGetSettings)
+	editor("PUT /v1/admin/settings", h.adminPutSettings)
 }
 
 // --- Player ----------------------------------------------------------------------------------
@@ -95,10 +109,21 @@ func (h *Handlers) dailyNext(w http.ResponseWriter, r *http.Request) error {
 	return httpx.OK(w, res)
 }
 
+func (h *Handlers) dailyBoard(w http.ResponseWriter, r *http.Request) error {
+	b, err := h.svc.Leaderboard(r.Context(), auth.MustPrincipal(r.Context()).UserID, r.URL.Query().Get("day"))
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, b)
+}
+
 func (h *Handlers) dailyAnswer(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Idx  *int `json:"idx"`
 		Pick *int `json:"pick"`
+		// How long the phone says the player took. Optional; it is only used within a few seconds of
+		// the server's own measurement.
+		ClientMs *int `json:"clientMs"`
 	}
 	if err := httpx.Decode(r, &body); err != nil {
 		return err
@@ -106,7 +131,7 @@ func (h *Handlers) dailyAnswer(w http.ResponseWriter, r *http.Request) error {
 	if body.Idx == nil {
 		return httpx.BadRequest("idx_required", "idx is required")
 	}
-	res, err := h.svc.Answer(r.Context(), auth.MustPrincipal(r.Context()).UserID, *body.Idx, body.Pick)
+	res, err := h.svc.Answer(r.Context(), auth.MustPrincipal(r.Context()).UserID, *body.Idx, body.Pick, body.ClientMs)
 	if err != nil {
 		return err
 	}
@@ -120,7 +145,7 @@ func (h *Handlers) adminList(w http.ResponseWriter, r *http.Request) error {
 	page, _ := strconv.Atoi(q.Get("page"))
 	list, total, err := h.svc.List(r.Context(), ListFilter{
 		Status: q.Get("status"), Category: q.Get("category"), Difficulty: q.Get("difficulty"),
-		Query: q.Get("q"), Page: page,
+		Query: q.Get("q"), Daily: q.Get("daily"), Page: page,
 	})
 	if err != nil {
 		return err
@@ -141,6 +166,30 @@ func (h *Handlers) adminCreate(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// adminImport takes a CSV as the raw request body. With ?dryRun=true it only checks the file. A real
+// run with problems answers 422 and the same report, and creates nothing.
+func (h *Handlers) adminImport(w http.ResponseWriter, r *http.Request) error {
+	dryRun, _ := strconv.ParseBool(r.URL.Query().Get("dryRun"))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxImportBytes))
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			return httpx.NewError(http.StatusRequestEntityTooLarge, "body_too_large", "the file is larger than 2 MB")
+		}
+		return httpx.BadRequest("bad_body", "could not read the upload")
+	}
+	rep, err := h.svc.Import(r.Context(), auth.MustPrincipal(r.Context()), bytes.NewReader(body), dryRun)
+	if err != nil {
+		return err
+	}
+	status := http.StatusOK
+	if !dryRun && len(rep.Errors) > 0 {
+		status = http.StatusUnprocessableEntity
+	}
+	httpx.WriteJSON(w, status, rep)
+	return nil
+}
+
 func (h *Handlers) adminGet(w http.ResponseWriter, r *http.Request) error {
 	d, err := h.svc.Detail(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -158,7 +207,20 @@ func (h *Handlers) adminUpdate(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.OK(w, q)
+	out := struct {
+		*Question
+		// Set when a question many players have already seen is reserved for the Daily Challenge:
+		// they would have an edge on the leaderboard.
+		Exposure *Exposure `json:"exposure,omitempty"`
+	}{Question: q}
+	if body.Daily != nil && *body.Daily {
+		if n, err := h.svc.Exposure(r.Context(), q.ID); err != nil {
+			return err
+		} else if n > 0 {
+			out.Exposure = &Exposure{Players: n}
+		}
+	}
+	return httpx.OK(w, out)
 }
 
 func (h *Handlers) adminTransition(w http.ResponseWriter, r *http.Request) error {
@@ -214,4 +276,98 @@ func (h *Handlers) adminDaily(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return httpx.OK(w, p)
+}
+
+func (h *Handlers) adminSchedule(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	list, err := h.svc.Schedule(r.Context(), q.Get("from"), q.Get("to"))
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, map[string]any{"days": list})
+}
+
+func (h *Handlers) adminDayReplace(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		QuestionIDs []string `json:"questionIds"`
+	}
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	v, err := h.svc.ReplaceDay(r.Context(), r.PathValue("day"), body.QuestionIDs)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, v)
+}
+
+func (h *Handlers) adminDayApprove(w http.ResponseWriter, r *http.Request) error {
+	v, err := h.svc.ApproveDay(r.Context(), auth.MustPrincipal(r.Context()), r.PathValue("day"))
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, v)
+}
+
+func (h *Handlers) adminDayAutofill(w http.ResponseWriter, r *http.Request) error {
+	v, err := h.svc.AutofillDay(r.Context(), r.PathValue("day"))
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, v)
+}
+
+func (h *Handlers) adminWeekAutofill(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}
+	if err := httpx.DecodeOptional(r, &body); err != nil {
+		return err
+	}
+	days, err := h.svc.AutofillWeek(r.Context(), body.From, body.To)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, map[string]any{"days": days})
+}
+
+func (h *Handlers) adminDayCandidates(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	list, err := h.svc.Candidates(r.Context(), r.PathValue("day"), q.Get("level"), q.Get("category"), q.Get("q"), page)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, list)
+}
+
+func (h *Handlers) adminGetSettings(w http.ResponseWriter, r *http.Request) error {
+	st, err := h.svc.GetSettings(r.Context())
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, st)
+}
+
+func (h *Handlers) adminPutSettings(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		DailyCount int `json:"dailyCount"`
+	}
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	st, err := h.svc.UpdateSettings(r.Context(), auth.MustPrincipal(r.Context()), body.DailyCount)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, st)
+}
+
+func (h *Handlers) adminAttention(w http.ResponseWriter, r *http.Request) error {
+	list, err := h.svc.Attention(r.Context())
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, map[string]any{"questions": list})
 }

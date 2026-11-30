@@ -13,13 +13,19 @@ import (
 var errNoQuestion = errors.New("question not found")
 
 const questionCols = `id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, version,
-	created_by, updated_by, reviewed_by, created_at, updated_at, published_at`
+	created_by, updated_by, reviewed_by, created_at, updated_at, published_at,
+	tags, group_id, expires_at, level_locked, measured_level, last_daily_day::text`
 
-func scanQuestion(row pgx.Row) (*Question, error) {
+func scanQuestion(row pgx.Row) (*Question, error) { return scanQuestionExtra(row) }
+
+// scanQuestionExtra scans questionCols followed by any extra selected columns.
+func scanQuestionExtra(row pgx.Row, extra ...any) (*Question, error) {
 	var q Question
 	var text, choices, fact []byte
-	err := row.Scan(&q.ID, &q.Category, &q.Difficulty, &text, &choices, &fact, &q.Daily, &q.Status, &q.Ord,
-		&q.Version, &q.CreatedBy, &q.UpdatedBy, &q.ReviewedBy, &q.CreatedAt, &q.UpdatedAt, &q.PublishedAt)
+	dest := append([]any{&q.ID, &q.Category, &q.Difficulty, &text, &choices, &fact, &q.Daily, &q.Status, &q.Ord,
+		&q.Version, &q.CreatedBy, &q.UpdatedBy, &q.ReviewedBy, &q.CreatedAt, &q.UpdatedAt, &q.PublishedAt,
+		&q.Tags, &q.GroupID, &q.ExpiresAt, &q.LevelLocked, &q.MeasuredLevel, &q.LastDailyDay}, extra...)
+	err := row.Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoQuestion
 	}
@@ -34,6 +40,9 @@ func scanQuestion(row pgx.Row) (*Question, error) {
 	}
 	if err := json.Unmarshal(fact, &q.Fact); err != nil {
 		return nil, err
+	}
+	if q.Tags == nil {
+		q.Tags = []string{}
 	}
 	return &q, nil
 }

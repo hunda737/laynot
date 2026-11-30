@@ -38,6 +38,16 @@ func ModuleRoot(t testing.TB) string {
 // ends. The test is skipped when TEST_DATABASE_URL is unset (it is also read from backend/.env).
 func Pool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
+	pool := EmptyPool(t)
+	if _, err := db.Migrate(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	return pool
+}
+
+// EmptyPool is Pool without the migrations, for tests that build an older schema and upgrade it.
+func EmptyPool(t testing.TB) *pgxpool.Pool {
+	t.Helper()
 	_ = config.LoadDotEnv(filepath.Join(ModuleRoot(t), ".env"))
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -72,8 +82,5 @@ func Pool(t testing.TB) *pgxpool.Pool {
 		_, _ = admin.Exec(context.Background(), `DROP SCHEMA `+schema+` CASCADE`)
 		admin.Close()
 	})
-	if _, err := db.Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
 	return pool
 }

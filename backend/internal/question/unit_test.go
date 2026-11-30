@@ -6,23 +6,79 @@ import (
 	"time"
 )
 
-func TestScoreAnswerMatchesApp(t *testing.T) {
+func TestScoreAnswer(t *testing.T) {
 	cases := []struct {
+		level   string
 		correct bool
 		elapsed time.Duration
 		want    int
 	}{
-		{false, time.Second, 0},
-		{true, 0, 150},
-		{true, 7500 * time.Millisecond, 125},
-		{true, 15 * time.Second, 100},
-		{true, 20 * time.Second, 100},
-		{true, -time.Second, 150},
-		{true, 1 * time.Second, 147}, // 100 + round(50*14/15) = 100 + round(46.67)
+		{"easy", false, time.Second, 0},
+		{"hard", false, 0, 0},
+		{"easy", true, 10 * time.Second, 10 + 3}, // half the time left: 10 + round(10*0.5*0.5) = 12.5 -> 13
+		{"medium", true, 20 * time.Second, 20},   // no time left: base only
+		{"medium", true, 30 * time.Second, 20},   // past the limit never goes below base
+		{"hard", true, 5 * time.Second, 41},      // 30 + round(30*0.5*0.75) = 41.25 -> 41, the worked example
+		{"hard", true, time.Second, 44},          // 30 + round(30*0.5*0.95) = 44.25 -> 44
+		{"hard", true, 0, 44},                    // instant answers are scored as if they took a second
+		{"hard", true, -time.Second, 44},
 	}
 	for _, c := range cases {
-		if got := ScoreAnswer(c.correct, c.elapsed, QuestionTime); got != c.want {
-			t.Errorf("ScoreAnswer(%v, %v) = %d, want %d", c.correct, c.elapsed, got, c.want)
+		if got := ScoreAnswer(c.level, c.correct, c.elapsed, QuestionTime); got != c.want {
+			t.Errorf("ScoreAnswer(%s, %v, %v) = %d, want %d", c.level, c.correct, c.elapsed, got, c.want)
+		}
+	}
+}
+
+// 4 easy, 4 medium and 2 hard, all right and answered at once, is the best a player can do.
+func TestPerfectSetScoresAbout270(t *testing.T) {
+	total := 0
+	for _, m := range DailyMixFor(10) {
+		for i := 0; i < m.Count; i++ {
+			total += ScoreAnswer(m.Level, true, MinScoredTime, QuestionTime)
+		}
+	}
+	if total < 255 || total > 270 {
+		t.Fatalf("a perfect set scored %d, want just under 270", total)
+	}
+}
+
+// Speed adds at most half the base, so getting one more question right always beats being faster.
+func TestSpeedNeverOutweighsAccuracy(t *testing.T) {
+	for level, base := range BasePoints {
+		instant := ScoreAnswer(level, true, 0, QuestionTime)
+		slow := ScoreAnswer(level, true, QuestionTime, QuestionTime)
+		if slow != base {
+			t.Errorf("%s: slowest right answer scored %d, want the base %d", level, slow, base)
+		}
+		if instant > base+base/2 {
+			t.Errorf("%s: fastest answer scored %d, more than base + half", level, instant)
+		}
+		if 2*slow <= instant {
+			t.Errorf("%s: two slow right answers (%d) should beat one instant one (%d)", level, 2*slow, instant)
+		}
+	}
+}
+
+func TestScoredElapsedTrustsThePhoneOnlyWithinTolerance(t *testing.T) {
+	ms := func(n int) time.Duration { return time.Duration(n) * time.Millisecond }
+	ptr := func(d time.Duration) *time.Duration { return &d }
+	cases := []struct {
+		name   string
+		server time.Duration
+		client *time.Duration
+		want   time.Duration
+	}{
+		{"no client time: the server's", ms(8000), nil, ms(8000)},
+		{"slow connection: the phone's fair figure is kept", ms(8000), ptr(ms(6500)), ms(6500)},
+		{"claiming far less than the server saw is held up", ms(8000), ptr(ms(500)), ms(5000)},
+		{"claiming more than the server saw is held down", ms(8000), ptr(ms(12000)), ms(8000)},
+		{"a quick answer can't go below zero", ms(1000), ptr(ms(0)), ms(0)},
+		{"exactly the tolerance", ms(8000), ptr(ms(5000)), ms(5000)},
+	}
+	for _, c := range cases {
+		if got := scoredElapsed(c.server, c.client); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
 }

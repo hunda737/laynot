@@ -151,9 +151,12 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 		slog.Warn("BOT_TOKEN is not set: Telegram sign-in will reject everyone")
 	}
 
+	deps := server.NewDeps(pool, cfg, sms)
+	go runJobs(ctx, deps)
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           server.New(pool, cfg, server.NewDeps(pool, cfg, sms)),
+		Handler:           server.New(pool, cfg, deps),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -173,4 +176,30 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// runJobs does the periodic work: it moves questions to the level real answers say they are. It stops
+// when ctx is cancelled. Nothing builds Daily Challenge days: editors pick and approve them.
+func runJobs(ctx context.Context, deps *server.Deps) {
+	calibrate := func() {
+		n, err := deps.Questions.Recalibrate(ctx)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			slog.Error("recalibrating question levels", "err", err)
+		case n > 0:
+			slog.Info("recalibrated question levels", "changed", n)
+		}
+	}
+	calibrate()
+
+	daily := time.NewTicker(24 * time.Hour)
+	defer daily.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-daily.C:
+			calibrate()
+		}
+	}
 }

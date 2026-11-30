@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { listQuestions } from '@/api/questions';
@@ -13,6 +13,7 @@ import { Input, Select } from '@/components/fields';
 import { Pagination } from '@/components/Pagination';
 import { formatNumber } from '@/lib/format';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
+import { ImportDialog } from './ImportDialog';
 import { categoryName, useCategories } from './queries';
 import { WorkflowActions } from './WorkflowActions';
 
@@ -36,6 +37,7 @@ function readFilters(params: URLSearchParams, mode: 'all' | 'review') {
     status: (mode === 'review' ? 'in_review' : STATUSES.has(status) ? status : '') as QuestionStatus | '',
     category: params.get('category') ?? '',
     difficulty: (DIFFICULTIES.has(difficulty) ? difficulty : '') as Difficulty | '',
+    daily: (params.get('daily') === 'true' || params.get('daily') === 'false' ? params.get('daily') : '') as 'true' | 'false' | '',
     q: params.get('q') ?? '',
     page: Number.isFinite(page) && page > 0 ? page : 1,
   };
@@ -46,6 +48,7 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params, mode);
   const categories = useCategories();
+  const [importing, setImporting] = useState(false);
 
   /** Change some filters. Anything but the page resets to page 1. */
   function update(changes: Record<string, string | number | null>) {
@@ -77,8 +80,8 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
     queries: review
       ? []
       : TABS.map((t) => ({
-          queryKey: ['question-counts', t.value, filters.category, filters.difficulty, filters.q],
-          queryFn: () => listQuestions({ status: t.value, category: filters.category, difficulty: filters.difficulty, q: filters.q }),
+          queryKey: ['question-counts', t.value, filters.category, filters.difficulty, filters.daily, filters.q],
+          queryFn: () => listQuestions({ status: t.value, category: filters.category, difficulty: filters.difficulty, daily: filters.daily, q: filters.q }),
           select: (r: { total: number }) => r.total,
         })),
   });
@@ -137,7 +140,7 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
     ...(review ? [{ key: 'actions', header: 'Actions', cell: (q: QuestionListItem) => <WorkflowActions question={q} compact only={['approve', 'reject']} /> }] : []),
   ];
 
-  const filtered = !!(filters.category || filters.difficulty || filters.q);
+  const filtered = !!(filters.category || filters.difficulty || filters.daily || filters.q);
 
   return (
     <div>
@@ -146,11 +149,23 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
         subtitle={review ? 'Questions waiting for a second pair of eyes, oldest first.' : undefined}
       >
         {!review && (
-          <Link to="/questions/new">
-            <Button variant="primary">New question</Button>
-          </Link>
+          <>
+            <Button onClick={() => setImporting(true)}>Import CSV</Button>
+            <Link to="/questions/new">
+              <Button variant="primary">New question</Button>
+            </Link>
+          </>
         )}
       </PageHeader>
+      {importing && (
+        <ImportDialog
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            setImporting(false);
+            update({ status: 'draft' }); // the new questions are drafts
+          }}
+        />
+      )}
 
       {!review && (
         <div role="tablist" aria-label="Status" className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
@@ -174,7 +189,7 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Input label="Search" type="search" placeholder="Question text or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select label="Category" value={filters.category} onChange={(e) => update({ category: e.target.value })}>
           <option value="">All categories</option>
@@ -190,9 +205,14 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
           <option value="medium">Medium</option>
           <option value="hard">Hard</option>
         </Select>
+        <Select label="Pool" value={filters.daily} onChange={(e) => update({ daily: e.target.value })}>
+          <option value="">Daily and category</option>
+          <option value="true">Daily reserve</option>
+          <option value="false">Category only</option>
+        </Select>
         {filtered && (
           <div className="flex items-end">
-            <Button onClick={() => update({ category: null, difficulty: null, q: null })}>Clear filters</Button>
+            <Button onClick={() => update({ category: null, difficulty: null, daily: null, q: null })}>Clear filters</Button>
           </div>
         )}
       </div>

@@ -16,6 +16,19 @@ type Error struct {
 	Status  int    `json:"-"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Details carries machine-readable extras, such as when a life comes back.
+	Details map[string]any `json:"details,omitempty"`
+}
+
+// With returns a copy of the error with one detail added.
+func (e *Error) With(key string, value any) *Error {
+	c := *e
+	c.Details = map[string]any{key: value}
+	for k, v := range e.Details {
+		c.Details[k] = v
+	}
+	c.Details[key] = value
+	return &c
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }

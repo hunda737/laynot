@@ -1,7 +1,8 @@
 import { Navigate, createBrowserRouter } from 'react-router';
 import { LoginPage } from '@/auth/LoginPage';
 import { RequireRole } from '@/auth/RequireRole';
-import { DailyPreviewPage } from '@/features/daily/DailyPreviewPage';
+import { DailyPage } from '@/features/daily/DailyPage';
+import { PoolPage } from '@/features/pool/PoolPage';
 import { QuestionEditPage, QuestionEditor } from '@/features/questions/QuestionEditor';
 import { QuestionPage } from '@/features/questions/QuestionPage';
 import { QuestionsPage } from '@/features/questions/QuestionsPage';
@@ -25,7 +26,8 @@ export const routes = [
       { path: '/questions/:id/edit', element: <QuestionEditPage /> },
       { path: '/review', element: <QuestionsPage mode="review" /> },
       { path: '/reports', element: <ReportsPage /> },
-      { path: '/daily', element: <DailyPreviewPage /> },
+      { path: '/daily', element: <DailyPage /> },
+      { path: '/pool', element: <PoolPage /> },
       {
         path: '/users',
         element: (
