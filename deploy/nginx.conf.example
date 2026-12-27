@@ -17,6 +17,8 @@ location ^~ /v1/ {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $laynot_connection;
     proxy_read_timeout 3600s;
+    # Pictures for broadcasts, up to 5 MB.
+    client_max_body_size 6m;
 }
 
 # The admin portal: static files in /opt/laynot/www/ADMIN_PATH/. Replace ADMIN_PATH everywhere below

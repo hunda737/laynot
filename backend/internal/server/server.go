@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"laynot/backend/internal/auth"
+	"laynot/backend/internal/broadcast"
 	"laynot/backend/internal/config"
 	"laynot/backend/internal/duel"
 	"laynot/backend/internal/httpx"
@@ -36,6 +37,7 @@ type Deps struct {
 	Duels     *duel.Service
 	Rooms     *room.Hub
 	Alerts    *staffalert.Service
+	Broadcast *broadcast.Service
 	Tokens    *auth.Tokens
 }
 
@@ -59,6 +61,7 @@ func NewDeps(pool *pgxpool.Pool, cfg *config.Config, codes auth.CodeSender) *Dep
 		Duels:     duel.NewService(pool, q, w),
 		Rooms:     room.NewHub(room.NewDeps(pool, q, w)),
 		Alerts:    staffalert.NewService(pool, q, alerts, cfg.AdminTelegramIDs, cfg.DailyTZ),
+		Broadcast: broadcast.NewService(pool),
 		Tokens:    tokens,
 	}
 }
@@ -80,6 +83,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	social.NewHandlers(d.Social).Mount(mux, requireUser, requireEditor, requireAdmin)
 	duel.NewHandlers(d.Duels).Mount(mux, requireUser, requireEditor, requireAdmin)
 	room.NewHandlers(d.Rooms, d.authenticate, cfg.CORSOrigins, pool).Mount(mux, requireUser, requireEditor, requireAdmin)
+
+	broadcast.NewHandlers(d.Broadcast, cfg.BotAPISecret).Mount(mux, requireUser, requireAdmin)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -117,6 +122,7 @@ func (d *Deps) SetClock(now func() time.Time) {
 	d.Duels.SetClock(now)
 	d.Rooms.SetClock(now)
 	d.Alerts.SetClock(now)
+	d.Broadcast.SetClock(now)
 	d.Tokens.SetClock(now)
 }
 

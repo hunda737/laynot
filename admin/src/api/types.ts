@@ -653,3 +653,48 @@ export interface AdminRoomDetail {
 export interface AdminRoomList {
   rooms: AdminRoom[];
 }
+
+// --- Broadcasts -------------------------------------------------------------------------------
+
+export type BroadcastAudience = 'all' | 'en' | 'am';
+
+export interface BroadcastButton {
+  text: string;
+  /** play opens the game; link opens `url`. */
+  kind: 'play' | 'link';
+  url?: string;
+}
+
+export interface Broadcast {
+  id: number;
+  title: string;
+  body: string;
+  hasImage: boolean;
+  buttons: BroadcastButton[];
+  audience: BroadcastAudience;
+  status: 'queued' | 'sending' | 'done' | 'cancelled';
+  total: number;
+  sent: number;
+  /** Players who had blocked the bot. */
+  blocked: number;
+  failed: number;
+  createdBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface BroadcastInput {
+  title: string;
+  body: string;
+  imageId: number | null;
+  buttons: BroadcastButton[];
+  audience: BroadcastAudience;
+  /** Send it only to the admin who asks. */
+  test: boolean;
+}
+
+export interface BroadcastList {
+  broadcasts: Broadcast[];
+  /** `audience` is how many players the bot can write to. */
+  bot: { online: boolean; audience: Record<BroadcastAudience, number> };
+}

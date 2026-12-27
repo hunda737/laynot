@@ -27,17 +27,21 @@ export function createNotifier({ sender, db, cfg }) {
     return { inline_keyboard: [[{ text: t(lang, 'openButton'), url: `https://t.me/${cfg.botUsername}/${cfg.shortName}` }]] };
   };
 
-  /** Returns 'sent', 'blocked' or 'failed'. Never throws. */
+  /** Text to one player, with Play (or the share button) under it. Returns 'sent', 'blocked' or 'failed'. Never throws. */
   async function toUser(user, text, { html = true, markup = true, replyMarkup } = {}) {
     const buttons = replyMarkup ?? (markup ? (locked(user) ? shareMarkup(user.lang) : playMarkup(user.lang)) : null);
+    return deliver(user, 'sendMessage', {
+      text,
+      ...(html ? { parse_mode: 'HTML' } : {}),
+      ...(buttons ? { reply_markup: buttons } : {}),
+      link_preview_options: { is_disabled: true },
+    });
+  }
+
+  /** Any kind of message to one player. `onResult` gets Telegram's reply. Returns 'sent', 'blocked' or 'failed'. Never throws. */
+  async function deliver(user, method, params, onResult = () => {}) {
     try {
-      await sender.send('sendMessage', {
-        chat_id: user.chat_id ?? user.id,
-        text,
-        ...(html ? { parse_mode: 'HTML' } : {}),
-        ...(buttons ? { reply_markup: buttons } : {}),
-        link_preview_options: { is_disabled: true },
-      });
+      onResult(await sender.send(method, { chat_id: user.chat_id ?? user.id, ...params }));
       return 'sent';
     } catch (e) {
       if (e.code === 403 || (e.code === 400 && /chat not found/i.test(e.description ?? ''))) {
@@ -49,5 +53,5 @@ export function createNotifier({ sender, db, cfg }) {
     }
   }
 
-  return { toUser, playMarkup, shareMarkup, linkMarkup, locked };
+  return { toUser, deliver, playMarkup, shareMarkup, linkMarkup, locked };
 }

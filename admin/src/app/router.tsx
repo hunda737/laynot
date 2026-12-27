@@ -1,6 +1,7 @@
 import { Navigate, createBrowserRouter } from 'react-router';
 import { LoginPage } from '@/auth/LoginPage';
 import { RequireRole } from '@/auth/RequireRole';
+import { BroadcastsPage } from '@/features/broadcasts/BroadcastsPage';
 import { DailyPage } from '@/features/daily/DailyPage';
 import { LeaderboardPage } from '@/features/leaderboard/LeaderboardPage';
 import { DuelDetailPage } from '@/features/duels/DuelDetailPage';
@@ -50,6 +51,14 @@ export const routes = [
       { path: '/duels/:id', element: <DuelDetailPage /> },
       { path: '/live', element: <LivePage /> },
       { path: '/live/:id', element: <LiveRoomPage /> },
+      {
+        path: '/broadcasts',
+        element: (
+          <RequireRole role="admin">
+            <BroadcastsPage />
+          </RequireRole>
+        ),
+      },
       {
         path: '/users',
         element: (

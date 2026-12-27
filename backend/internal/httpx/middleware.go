@@ -64,6 +64,9 @@ func (s *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return h.Hijack()
 }
 
+// QuietPath is where our bot asks for work every few seconds. Only its failures are logged.
+const QuietPath = "/v1/internal/broadcasts/next"
+
 // Logging assigns a request id and writes one access-log line per request.
 func Logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +79,9 @@ func Logging(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		start := time.Now()
 		next.ServeHTTP(rec, r)
+		if r.URL.Path == QuietPath && rec.status < 400 {
+			return
+		}
 		slog.Info("http", "id", id, "method", r.Method, "path", r.URL.Path,
 			"status", rec.status, "ms", time.Since(start).Milliseconds())
 	})

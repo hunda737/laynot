@@ -3,6 +3,7 @@ import { createApi } from './api.js';
 import { createAdmin } from './admin.js';
 import { createBackend } from './backend.js';
 import { Bot } from './bot.js';
+import { startBroadcasts } from './broadcasts.js';
 import { ConfigError, loadConfig, serverDir } from './config.js';
 import { createContent, startChannelJobs } from './content.js';
 import { Db } from './db.js';
@@ -58,6 +59,7 @@ const syncPhones = async () => {
 };
 void syncPhones();
 const stopReminders = startReminders({ db, notifier });
+const stopBroadcasts = cfg.apiUrl ? startBroadcasts({ cfg, db, notifier, backend }) : () => {};
 const stopChannel = startChannelJobs({ cfg, db, sender, notifier, content });
 
 console.log(`Laynot server is running.
@@ -72,6 +74,7 @@ const shutdown = () => {
   bot.stop();
   stopReminders();
   stopChannel();
+  stopBroadcasts();
   api.close();
   db.close();
   process.exit(0);

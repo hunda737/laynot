@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS broadcasts (
   audience TEXT NOT NULL, text TEXT NOT NULL,
   sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS portal_sends (  -- who got which broadcast from the admin portal
+  broadcast_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+  result TEXT NOT NULL,                    -- sending, sent, blocked or failed
+  PRIMARY KEY (broadcast_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
@@ -162,6 +167,23 @@ export class Db {
     return lang === 'all'
       ? this.sql.prepare(`SELECT * FROM users WHERE started = 1 AND status = 'active'`).all()
       : this.sql.prepare(`SELECT * FROM users WHERE started = 1 AND status = 'active' AND lang = ?`).all(lang);
+  }
+
+  audienceCounts() {
+    const counts = { all: 0, en: 0, am: 0 };
+    for (const row of this.sql.prepare(`SELECT lang, COUNT(*) AS n FROM users WHERE started = 1 AND status = 'active' GROUP BY lang`).all()) {
+      counts.all += row.n;
+      if (row.lang in counts) counts[row.lang] += row.n;
+    }
+    return counts;
+  }
+  portalSends(broadcastId) {
+    return this.sql.prepare('SELECT user_id, result FROM portal_sends WHERE broadcast_id = ?').all(broadcastId);
+  }
+  setPortalSend(broadcastId, userId, result) {
+    this.sql
+      .prepare('INSERT INTO portal_sends (broadcast_id, user_id, result) VALUES (?, ?, ?) ON CONFLICT (broadcast_id, user_id) DO UPDATE SET result = excluded.result')
+      .run(broadcastId, userId, result);
   }
 
   scoresForDays(days) {

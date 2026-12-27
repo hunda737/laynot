@@ -66,5 +66,39 @@ export function createBackend({ url, secret, fetchImpl = fetch, sleep = defaultS
     return null;
   }
 
-  return { shareContact, withPhone };
+  /** One call for the broadcast worker. Returns the response, or null when it failed. Never throws. */
+  async function call(method, path, body) {
+    try {
+      const res = await fetchImpl(`${url}/v1/internal/broadcasts/${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${secret}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs * 3),
+      });
+      if (res.ok) return res;
+      await res.body?.cancel();
+    } catch {
+      // Down or restarting. The worker asks again soon.
+    }
+    return null;
+  }
+
+  /** The next message from the admin portal, or null. `audience` says how many players can be written to. */
+  async function nextBroadcast(audience) {
+    if (!url || !secret) return null;
+    const res = await call('POST', 'next', { audience });
+    return (await res?.json().catch(() => null))?.job ?? null;
+  }
+  /** The picture as a Blob, or null. */
+  async function broadcastImage(id) {
+    const res = await call('GET', `${id}/image`);
+    return (await res?.blob().catch(() => null)) ?? null;
+  }
+  /** Returns { cancelled }, or null when the report did not arrive. */
+  async function reportBroadcast(id, progress) {
+    const res = await call('POST', `${id}/progress`, progress);
+    return (await res?.json().catch(() => null)) ?? null;
+  }
+
+  return { shareContact, withPhone, nextBroadcast, broadcastImage, reportBroadcast };
 }

@@ -1,11 +1,8 @@
 package user
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/httpx"
@@ -176,7 +173,7 @@ func (h *Handlers) verifyLink(w http.ResponseWriter, r *http.Request) error {
 // telegramContact takes a phone number from the bot, which got it from Telegram itself. The app must never
 // be able to call this: it would let a player claim any number.
 func (h *Handlers) telegramContact(w http.ResponseWriter, r *http.Request) error {
-	if err := checkBotSecret(r, h.svc.cfg.BotAPISecret); err != nil {
+	if err := auth.CheckBotSecret(r, h.svc.cfg.BotAPISecret); err != nil {
 		return err
 	}
 	var body struct {
@@ -201,7 +198,7 @@ func (h *Handlers) telegramContact(w http.ResponseWriter, r *http.Request) error
 
 // telegramPhones tells the bot which of these players already shared a phone number.
 func (h *Handlers) telegramPhones(w http.ResponseWriter, r *http.Request) error {
-	if err := checkBotSecret(r, h.svc.cfg.BotAPISecret); err != nil {
+	if err := auth.CheckBotSecret(r, h.svc.cfg.BotAPISecret); err != nil {
 		return err
 	}
 	var body struct {
@@ -218,19 +215,6 @@ func (h *Handlers) telegramPhones(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	return httpx.OK(w, map[string]any{"withPhone": ids})
-}
-
-func checkBotSecret(r *http.Request, secret string) error {
-	if secret == "" {
-		return httpx.NewError(http.StatusServiceUnavailable, "not_configured", "BOT_API_SECRET is not set")
-	}
-	given, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	// Hashing first makes both sides the same length, so the comparison leaks nothing.
-	a, b := sha256.Sum256([]byte(given)), sha256.Sum256([]byte(secret))
-	if subtle.ConstantTimeCompare(a[:], b[:]) != 1 {
-		return httpx.Unauthorized("wrong bot secret")
-	}
-	return nil
 }
 
 func (h *Handlers) adminList(w http.ResponseWriter, r *http.Request) error {

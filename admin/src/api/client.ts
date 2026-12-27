@@ -174,10 +174,10 @@ async function doRefresh(stale: string | null): Promise<void> {
 
 // --- Requests ---------------------------------------------------------------------------------
 
-/** A request body that is sent as-is instead of as JSON (a CSV upload). */
+/** A request body that is sent as-is instead of as JSON (a CSV or picture upload). */
 export class RawBody {
   constructor(
-    readonly text: string,
+    readonly data: string | Blob,
     readonly contentType: string,
   ) {}
 }
@@ -220,7 +220,7 @@ async function send<T>(
     res = await fetch(buildUrl(path, query), {
       method,
       headers,
-      body: raw ? body.text : body === undefined ? undefined : JSON.stringify(body),
+      body: raw ? body.data : body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
   } catch (err) {

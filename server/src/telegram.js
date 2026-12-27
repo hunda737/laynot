@@ -11,6 +11,20 @@ export class TelegramError extends Error {
   }
 }
 
+/** JSON, or a form when one of the values is a file (a Blob). */
+function encode(params) {
+  if (!Object.values(params).some((v) => v instanceof Blob)) {
+    return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params) };
+  }
+  const form = new FormData();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+    if (value instanceof Blob) form.set(key, value, 'image');
+    else form.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+  }
+  return { body: form }; // fetch adds the Content-Type with its boundary
+}
+
 /** A thin client for the Telegram Bot API. */
 export class Telegram {
   constructor({ token, base = 'https://api.telegram.org', fetchImpl = fetch, timeoutMs = 45_000 }) {
@@ -30,8 +44,7 @@ export class Telegram {
     try {
       response = await this.fetch(`${this.base}/bot${this.token}/${method}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
+        ...encode(params),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (e) {
