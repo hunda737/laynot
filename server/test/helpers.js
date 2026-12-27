@@ -70,6 +70,8 @@ export function makeBot(overrides = {}) {
     answer: 'linked',
     phones: new Set(),
     async shareContact(from, phone) { this.shared.push([from.id, phone]); return this.answer; },
+    pooled: new Set(),
+    async pooledQuestions() { return this.pooled; },
     async withPhone(ids) { return this.phones && new Set(ids.filter((id) => this.phones.has(id))); },
   };
   const bot = new Bot({ cfg, tg, sender, notifier, db, admin, content, backend, now: clock });

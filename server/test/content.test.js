@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildQuizPoll, randomQuizPoll, runChannelJobs, weeklyBoard } from '../src/content.js';
+import { createBackend } from '../src/backend.js';
 import { QUESTIONS, seeded } from '../src/shared.js';
 import { makeBot, person } from './helpers.js';
 
@@ -140,4 +141,28 @@ test.describe('channel jobs', () => {
     await runChannelJobs({ ...ctx, now: utc(16, 6, 30) });
     assert.equal(ctx.tg.of('sendMessage').filter((c) => /top players/.test(c.params.text)).length, 1);
   });
+});
+
+test('a random quiz poll never uses a question kept back for Live Rooms', () => {
+  const [keep, ...rest] = QUESTIONS;
+  const skip = new Set(rest.map((q) => q.id));
+  for (let seed = 0; seed < 20; seed++) assert.equal(randomQuizPoll('en', seeded(`p${seed}`), skip).question, keep.text.en);
+  assert.equal(randomQuizPoll('en', Math.random, new Set(QUESTIONS.map((q) => q.id))), null);
+});
+
+test('the bot keeps the last list of pooled questions when the API is down', async () => {
+  let up = true;
+  const backend = createBackend({
+    url: 'http://api.test',
+    secret: 's'.repeat(32),
+    fetchImpl: async (url, init) => {
+      assert.equal(url, 'http://api.test/v1/internal/live-pools/questions');
+      assert.equal(init.headers.Authorization, `Bearer ${'s'.repeat(32)}`);
+      if (!up) throw new Error('down');
+      return new Response(JSON.stringify({ ids: ['sci-001'] }));
+    },
+  });
+  assert.deepEqual([...(await backend.pooledQuestions())], ['sci-001']);
+  up = false;
+  assert.deepEqual([...(await backend.pooledQuestions())], ['sci-001']);
 });

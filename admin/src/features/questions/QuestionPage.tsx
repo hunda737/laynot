@@ -190,6 +190,13 @@ export function QuestionPage() {
               </Badge>
             )}
             {q.daily && <Badge tone="indigo">Daily pool</Badge>}
+            {q.livePools?.map((p) => (
+              <Link key={p.id} to={`/live-pools/${p.id}`}>
+                <Badge tone="purple" title="Only played in live rooms">
+                  Live pool: {p.name}
+                </Badge>
+              </Link>
+            ))}
             <span className="text-sm text-slate-500">{categoryName(categories.data, q.category)}</span>
           </div>
           <div className="flex flex-wrap items-start gap-2">

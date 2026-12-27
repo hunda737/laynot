@@ -5,6 +5,7 @@
  * fake (no server configured) or from the real server.
  */
 
+import type { Question } from '@/data/questions';
 import type { LevelChoice } from '@/lib/difficulty';
 import type { DuelAnswer, DuelCategory, DuelStatus } from '@/lib/duel';
 
@@ -234,6 +235,41 @@ export interface DuelsApi {
 
 export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
 
+/** What a room plays: a named pool (staff only) or a category. Neither means the active pool, else anything. */
+export interface RoomTopic {
+  poolId?: number;
+  category?: string;
+}
+
+/** An admin's choices for a new room. Left out, the server decides. */
+export interface RoomChoice extends RoomTopic {
+  maxPlayers?: number;
+}
+
+/** Whether this player may open a room, and what an admin can choose from. */
+export interface RoomOptions {
+  canCreate: boolean;
+  canChoose: boolean;
+  minPlayers: number;
+  /** The largest room that can be opened. */
+  maxPlayers: number;
+  /** Questions in a game: a topic with fewer usable ones is filled up with general questions. */
+  questions: number;
+  pools: { id: number; name: string; active: boolean; usable: number }[];
+  categories: { id: string; name: { en: string; am: string }; usable: number }[];
+}
+
+/** One question of a room's game: the display order chosen by the server and, from a real server, its content. */
+export interface RoomQuestion {
+  id: string;
+  order: number[];
+  category?: Question['category'];
+  difficulty?: Question['difficulty'];
+  text?: Question['text'];
+  choices?: Question['choices'];
+  fact?: Question['fact'];
+}
+
 /** What anyone can learn about a room from its code, before joining. */
 export interface RoomInfo {
   /** The 4-digit code the server issued. Codes are reused after a room closes, so use `gameId` to tell games apart. */
@@ -284,8 +320,10 @@ export interface RoomSnapshot {
   /** The current question, 0-based. -1 in the lobby. */
   index: number;
   total: number;
-  /** The question bank id and the display order chosen by the server. Null in the lobby and at the end. */
-  question: { id: string; order: number[] } | null;
+  /** The current question. Null in the lobby and at the end. */
+  question: RoomQuestion | null;
+  /** What the host chose, if anything. Only the host is told which pool. */
+  topic?: RoomTopic;
   /** When the current phase began and when it ends, on the server's clock (epoch ms). `endsAtServer` is null in the lobby and at the end. */
   startedAtServer: number;
   endsAtServer: number | null;
@@ -352,7 +390,9 @@ export interface RoomConnection {
 
 export interface RoomsApi {
   /** Open a new room hosted by the caller. The server issues the code. */
-  create(): Promise<RoomInfo>;
+  create(choice?: RoomChoice): Promise<RoomInfo>;
+  /** Whether this player may open a room. */
+  options(): Promise<RoomOptions>;
   /** Check a code before joining. Does not join. */
   lookup(code: string): Promise<RoomLookup>;
   /** Open the live connection. The caller then sends `join`. Safe to call again after a drop: `join` resumes the same player. */

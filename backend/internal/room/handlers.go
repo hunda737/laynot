@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/httpx"
+	"laynot/backend/internal/question"
 )
 
 // Authenticate turns the access token from a socket's first message into an active player, or an error.
@@ -27,12 +29,13 @@ type Handlers struct {
 	auth    Authenticate
 	origins []string
 	pool    *pgxpool.Pool
+	bank    *question.Service
 }
 
 // NewHandlers wires the routes. origins are the browser origins allowed to open the socket (the same list
 // as CORS; "*" allows any).
-func NewHandlers(hub *Hub, authenticate Authenticate, origins []string, pool *pgxpool.Pool) *Handlers {
-	return &Handlers{hub: hub, auth: authenticate, origins: origins, pool: pool}
+func NewHandlers(hub *Hub, authenticate Authenticate, origins []string, pool *pgxpool.Pool, bank *question.Service) *Handlers {
+	return &Handlers{hub: hub, auth: authenticate, origins: origins, pool: pool, bank: bank}
 }
 
 // Mount registers the routes. The socket authenticates itself with its first message, because a browser
@@ -43,9 +46,12 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor, require
 	admin := func(p string, fn httpx.HandlerFunc) { mux.Handle(p, requireUser(requireAdmin(httpx.Handle(fn)))) }
 
 	user("POST /v1/rooms", h.create)
+	user("GET /v1/rooms/options", h.options)
 	user("GET /v1/rooms/{code}", h.lookup)
 	mux.HandleFunc("GET /v1/rooms/{code}/live", h.live)
 
+	editor("GET /v1/admin/live-rooms/settings", h.getSettings)
+	admin("PUT /v1/admin/live-rooms/settings", h.putSettings)
 	editor("GET /v1/admin/rooms", h.adminList)
 	editor("GET /v1/admin/rooms/{id}", h.adminGet)
 	admin("POST /v1/admin/rooms/{id}/close", h.adminClose)
@@ -54,8 +60,48 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor, require
 
 func me(r *http.Request) int64 { return auth.MustPrincipal(r.Context()).UserID }
 
+var errAdminOnly = httpx.NewError(http.StatusForbidden, "rooms_admin_only", "only an admin can open a live room")
+
+type createBody struct {
+	MaxPlayers *int   `json:"maxPlayers"`
+	PoolID     *int64 `json:"poolId"`
+	Category   string `json:"category"`
+}
+
+// create opens a room. Who may, and how large it is, come from the settings. Only an admin chooses the size
+// and topic. The role is read from the database on every request, so the app can't claim it.
 func (h *Handlers) create(w http.ResponseWriter, r *http.Request) error {
-	info, err := h.hub.Create(r.Context(), me(r))
+	var body createBody
+	if err := httpx.DecodeOptional(r, &body); err != nil {
+		return err
+	}
+	st, err := LoadSettings(r.Context(), h.pool)
+	if err != nil {
+		return err
+	}
+	isAdmin := auth.MustPrincipal(r.Context()).IsAdmin()
+	if !isAdmin {
+		if st.Creators != CreatorsEveryone {
+			return errAdminOnly
+		}
+		if body.MaxPlayers != nil || body.PoolID != nil || body.Category != "" {
+			return httpx.Forbidden("only an admin can choose a room's size or topic")
+		}
+	}
+	opts := CreateOptions{MaxPlayers: st.MaxPlayers, Topic: question.LiveTopic{Category: body.Category}}
+	if body.MaxPlayers != nil {
+		if *body.MaxPlayers < MinPlayers || *body.MaxPlayers > st.MaxPlayers {
+			return httpx.BadRequest("max_players_invalid", fmt.Sprintf("a room holds %d to %d players", MinPlayers, st.MaxPlayers))
+		}
+		opts.MaxPlayers = *body.MaxPlayers
+	}
+	if body.PoolID != nil {
+		if *body.PoolID < 1 {
+			return httpx.BadRequest("topic_invalid", "that topic doesn't exist")
+		}
+		opts.Topic.PoolID = *body.PoolID
+	}
+	info, err := h.hub.Create(r.Context(), me(r), opts)
 	var ref Refusal
 	switch {
 	case errors.As(err, &ref) && ref == ErrRoomLimit:
@@ -67,6 +113,77 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) error {
 	}
 	httpx.WriteJSON(w, http.StatusCreated, info)
 	return nil
+}
+
+type topicPool struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+	Usable int    `json:"usable"`
+}
+
+type topicCategory struct {
+	ID     string             `json:"id"`
+	Name   question.Localized `json:"name"`
+	Usable int                `json:"usable"`
+}
+
+// options tells the app whether this player may open a room, and gives an admin what there is to choose from.
+func (h *Handlers) options(w http.ResponseWriter, r *http.Request) error {
+	st, err := LoadSettings(r.Context(), h.pool)
+	if err != nil {
+		return err
+	}
+	isAdmin := auth.MustPrincipal(r.Context()).IsAdmin()
+	out := struct {
+		CanCreate  bool            `json:"canCreate"`
+		CanChoose  bool            `json:"canChoose"`
+		MinPlayers int             `json:"minPlayers"`
+		MaxPlayers int             `json:"maxPlayers"`
+		Questions  int             `json:"questions"` // how many a game has: a topic with fewer is filled up
+		Pools      []topicPool     `json:"pools"`
+		Categories []topicCategory `json:"categories"`
+	}{CanCreate: isAdmin || st.Creators == CreatorsEveryone, CanChoose: isAdmin, MinPlayers: MinPlayers,
+		MaxPlayers: st.MaxPlayers, Questions: Total, Pools: []topicPool{}, Categories: []topicCategory{}}
+	if isAdmin {
+		pools, err := h.bank.Pools(r.Context())
+		if err != nil {
+			return err
+		}
+		for _, p := range pools {
+			out.Pools = append(out.Pools, topicPool{p.ID, p.Name, p.Active, p.Usable})
+		}
+		cats, err := h.bank.Categories(r.Context())
+		if err != nil {
+			return err
+		}
+		for _, c := range cats {
+			out.Categories = append(out.Categories, topicCategory{c.ID, c.Name, c.Servable})
+		}
+	}
+	return httpx.OK(w, out)
+}
+
+func (h *Handlers) getSettings(w http.ResponseWriter, r *http.Request) error {
+	st, err := LoadSettings(r.Context(), h.pool)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, st)
+}
+
+func (h *Handlers) putSettings(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Creators   string `json:"creators"`
+		MaxPlayers int    `json:"maxPlayers"`
+	}
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	if err := saveSettings(r.Context(), h.pool, me(r), body.Creators, body.MaxPlayers, h.hub.now()); err != nil {
+		return err
+	}
+	return h.getSettings(w, r)
 }
 
 func (h *Handlers) lookup(w http.ResponseWriter, r *http.Request) error {

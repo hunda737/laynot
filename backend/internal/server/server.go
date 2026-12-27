@@ -74,7 +74,9 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	requireAdmin := auth.RequireRole(auth.RoleAdmin)
 
 	user.NewHandlers(d.Users, cfg.TrustProxy).Mount(mux, requireUser, requireAdmin)
-	question.NewHandlers(d.Questions).Mount(mux, requireUser, requireEditor)
+	questions := question.NewHandlers(d.Questions)
+	questions.Mount(mux, requireUser, requireEditor)
+	questions.MountBot(mux, cfg.BotAPISecret)
 	wallet.NewHandlers(d.Wallet).Mount(mux, requireUser)
 	play.NewHandlers(d.Play).Mount(mux, requireUser, requireEditor)
 	minigame.NewHandlers(d.Games).Mount(mux, requireUser)
@@ -82,7 +84,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	referral.NewHandlers(d.Referrals).Mount(mux, requireUser, requireEditor, requireAdmin)
 	social.NewHandlers(d.Social).Mount(mux, requireUser, requireEditor, requireAdmin)
 	duel.NewHandlers(d.Duels).Mount(mux, requireUser, requireEditor, requireAdmin)
-	room.NewHandlers(d.Rooms, d.authenticate, cfg.CORSOrigins, pool).Mount(mux, requireUser, requireEditor, requireAdmin)
+	room.NewHandlers(d.Rooms, d.authenticate, cfg.CORSOrigins, pool, d.Questions).Mount(mux, requireUser, requireEditor, requireAdmin)
 
 	broadcast.NewHandlers(d.Broadcast, cfg.BotAPISecret).Mount(mux, requireUser, requireAdmin)
 

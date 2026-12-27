@@ -10,6 +10,7 @@ import { EmptyState, ErrorBanner, Notice, PageHeader } from '@/components/feedba
 import { notServedYet } from '@/lib/errors';
 import { personLabel } from '@/lib/format';
 import { progressLabel, ROOM_PHASE } from './labels';
+import { RoomSettingsPanel } from './RoomSettingsPanel';
 
 /** How often the list of open rooms reloads. Rooms open and close within minutes, so a static list would mislead. */
 export const ROOMS_REFRESH_MS = 5000;
@@ -59,6 +60,7 @@ export function LivePage() {
   return (
     <div>
       <PageHeader title="Live rooms" subtitle="Rooms that are open now. This list refreshes every few seconds. Open one to see its players. Admins can close a room or remove a player." />
+      <RoomSettingsPanel />
 
       {list.isError && !list.data ? (
         <ErrorBanner error={notServedYet(list.error, 'Live rooms')} onRetry={() => void list.refetch()} title="Couldn't load live rooms" />

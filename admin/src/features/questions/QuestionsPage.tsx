@@ -170,7 +170,20 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
     { key: 'category', header: 'Category', cell: (q) => categoryName(categories.data, q.category) },
     { key: 'difficulty', header: 'Difficulty', cell: (q) => <DifficultyBadge difficulty={q.difficulty} /> },
     { key: 'daily', header: 'Daily', cell: (q) => (q.daily ? <Badge tone="indigo">Daily</Badge> : null) },
-    { key: 'status', header: 'Status', cell: (q) => <StatusBadge status={q.status} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (q) => (
+        <span className="flex flex-wrap gap-1">
+          <StatusBadge status={q.status} />
+          {!!q.livePools?.length && (
+            <Badge tone="purple" title={`Only for live rooms: ${q.livePools.map((p) => p.name).join(', ')}`}>
+              Live
+            </Badge>
+          )}
+        </span>
+      ),
+    },
     {
       key: 'reports',
       header: 'Reports',

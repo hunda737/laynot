@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"laynot/backend/internal/db"
-	"laynot/backend/internal/httpx"
 	"laynot/backend/internal/question"
 	"laynot/backend/internal/referral"
 	"laynot/backend/internal/wallet"
@@ -28,12 +27,6 @@ func CleanName(s string) string {
 	}
 	return strings.TrimSpace(s)
 }
-
-// ramp is how many questions of each level a game has, easy to hard (scaleRamp(7) in the app).
-var ramp = []struct {
-	level string
-	n     int
-}{{"easy", 2}, {"medium", 3}, {"hard", 2}}
 
 // NewDeps is the hub's wiring to the database, the question bank and the wallet.
 func NewDeps(pool *pgxpool.Pool, questions *question.Service, w *wallet.Service) Deps {
@@ -55,34 +48,17 @@ func NewDeps(pool *pgxpool.Pool, questions *question.Service, w *wallet.Service)
 			return id, nil
 		},
 
-		// Questions are chosen from the same pool as duels and practice: published, and never one reserved
-		// for or scheduled in the Daily Challenge. A level that is short is made up from the others.
-		Questions: func(ctx context.Context) ([]Question, error) {
-			var ids []string
-			for _, step := range ramp {
-				got, err := questions.PickIDs(ctx, "", step.level, step.n)
-				if err != nil {
-					return nil, err
-				}
-				ids = append(ids, got...)
+		// Questions come from the room's topic, filled up from the general pool (never a Daily Challenge or
+		// another pool's question). Each carries its content, so the room keeps what it was opened with.
+		Questions: func(ctx context.Context, topic question.LiveTopic) ([]Question, error) {
+			list, err := questions.LiveQuestions(ctx, topic)
+			if err != nil {
+				return nil, err
 			}
-			if len(ids) < Total {
-				more, err := questions.PickIDs(ctx, "", "mixed", Total+len(ids))
-				if err != nil {
-					return nil, err
-				}
-				for _, id := range more {
-					if len(ids) < Total && !contains(ids, id) {
-						ids = append(ids, id)
-					}
-				}
-			}
-			if len(ids) < Total {
-				return nil, httpx.Conflict("not_enough_questions", "there aren't enough questions for a room yet")
-			}
-			out := make([]Question, Total)
-			for i, id := range ids[:Total] {
-				out[i] = Question{ID: id, Order: rand.Perm(4)}
+			out := make([]Question, len(list))
+			for i, q := range list {
+				out[i] = Question{ID: q.ID, Order: rand.Perm(4), Category: q.Category, Difficulty: q.Difficulty,
+					Text: q.Text, Choices: q.Choices, Fact: q.Fact}
 			}
 			return out, nil
 		},
@@ -104,13 +80,4 @@ func NewDeps(pool *pgxpool.Pool, questions *question.Service, w *wallet.Service)
 			})
 		},
 	}
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

@@ -134,12 +134,15 @@ type ListFilter struct {
 	// Daily is "true" for the questions reserved for the Daily Challenge, "false" for the category ones,
 	// and anything else for both.
 	Daily string
-	Page  int
+	// Pool keeps only the questions in that live pool; 0 is every question.
+	Pool int64
+	Page int
 }
 
 type ListItem struct {
 	*Question
-	OpenReports int `json:"openReports"`
+	OpenReports int       `json:"openReports"`
+	LivePools   []PoolRef `json:"livePools"`
 }
 
 func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, error) {
@@ -149,11 +152,12 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, erro
 	const size = 50
 	where := `($1 = '' OR status = $1) AND ($2 = '' OR category_id = $2) AND ($3 = '' OR difficulty = $3)
 		AND ($4 = '' OR id = $4 OR text->>'en' ILIKE '%' || $4 || '%' OR text->>'am' ILIKE '%' || $4 || '%')
-		AND ($5 = '' OR daily_eligible = ($5 = 'true'))`
+		AND ($5 = '' OR daily_eligible = ($5 = 'true'))
+		AND ($6 = 0 OR EXISTS (SELECT 1 FROM live_pool_questions m WHERE m.pool_id = $6 AND m.question_id = questions.id))`
 	if f.Daily != "true" && f.Daily != "false" {
 		f.Daily = ""
 	}
-	args := []any{f.Status, f.Category, f.Difficulty, strings.TrimSpace(f.Query), f.Daily}
+	args := []any{f.Status, f.Category, f.Difficulty, strings.TrimSpace(f.Query), f.Daily, f.Pool}
 
 	var total int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM questions WHERE `+where, args...).Scan(&total); err != nil {
@@ -161,7 +165,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, erro
 	}
 	rows, err := s.pool.Query(ctx, `SELECT `+questionCols+`,
 			(SELECT count(*) FROM question_reports r WHERE r.question_id = questions.id AND r.status = 'open')
-		FROM questions WHERE `+where+` ORDER BY ord LIMIT $6 OFFSET $7`,
+		FROM questions WHERE `+where+` ORDER BY ord LIMIT $7 OFFSET $8`,
 		append(args, size, (f.Page-1)*size)...)
 	if err != nil {
 		return nil, 0, err
@@ -177,7 +181,21 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]ListItem, int, erro
 		item.Question = q
 		out = append(out, item)
 	}
-	return out, total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	ids := make([]string, len(out))
+	for i, item := range out {
+		ids[i] = item.ID
+	}
+	pools, err := poolsOf(ctx, s.pool, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range out {
+		out[i].LivePools = append([]PoolRef{}, pools[out[i].ID]...)
+	}
+	return out, total, nil
 }
 
 type Revision struct {
@@ -220,6 +238,7 @@ type Detail struct {
 	Revisions []Revision     `json:"revisions"`
 	Reports   []Report       `json:"reports"`
 	Stats     *QuestionStats `json:"stats"` // nil until someone has seen the question
+	LivePools []PoolRef      `json:"livePools"`
 }
 
 func (s *Service) Detail(ctx context.Context, id string) (*Detail, error) {
@@ -253,6 +272,11 @@ func (s *Service) Detail(ctx context.Context, id string) (*Detail, error) {
 	if err != nil {
 		return nil, err
 	}
+	pools, err := poolsOf(ctx, s.pool, []string{id})
+	if err != nil {
+		return nil, err
+	}
+	d.LivePools = append([]PoolRef{}, pools[id]...)
 	var st QuestionStats
 	var totalMs int64
 	err = s.pool.QueryRow(ctx, `SELECT shown, answered, correct, first_answered, first_correct, skips, total_ms
@@ -419,6 +443,15 @@ func (s *Service) Update(ctx context.Context, actor auth.Principal, id string, p
 			return err
 		} else if !ok {
 			return httpx.BadRequest("category_invalid", "unknown category "+strconv.Quote(c.Category))
+		}
+		if c.Daily && !cur.Daily {
+			pools, err := poolsOf(ctx, tx, []string{id})
+			if err != nil {
+				return err
+			}
+			if len(pools[id]) > 0 {
+				return httpx.Conflict("in_live_pool", "take it out of the live question pools first")
+			}
 		}
 		text, choices, fact := marshalContent(c)
 		if _, err := tx.Exec(ctx, `UPDATE questions SET category_id = $2, difficulty = $3, text = $4, choices = $5,

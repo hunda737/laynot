@@ -17,6 +17,7 @@ const NAV = [
   { to: '/leagues', label: 'Leagues', admin: false },
   { to: '/duels', label: 'Duels', admin: false },
   { to: '/live', label: 'Live rooms', admin: false },
+  { to: '/live-pools', label: 'Live question pools', admin: false },
   { to: '/broadcasts', label: 'Broadcasts', admin: true },
   { to: '/users', label: 'Users', admin: true },
 ];

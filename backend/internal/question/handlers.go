@@ -49,6 +49,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor func(htt
 	editor("POST /v1/admin/daily/{day}/approve", h.adminDayApprove)
 	editor("POST /v1/admin/daily/{day}/autofill", h.adminDayAutofill)
 	editor("GET /v1/admin/daily/{day}/candidates", h.adminDayCandidates)
+	h.mountPools(editor)
 	editor("GET /v1/admin/settings", h.adminGetSettings)
 	editor("PUT /v1/admin/settings", h.adminPutSettings)
 }

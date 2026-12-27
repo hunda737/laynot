@@ -133,6 +133,14 @@ func (e *env) joinRoom(code, token string) *rSocket {
 	return s
 }
 
+// openRooms lets every player open a room, as these tests of the game itself need.
+func (e *env) openRooms() {
+	e.t.Helper()
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO settings (key, value) VALUES ('live_creators', '"everyone"')`); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) createRoom(tok string) rInfo {
 	e.t.Helper()
 	var info rInfo
@@ -174,6 +182,7 @@ func TestRoomAuthRequired(t *testing.T) {
 
 func TestRoomCreateAndLookup(t *testing.T) {
 	e := newEnv(t)
+	e.openRooms()
 	e.seed()
 	host := e.refUser(7101, "Hana")
 	guest := e.refUser(7102, "Mulu")
@@ -207,6 +216,7 @@ func TestRoomCreateAndLookup(t *testing.T) {
 
 func TestRoomSocketRefusals(t *testing.T) {
 	e := newEnv(t)
+	e.openRooms()
 	e.seed()
 	host := e.refUser(7201, "Hana")
 	info := e.createRoom(host.tok())
@@ -253,6 +263,7 @@ func TestRoomSocketRefusals(t *testing.T) {
 
 func TestRoomFullGameOverWebSockets(t *testing.T) {
 	e := newEnv(t)
+	e.openRooms()
 	e.seed()
 	host := e.refUser(7301, "Hana")
 	guest := e.refUser(7302, "Mulu")
@@ -336,6 +347,7 @@ func TestRoomFullGameOverWebSockets(t *testing.T) {
 
 func TestRoomPrivateUntilReveal(t *testing.T) {
 	e := newEnv(t)
+	e.openRooms()
 	e.seed()
 	host := e.refUser(7401, "Hana")
 	guest := e.refUser(7402, "Mulu")
@@ -367,6 +379,7 @@ func TestRoomPrivateUntilReveal(t *testing.T) {
 
 func TestRoomAdmin(t *testing.T) {
 	e := newEnv(t)
+	e.openRooms()
 	e.seed()
 	host := e.refUser(7501, "Hana")
 	guest := e.refUser(7502, "Mulu")

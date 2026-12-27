@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"laynot/backend/internal/question"
 	"laynot/backend/internal/scoring"
 )
 
@@ -42,8 +43,8 @@ type Payout struct {
 type Deps struct {
 	// Identity names a player. Called without the hub's lock.
 	Identity func(ctx context.Context, userID int64) (Identity, error)
-	// Questions picks the game's questions. Called without the hub's lock.
-	Questions func(ctx context.Context) ([]Question, error)
+	// Questions picks the game's questions for a topic. Called without the hub's lock.
+	Questions func(ctx context.Context, topic question.LiveTopic) ([]Question, error)
 	// Pay credits coins, once per (game, player). Called without the hub's lock.
 	Pay func(ctx context.Context, p Payout) error
 }
@@ -68,6 +69,8 @@ type room struct {
 	createdAt time.Time
 	startedAt *time.Time
 	questions []Question
+	max       int // most players, the host included
+	topic     question.LiveTopic
 
 	phase      string
 	index      int // -1 in the lobby
@@ -206,14 +209,21 @@ func (r *room) info() Info {
 	if p := r.host(); p != nil {
 		host = p.Name
 	}
-	return Info{Code: r.code, HostName: host, Players: len(r.active()), MaxPlayers: MaxPlayers, Phase: r.phase}
+	return Info{Code: r.code, HostName: host, Players: len(r.active()), MaxPlayers: r.max, Phase: r.phase}
 }
 
 func (r *room) snapshot(p *player, now time.Time) Snapshot {
-	s := Snapshot{Type: "state", Code: r.code, GameID: r.id, You: p.Code, MaxPlayers: MaxPlayers, Phase: r.phase, Index: r.index,
+	s := Snapshot{Type: "state", Code: r.code, GameID: r.id, You: p.Code, MaxPlayers: r.max, Phase: r.phase, Index: r.index,
 		Total: Total, StartedAtServer: ms(r.phaseStart), ServerNow: ms(now), Players: []PlayerView{}, Yours: []*YourAnswer{}}
 	if h := r.host(); h != nil {
 		s.HostID = h.Code
+	}
+	topic := r.topic
+	if !p.host {
+		topic.PoolID = 0 // pool names and numbers are for staff
+	}
+	if topic != (question.LiveTopic{}) {
+		s.Topic = &topic
 	}
 	if r.phase == PhaseLobby {
 		s.StartedAtServer = ms(r.createdAt)
@@ -398,13 +408,22 @@ func (h *Hub) newCode(now time.Time) (string, bool) {
 	return "", false
 }
 
+// CreateOptions is what a new room is opened with. The zero value is the largest room, on the active pool.
+type CreateOptions struct {
+	MaxPlayers int
+	Topic      question.LiveTopic
+}
+
 // Create opens a room with the caller as host and first player.
-func (h *Hub) Create(ctx context.Context, hostID int64) (Info, error) {
+func (h *Hub) Create(ctx context.Context, hostID int64, opts CreateOptions) (Info, error) {
+	if opts.MaxPlayers <= 0 || opts.MaxPlayers > MaxPlayers {
+		opts.MaxPlayers = MaxPlayers
+	}
 	id, err := h.deps.Identity(ctx, hostID)
 	if err != nil {
 		return Info{}, err
 	}
-	qs, err := h.deps.Questions(ctx)
+	qs, err := h.deps.Questions(ctx, opts.Topic)
 	if err != nil {
 		return Info{}, err
 	}
@@ -425,7 +444,7 @@ func (h *Hub) Create(ctx context.Context, hostID int64) (Info, error) {
 		return Info{}, ErrNoCodes
 	}
 	r := &room{
-		id: fmt.Sprintf("%s-%s", code, strconv.FormatInt(now.UnixMilli(), 36)), code: code, hostID: hostID, createdAt: now, questions: qs,
+		id: fmt.Sprintf("%s-%s", code, strconv.FormatInt(now.UnixMilli(), 36)), code: code, hostID: hostID, createdAt: now, questions: qs, max: opts.MaxPlayers, topic: opts.Topic,
 		phase: PhaseLobby, index: -1, players: map[int64]*player{}, kicked: map[int64]bool{}, lastActive: now,
 	}
 	r.add(id, true)
@@ -464,7 +483,7 @@ func (h *Hub) Lookup(code string, userID int64) (info Info, refusal string) {
 		return info, ErrKicked
 	case r.started():
 		return info, ErrStarted
-	case len(r.active()) >= MaxPlayers:
+	case len(r.active()) >= r.max:
 		return info, ErrFull
 	}
 	return info, ""
@@ -498,7 +517,7 @@ func (h *Hub) Attach(code string, id Identity, conn Conn) bool {
 		case r.started():
 			send(conn, ErrStarted)
 			return false
-		case len(r.active()) >= MaxPlayers:
+		case len(r.active()) >= r.max:
 			send(conn, ErrFull)
 			return false
 		}
@@ -776,7 +795,7 @@ func (h *Hub) CloseAll() {
 
 func (r *room) admin() AdminRoom {
 	a := AdminRoom{ID: r.id, Code: r.code, HostID: r.hostID, Phase: r.phase, Index: r.index, Total: Total,
-		Players: len(r.active()), MaxPlayers: MaxPlayers, CreatedAt: r.createdAt, StartedAt: r.startedAt}
+		Players: len(r.active()), MaxPlayers: r.max, CreatedAt: r.createdAt, StartedAt: r.startedAt}
 	if p := r.host(); p != nil && p.Named {
 		n := p.Name
 		a.HostName = &n

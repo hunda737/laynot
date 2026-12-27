@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"laynot/backend/internal/question"
 )
 
 // --- test kit --------------------------------------------------------------------------------
@@ -105,7 +107,7 @@ func newKit(t *testing.T) *kit {
 		Identity: func(_ context.Context, id int64) (Identity, error) {
 			return Identity{UserID: id, Code: "p" + strconv.FormatInt(id, 10), Name: fmt.Sprintf("User %d", id), Named: true}, nil
 		},
-		Questions: func(context.Context) ([]Question, error) {
+		Questions: func(context.Context, question.LiveTopic) ([]Question, error) {
 			qs := make([]Question, Total)
 			for i := range qs {
 				qs[i] = Question{ID: fmt.Sprintf("q%d", i+1), Order: []int{0, 1, 2, 3}}
@@ -131,7 +133,7 @@ func (k *kit) advance(d time.Duration) {
 
 func (k *kit) create(host int64) (code string, conn *fakeConn) {
 	k.t.Helper()
-	info, err := k.h.Create(context.Background(), host)
+	info, err := k.h.Create(context.Background(), host, CreateOptions{})
 	if err != nil {
 		k.t.Fatal(err)
 	}
@@ -195,7 +197,7 @@ func TestCreateIssuesUniqueFourDigitCodesAndGameIDs(t *testing.T) {
 	k := newKit(t)
 	codes, games := map[string]bool{}, map[string]bool{}
 	for host := int64(1); host <= 60; host++ {
-		info, err := k.h.Create(context.Background(), host)
+		info, err := k.h.Create(context.Background(), host, CreateOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +220,7 @@ func TestCreateIssuesUniqueFourDigitCodesAndGameIDs(t *testing.T) {
 
 func TestACodeIsReusedAfterClosingButIsANewGame(t *testing.T) {
 	k := newKit(t)
-	first, _ := k.h.Create(context.Background(), 1)
+	first, _ := k.h.Create(context.Background(), 1, CreateOptions{})
 	id1 := k.h.List()[0].ID
 	k.h.Close(id1)
 	// Fill every other code, so the only free one is the one that closed.
@@ -228,7 +230,7 @@ func TestACodeIsReusedAfterClosingButIsANewGame(t *testing.T) {
 		}
 	}
 	k.clock = k.clock.Add(time.Second)
-	again, err := k.h.Create(context.Background(), 2)
+	again, err := k.h.Create(context.Background(), 2, CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,11 +245,11 @@ func TestACodeIsReusedAfterClosingButIsANewGame(t *testing.T) {
 func TestHostingLimit(t *testing.T) {
 	k := newKit(t)
 	for range MaxHosting {
-		if _, err := k.h.Create(context.Background(), 1); err != nil {
+		if _, err := k.h.Create(context.Background(), 1, CreateOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := k.h.Create(context.Background(), 1); !errors.Is(err, ErrRoomLimit) {
+	if _, err := k.h.Create(context.Background(), 1, CreateOptions{}); !errors.Is(err, ErrRoomLimit) {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -923,7 +925,7 @@ func TestAdminListDetailAndKick(t *testing.T) {
 	k := newKit(t)
 	code, _ := k.create(1)
 	k.clock = k.clock.Add(time.Minute)
-	other, _ := k.h.Create(context.Background(), 9)
+	other, _ := k.h.Create(context.Background(), 9, CreateOptions{})
 	list := k.h.List()
 	if len(list) != 2 || list[0].Code != other.Code || list[1].Code != code {
 		t.Fatalf("newest first: %+v", list)

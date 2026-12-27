@@ -7,6 +7,7 @@ import {
   isRoomCode,
   LIVE_MAX_PLAYERS,
   LIVE_MIN_PLAYERS,
+  LIVE_SIZE,
   LIVE_TIME_MS,
   liveCoins,
   livePhase,
@@ -632,6 +633,8 @@ export const roomServer = new FakeRoomServer();
 
 export const localRooms: RoomsApi = {
   create: () => roomServer.create(),
+  // On this phone anyone can host, with nothing to choose.
+  options: async () => ({ canCreate: true, canChoose: false, minPlayers: LIVE_MIN_PLAYERS, maxPlayers: LIVE_MAX_PLAYERS, questions: LIVE_SIZE, pools: [], categories: [] }),
   lookup: (code) => roomServer.lookup(code),
   connect: (code, listener) => roomServer.connect(code, listener),
 };

@@ -4,7 +4,11 @@
 // decides the ranks and pays. Rooms live in memory; nothing about a game survives a restart.
 package room
 
-import "time"
+import (
+	"time"
+
+	"laynot/backend/internal/question"
+)
 
 // Rules (app/src/lib/live.ts is the reference).
 const (
@@ -71,10 +75,16 @@ const (
 	ErrBadMessage      = "bad_message"
 )
 
-// Question is a bank question and the order its choices are shown in.
+// Question is one question of a game and the order its choices are shown in. It carries its own content, so
+// a phone can show a question it wasn't built with, and an edit doesn't change a room that is already open.
 type Question struct {
-	ID    string `json:"id"`
-	Order []int  `json:"order"`
+	ID         string                `json:"id"`
+	Order      []int                 `json:"order"`
+	Category   string                `json:"category"`
+	Difficulty string                `json:"difficulty"`
+	Text       question.Localized    `json:"text"`
+	Choices    [4]question.Localized `json:"choices"`
+	Fact       question.Localized    `json:"fact"`
 }
 
 type PlayerView struct {
@@ -108,6 +118,8 @@ type Snapshot struct {
 	HostID          string        `json:"hostId"`
 	MaxPlayers      int           `json:"maxPlayers"`
 	Phase           string        `json:"phase"`
+	// Topic is what the host chose, if anything. Only the host is told which pool.
+	Topic *question.LiveTopic `json:"topic,omitempty"`
 	Index           int           `json:"index"`
 	Total           int           `json:"total"`
 	Question        *Question     `json:"question"`

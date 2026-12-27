@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/components/Dialog';
 import { NoteDialog } from '@/components/NoteDialog';
 import { useToast } from '@/components/Toast';
 import { friendlyMessage } from '@/lib/errors';
+import { AddToPoolDialog } from '../livepools/AddToPoolDialog';
 import { invalidateQuestions } from './queries';
 import { canBulk } from './workflow';
 
@@ -28,6 +29,7 @@ export function BulkActions({ questions, onClear }: { questions: QuestionListIte
   const toast = useToast();
   const [asking, setAsking] = useState<BulkAction | null>(null);
   const [failed, setFailed] = useState<BulkResult['failed']>([]);
+  const [pooling, setPooling] = useState<string[] | null>(null);
 
   const mutation = useMutation({
     mutationFn: ({ action, ids, note }: { action: BulkAction; ids: string[]; note?: string }) => bulkQuestions(ids, action, note),
@@ -84,10 +86,24 @@ export function BulkActions({ questions, onClear }: { questions: QuestionListIte
               {a.label} ({a.ids.length})
             </Button>
           ))}
+          <Button size="sm" onClick={() => setPooling(questions.map((q) => q.id))}>
+            Add to live pool
+          </Button>
           <Button size="sm" variant="ghost" onClick={onClear}>
             Clear selection
           </Button>
         </div>
+      )}
+
+      {pooling && (
+        <AddToPoolDialog
+          ids={pooling}
+          onClose={() => setPooling(null)}
+          onAdded={() => {
+            setPooling(null);
+            onClear();
+          }}
+        />
       )}
 
       {current && current.action !== 'reject' && (

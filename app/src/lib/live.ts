@@ -1,5 +1,6 @@
 import { BOTS, type Bot } from '@/data/players';
 import { QUESTION_BY_ID, QUESTIONS } from '@/data/questions';
+import type { RoomQuestion } from '@/services/api/contracts';
 import type { DayKey } from './clock';
 import { dailyIds, type PlayableQuestion } from './daily';
 import { rampedPick, scaleRamp } from './difficulty';
@@ -80,10 +81,14 @@ export function liveRoom(code: string, mode: RoomMode, today: DayKey): LiveRoom 
   };
 }
 
-/** A question from the shared bank with the display order the server chose, as sent in a snapshot. */
-export function playable(questionId: string, order: readonly number[]): PlayableQuestion | null {
-  const question = QUESTION_BY_ID[questionId];
-  return question ? { question, order: [...order] } : null;
+/**
+ * A snapshot's question, ready to play. A real server sends the content, which may be a question this app was
+ * not built with; the on-phone room sends only the id of one in the shared bank.
+ */
+export function playable(q: RoomQuestion): PlayableQuestion | null {
+  const { id, category, difficulty, text, choices, fact } = q;
+  const question = category && difficulty && text && choices && fact ? { id, category, difficulty, text, choices, fact } : QUESTION_BY_ID[id];
+  return question ? { question, order: [...q.order] } : null;
 }
 
 export interface LiveAnswer {

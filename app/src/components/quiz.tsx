@@ -82,7 +82,7 @@ export function QuestionView({
     <View style={{ gap: space.lg }}>
       <FadeInUp key={id} style={{ gap: space.sm }}>
         <View style={styles.labelRow}>
-          <Txt variant="tiny" style={{ flexShrink: 1, color: label ? colors.sponsor : cat[pq.question.category].fg }}>
+          <Txt variant="tiny" style={{ flexShrink: 1, color: label ? colors.sponsor : cat[pq.question.category]?.fg ?? colors.textMuted }}>
             {(label ?? t(`cat.${pq.question.category}` as StringKey)).toUpperCase()}
           </Txt>
           <DifficultyBadge level={pq.question.difficulty} />

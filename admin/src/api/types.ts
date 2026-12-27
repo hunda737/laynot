@@ -79,8 +79,15 @@ export interface Question {
  *  reserved for the Daily Challenge: they would have an edge on the leaderboard. */
 export type SavedQuestion = Question & { exposure?: { players: number } };
 
+/** A live question pool a question is in. */
+export interface PoolRef {
+  id: number;
+  name: string;
+}
+
 export interface QuestionListItem extends Question {
   openReports: number;
+  livePools?: PoolRef[];
 }
 
 /** The editable part of a question. */
@@ -151,6 +158,7 @@ export interface QuestionDetail extends Question {
   reports: Report[];
   /** null until someone has seen the question. */
   stats: QuestionStats | null;
+  livePools?: PoolRef[];
 }
 
 export type WarningCode = 'size' | 'mix' | 'category' | 'subtopic' | 'reuse' | 'released' | 'retired' | 'expired';
@@ -708,4 +716,28 @@ export interface BroadcastList {
   broadcasts: Broadcast[];
   /** `audience` is how many players the bot can write to. */
   bot: { online: boolean; audience: Record<BroadcastAudience, number> };
+}
+
+/** A named set of questions for live rooms. `usable` is what a room can play now. */
+export interface LivePool {
+  id: number;
+  name: string;
+  active: boolean;
+  questions: number;
+  usable: number;
+  levels: Record<Difficulty, number>;
+}
+
+export interface PoolChange {
+  done: string[];
+  failed: { id: string; code: string; message: string }[];
+  /** Categories that drop out of Topic Play. */
+  hides: { id: string; name: { en: string; am: string }; servable: number }[];
+}
+
+export interface LiveRoomSettings {
+  creators: 'admins' | 'everyone';
+  maxPlayers: number;
+  minPlayers: number;
+  maxAllowed: number;
 }

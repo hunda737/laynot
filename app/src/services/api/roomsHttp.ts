@@ -5,6 +5,7 @@ import {
   type RoomInfo,
   type RoomListener,
   type RoomLookup,
+  type RoomOptions,
   type RoomsApi,
   type ServerMessage,
 } from './contracts';
@@ -24,7 +25,8 @@ function endsConnection(m: ServerMessage): boolean {
 
 /** The real Live Room endpoints (docs/social-api-contract.md §4). */
 export const httpRooms: RoomsApi = {
-  create: () => request<RoomInfo>('POST', '/v1/rooms'),
+  create: (choice) => request<RoomInfo>('POST', '/v1/rooms', choice ? { body: choice } : {}),
+  options: () => request<RoomOptions>('GET', '/v1/rooms/options'),
 
   async lookup(code) {
     try {

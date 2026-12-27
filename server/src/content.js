@@ -31,10 +31,14 @@ export function buildQuizPoll(question, lang, rand = Math.random) {
   };
 }
 
-/** A random question from the main bank (not the sponsored or street ones) that fits. */
-export function randomQuizPoll(lang, rand = Math.random) {
-  for (let tries = 0; tries < 30; tries++) {
-    const q = QUESTIONS[Math.floor(rand() * QUESTIONS.length)];
+/**
+ * A random question from the main bank (not the sponsored or street ones) that fits. `skip` is the ids kept
+ * back for Live Rooms.
+ */
+export function randomQuizPoll(lang, rand = Math.random, skip = new Set()) {
+  const open = skip.size ? QUESTIONS.filter((q) => !skip.has(q.id)) : QUESTIONS;
+  for (let tries = 0; tries < 30 && open.length > 0; tries++) {
+    const q = open[Math.floor(rand() * open.length)];
     const poll = buildQuizPoll(q, lang, rand);
     if (poll) return poll;
   }
@@ -84,7 +88,7 @@ export function createContent({ db, cfg }) {
     return `${both('channelWinners')}\n\n${lines}`;
   }
 
-  return { topText, winnersPost, quizPoll: (lang, rand) => randomQuizPoll(lang, rand) };
+  return { topText, winnersPost, quizPoll: (lang, rand, skip) => randomQuizPoll(lang, rand, skip) };
 }
 
 /**

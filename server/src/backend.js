@@ -100,5 +100,27 @@ export function createBackend({ url, secret, fetchImpl = fetch, sleep = defaultS
     return (await res?.json().catch(() => null)) ?? null;
   }
 
-  return { shareContact, withPhone, nextBroadcast, broadcastImage, reportBroadcast };
+  let reserved = new Set();
+
+  /**
+   * Ids of the questions reserved for Live Rooms, which /quiz must not post. When the API can't say, the last
+   * list it gave. Never throws.
+   */
+  async function pooledQuestions() {
+    if (!url || !secret) return reserved;
+    try {
+      const res = await fetchImpl(`${url}/v1/internal/live-pools/questions`, {
+        headers: { Authorization: `Bearer ${secret}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const body = await res.json();
+      if (res.ok && Array.isArray(body?.ids)) reserved = new Set(body.ids);
+      else console.error(`Could not ask the Go API which questions are in live pools: HTTP ${res.status}`);
+    } catch (e) {
+      console.error(`Could not ask the Go API which questions are in live pools: ${e?.name === 'TimeoutError' ? 'timed out' : (e?.cause?.code ?? 'network error')}`);
+    }
+    return reserved;
+  }
+
+  return { shareContact, withPhone, nextBroadcast, broadcastImage, reportBroadcast, pooledQuestions };
 }

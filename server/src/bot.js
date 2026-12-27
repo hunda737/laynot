@@ -154,7 +154,7 @@ export class Bot {
   }
 
   async #sendQuiz(user) {
-    const poll = this.content.quizPoll(user.lang);
+    const poll = this.content.quizPoll(user.lang, undefined, await this.backend.pooledQuestions());
     if (!poll) return void (await this.#reply(user, t(user.lang, 'quizFallback')));
     try {
       await this.sender.send('sendPoll', { chat_id: user.chat_id, ...poll, reply_markup: this.notifier.playMarkup(user.lang) });

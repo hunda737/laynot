@@ -1,16 +1,17 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Field } from '@/components/Field';
 import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt, type IconName } from '@/components/ui';
 import { requireSignIn } from '@/components/RequireSignIn';
+import { useRoomOptions } from '@/hooks/useRoomOptions';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode } from '@/lib/live';
-import { getApi, useIsLive } from '@/services/api';
+import { getApi, useIsLive, type RoomOptions, type RoomTopic } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
-import { modeColors, space } from '@/theme/tokens';
+import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 function LiveHome() {
@@ -24,6 +25,14 @@ function LiveHome() {
   const [fails, setFails] = useState(0);
   const [busy, setBusy] = useState<'host' | 'join' | null>(null);
   const [hostError, setHostError] = useState<string | null>(null);
+  const options = useRoomOptions();
+  // An admin's choices for the next room. An empty size means the largest allowed.
+  const [size, setSize] = useState('');
+  const [topic, setTopic] = useState<RoomTopic>({});
+
+  const canChoose = options.data?.canChoose ?? false;
+  const sizeNumber = size === '' ? (options.data?.maxPlayers ?? 0) : Number(size);
+  const sizeBad = canChoose && (sizeNumber < (options.data?.minPlayers ?? 0) || sizeNumber > (options.data?.maxPlayers ?? 0));
 
   const fail = (message: string) => {
     setFails((n) => n + 1);
@@ -35,7 +44,7 @@ function LiveHome() {
     setHostError(null);
     try {
       // The server issues the code, so two rooms can never share one.
-      const room = await getApi().rooms.create();
+      const room = await getApi().rooms.create(canChoose ? { ...topic, maxPlayers: sizeNumber } : undefined);
       router.push({ pathname: '/live/[code]', params: { code: room.code } });
     } catch {
       setHostError(t('live.createFailed'));
@@ -90,17 +99,41 @@ function LiveHome() {
         </HeroCard>
       </PopIn>
 
-      <FadeInUp index={1}>
-        <Card>
-          <CardHead icon="radio" title={t('live.host')} body={t('live.hostBody')} />
-          <Button label={busy === 'host' ? t('live.creating') : t('live.host')} icon="radio" disabled={busy !== null} onPress={host} />
-          {hostError && (
-            <Txt variant="small" tone="danger">
-              {hostError}
-            </Txt>
-          )}
+      {options.data?.canCreate && (
+        <FadeInUp index={1}>
+          <Card style={{ gap: space.md }}>
+            <CardHead icon="radio" title={t('live.host')} body={t('live.hostBody')} />
+            {canChoose && (
+              <>
+                <Field
+                  label={t('live.roomSize')}
+                  value={size}
+                  onChangeText={(v) => setSize(v.replace(/\D/g, '').slice(0, 3))}
+                  placeholder={String(options.data.maxPlayers)}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  error={sizeBad ? t('live.sizeRange', { min: options.data.minPlayers, max: options.data.maxPlayers }) : null}
+                />
+                <TopicPicker options={options.data} value={topic} onChange={setTopic} />
+              </>
+            )}
+            <Button label={busy === 'host' ? t('live.creating') : t('live.host')} icon="radio" disabled={busy !== null || sizeBad} onPress={host} />
+            {hostError && (
+              <Txt variant="small" tone="danger">
+                {hostError}
+              </Txt>
+            )}
+          </Card>
+        </FadeInUp>
+      )}
+      {options.failed && (
+        <Card style={{ gap: space.sm }}>
+          <Txt variant="small" tone="muted">
+            {t('live.optionsFailed')}
+          </Txt>
+          <Button small kind="secondary" label={t('live.retry')} onPress={options.refresh} />
         </Card>
-      </FadeInUp>
+      )}
 
       <FadeInUp index={2}>
         <Card>
@@ -144,6 +177,60 @@ function LiveHome() {
 
 export default requireSignIn(LiveHome);
 
+/** What the room plays: the active pool (or anything), a named pool, or one category. */
+function TopicPicker({ options, value, onChange }: { options: RoomOptions; value: RoomTopic; onChange: (t: RoomTopic) => void }) {
+  const { t, L } = useT();
+  const active = options.pools.find((p) => p.active);
+  const chosen = value.poolId
+    ? options.pools.find((p) => p.id === value.poolId)
+    : value.category
+      ? options.categories.find((c) => c.id === value.category)
+      : active;
+  const all: { key: string; label: string; topic: RoomTopic }[] = [
+    { key: 'default', label: active ? t('live.activePool', { name: active.name }) : t('live.anyTopic'), topic: {} },
+    ...options.pools.filter((p) => !p.active).map((p) => ({ key: `pool:${p.id}`, label: p.name, topic: { poolId: p.id } })),
+    ...options.categories.map((c) => ({ key: `cat:${c.id}`, label: L(c.name), topic: { category: c.id } })),
+  ];
+  return (
+    <View style={{ gap: space.sm }}>
+      <Txt variant="small" style={{ fontWeight: '700' }}>
+        {t('live.topic')}
+      </Txt>
+      <View style={styles.topics}>
+        {all.map((o) => (
+          <TopicChip
+            key={o.key}
+            label={o.label}
+            selected={o.topic.poolId === value.poolId && o.topic.category === value.category}
+            onPress={() => onChange(o.topic)}
+          />
+        ))}
+      </View>
+      {chosen && chosen.usable < options.questions && (
+        <Txt variant="small" tone="danger">
+          {t('live.topicShort', { n: chosen.usable })}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+function TopicChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.topic, { backgroundColor: selected ? modeColors.live : colors.surfaceAlt, borderColor: selected ? modeColors.live : colors.border }]}
+    >
+      <Txt variant="small" tone={selected ? 'onAccent' : undefined} style={{ fontWeight: '700' }}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
 function CardHead({ icon, title, body }: { icon: IconName; title: string; body?: string }) {
   const { colors } = useTheme();
   return (
@@ -172,6 +259,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
+  topics: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  topic: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.pill, borderWidth: 1 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   cardIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });

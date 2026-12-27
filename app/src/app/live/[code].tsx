@@ -11,10 +11,11 @@ import { ChoiceBars } from '@/components/StreetStats';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { requireSignIn } from '@/components/RequireSignIn';
 import { useRoom, type RoomHandle } from '@/hooks/useRoom';
+import { useRoomOptions } from '@/hooks/useRoomOptions';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
 import { myMarks, myStanding, type GoneReason } from '@/lib/roomClient';
-import { getApi, useIsLive, type RoomPlayerView, type RoomStandingRow } from '@/services/api';
+import { getApi, useIsLive, type RoomPlayerView, type RoomStandingRow, type RoomTopic } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { roomLink, shareMessage } from '@/services/share';
 import { type AnswerLog } from '@/store/useGameStore';
@@ -128,6 +129,7 @@ function Game({ code }: { code: string }) {
         {banner}
         <PopIn>
           <HeroCard color={modeColors.live} align="center" pattern="rings">
+            {s.topic?.category ? <Txt tone="onAccent">{t('live.lobbyTopic', { name: t(`cat.${s.topic.category}` as StringKey) })}</Txt> : null}
             <Txt variant="tiny" tone="onAccent" style={{ opacity: 0.85 }}>
               {t('live.codeLabel').toUpperCase()}
             </Txt>
@@ -222,7 +224,7 @@ function Game({ code }: { code: string }) {
         )}
         <StandingsList key="final" rows={rows} you={s.you} showMoves={false} />
         <FadeInUp delay={300} style={{ gap: space.md }}>
-          <PlayAgain onBefore={room.leave} />
+          <PlayAgain onBefore={room.leave} maxPlayers={s.maxPlayers} topic={s.topic} />
           <Button label={t('live.leave')} kind="secondary" onPress={leaveNow} />
         </FadeInUp>
         <Confetti fire={me?.rank === 1} />
@@ -232,7 +234,7 @@ function Game({ code }: { code: string }) {
 
   // ---------- Question / reveal / standings ----------
   const i = s.index;
-  const pq = s.question ? playable(s.question.id, s.question.order) : null;
+  const pq = s.question ? playable(s.question) : null;
   if (!pq) {
     // The server sent a question this app does not know (an older app against a newer bank).
     return (
@@ -412,11 +414,13 @@ function Gone({ reason }: { reason: GoneReason }) {
   );
 }
 
-/** Opens a fresh room, leaving this finished one first. */
-function PlayAgain({ onBefore }: { onBefore: () => void }) {
+/** Opens a fresh room with the same size and topic, leaving this finished one first. Only for who may host. */
+function PlayAgain({ onBefore, maxPlayers, topic }: { onBefore: () => void; maxPlayers: number; topic?: RoomTopic }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { data: options } = useRoomOptions();
+  if (!options?.canCreate) return null;
   return (
     <>
       <Button
@@ -427,7 +431,7 @@ function PlayAgain({ onBefore }: { onBefore: () => void }) {
           setBusy(true);
           setFailed(false);
           try {
-            const next = await getApi().rooms.create();
+            const next = await getApi().rooms.create(options.canChoose ? { ...topic, maxPlayers: Math.min(maxPlayers, options.maxPlayers) } : undefined);
             onBefore();
             router.replace({ pathname: '/live/[code]', params: { code: next.code } });
           } catch {

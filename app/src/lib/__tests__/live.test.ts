@@ -58,8 +58,11 @@ describe('live room seed', () => {
   it('turns a snapshot question into a playable one, or null for an unknown id', () => {
     const room = liveRoom('4821', 'host', TODAY);
     const pq = room.questions[0];
-    expect(playable(pq.question.id, pq.order)).toEqual(pq);
-    expect(playable('no-such-question', [0, 1, 2, 3])).toBeNull();
+    expect(playable({ id: pq.question.id, order: pq.order })).toEqual(pq);
+    // A question the app was not built with plays from what the server sent.
+    const sent = { ...pq.question, id: 'gen-999', text: { en: 'New?', am: 'አዲስ?' } };
+    expect(playable({ ...sent, order: [3, 2, 1, 0] })).toEqual({ question: sent, order: [3, 2, 1, 0] });
+    expect(playable({ id: 'no-such-question', order: [0, 1, 2, 3] })).toBeNull();
   });
 });
 

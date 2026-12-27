@@ -19,11 +19,13 @@ import (
 const scheduleLock = 7301957
 
 // eligible is the questions a daily set on $1 (a day) may use: published, reserved for the Daily
-// Challenge, not expired by then, and not already in another set from $2 (today) onwards.
+// Challenge, not reserved for Live Rooms, not expired by then, and not already in another set from $2
+// (today) onwards.
 const eligible = `q.status = 'published' AND q.daily_eligible
 	AND (q.expires_at IS NULL OR (q.expires_at AT TIME ZONE 'UTC')::date >= $1::text::date)
 	AND NOT EXISTS (SELECT 1 FROM daily_sets d WHERE d.day <> $1::text::date AND d.day >= $2::text::date
-		AND d.items @> jsonb_build_array(jsonb_build_object('questionId', q.id)))`
+		AND d.items @> jsonb_build_array(jsonb_build_object('questionId', q.id)))
+	AND ` + notPooled
 
 const levelExpr = LevelSQL
 
@@ -348,8 +350,9 @@ func (s *Service) saveDraft(ctx context.Context, tx pgx.Tx, day string, picked [
 // whyNotEligible explains why a question can't go in a day's set.
 func (s *Service) whyNotEligible(ctx context.Context, q db.Querier, day, id string) error {
 	var status string
-	var daily bool
-	err := q.QueryRow(ctx, `SELECT status, daily_eligible FROM questions WHERE id = $1`, id).Scan(&status, &daily)
+	var daily, pooled bool
+	err := q.QueryRow(ctx, `SELECT q.status, q.daily_eligible, NOT `+notPooled+` FROM questions q WHERE q.id = $1`, id).
+		Scan(&status, &daily, &pooled)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s doesn't exist", id))
@@ -357,6 +360,8 @@ func (s *Service) whyNotEligible(ctx context.Context, q db.Querier, day, id stri
 		return err
 	case status != StatusPublished:
 		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s isn't published", id))
+	case pooled:
+		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s is in a live question pool", id))
 	case !daily:
 		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s isn't reserved for the Daily Challenge", id))
 	}

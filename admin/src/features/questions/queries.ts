@@ -21,6 +21,11 @@ export function invalidateQuestions(qc: QueryClient, id?: string) {
   void qc.invalidateQueries({ queryKey: ['question-counts'] });
   void qc.invalidateQueries({ queryKey: id ? ['question', id] : ['question'] });
   void qc.invalidateQueries({ queryKey: ['reports'] });
+  // Which pools a question is in, what a pool can play, and what Topic Play has left all follow the questions.
+  void qc.invalidateQueries({ queryKey: ['live-pools'] });
+  void qc.invalidateQueries({ queryKey: ['live-pool'] });
+  void qc.invalidateQueries({ queryKey: ['live-pool-questions'] });
+  void qc.invalidateQueries({ queryKey: ['categories'] });
 }
 
 export function useQuestion(id: string | undefined) {
