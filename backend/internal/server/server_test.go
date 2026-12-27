@@ -79,6 +79,11 @@ func newEnv(t *testing.T) *env {
 	deps.SetClock(e.now)
 	e.srv = httptest.NewServer(New(pool, cfg, deps))
 	t.Cleanup(e.srv.Close)
+	// Rooms send joins and answers on their tick, as they do when served.
+	ctx, stop := context.WithCancel(context.Background())
+	ticking := make(chan struct{})
+	go func() { defer close(ticking); deps.Rooms.Run(ctx) }()
+	t.Cleanup(func() { stop(); <-ticking })
 	return e
 }
 

@@ -206,6 +206,12 @@ func (h *Handlers) lookup(w http.ResponseWriter, r *http.Request) error {
 
 // --- The socket ------------------------------------------------------------------------------
 
+// IsSocket reports whether a request is opening a room's socket.
+func IsSocket(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/rooms/") && strings.HasSuffix(r.URL.Path, "/live") &&
+		strings.EqualFold(r.Header.Get("Upgrade"), "websocket")
+}
+
 type wsConn struct {
 	out  chan []byte
 	done chan struct{}
@@ -320,14 +326,14 @@ func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// The first message must be join, with the token.
-	first, token, name, ok := h.readJoin(ctx, ws)
-	if !ok || first != "join" {
+	join, ok := h.readJoin(ctx, ws)
+	if !ok || join.Type != "join" {
 		conn.Send(errorMsg(ErrBadMessage, "the first message must be join"))
 		conn.Close()
 		<-writerDone
 		return
 	}
-	uid, err := h.auth(ctx, token)
+	uid, err := h.auth(ctx, join.Token)
 	if err != nil {
 		send(conn, ErrUnauthorized)
 		conn.Close()
@@ -342,11 +348,11 @@ func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !id.Named {
-		if n := CleanName(name); n != "" {
+		if n := CleanName(join.Name); n != "" {
 			id.Name = n
 		}
 	}
-	if !h.hub.Attach(code, id, conn) {
+	if !h.hub.Attach(code, id, conn, join.Compact) {
 		conn.Close()
 		<-writerDone
 		return
@@ -375,23 +381,23 @@ func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
 	<-writerDone
 }
 
+type joinMessage struct {
+	Type  string `json:"type"`
+	Token string `json:"token"`
+	Name  string `json:"name"`
+	// Compact asks for short "answered" messages in place of a whole snapshot each time someone answers.
+	Compact bool `json:"compact"`
+}
+
 // readJoin reads the first message, which has ten seconds to arrive.
-func (h *Handlers) readJoin(ctx context.Context, ws *websocket.Conn) (typ, token, name string, ok bool) {
+func (h *Handlers) readJoin(ctx context.Context, ws *websocket.Conn) (m joinMessage, ok bool) {
 	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	_, data, err := ws.Read(rctx)
 	if err != nil {
-		return "", "", "", false
+		return m, false
 	}
-	var m struct {
-		Type  string `json:"type"`
-		Token string `json:"token"`
-		Name  string `json:"name"`
-	}
-	if json.Unmarshal(data, &m) != nil {
-		return "", "", "", false
-	}
-	return m.Type, m.Token, m.Name, true
+	return m, json.Unmarshal(data, &m) == nil
 }
 
 // --- Staff -----------------------------------------------------------------------------------

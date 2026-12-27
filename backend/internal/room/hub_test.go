@@ -131,6 +131,9 @@ func (k *kit) advance(d time.Duration) {
 	k.h.Tick(context.Background())
 }
 
+// flush is the next tick with no time passing: what has waited is sent.
+func (k *kit) flush() { k.h.Tick(context.Background()) }
+
 func (k *kit) create(host int64) (code string, conn *fakeConn) {
 	k.t.Helper()
 	info, err := k.h.Create(context.Background(), host, CreateOptions{})
@@ -147,7 +150,7 @@ func (k *kit) identity(id int64) Identity {
 
 func (k *kit) tryJoin(code string, id int64) (*fakeConn, bool) {
 	c := &fakeConn{}
-	return c, k.h.Attach(code, k.identity(id), c)
+	return c, k.h.Attach(code, k.identity(id), c, false)
 }
 
 func (k *kit) join(code string, id int64) *fakeConn {
@@ -206,7 +209,7 @@ func TestCreateIssuesUniqueFourDigitCodesAndGameIDs(t *testing.T) {
 			t.Fatalf("bad or duplicate code %q", info.Code)
 		}
 		codes[info.Code] = true
-		if info.Players != 1 || info.MaxPlayers != 20 || info.Phase != "lobby" || info.HostName != fmt.Sprintf("User %d", host) {
+		if info.Players != 1 || info.MaxPlayers != MaxPlayers || info.Phase != "lobby" || info.HostName != fmt.Sprintf("User %d", host) {
 			t.Fatalf("info: %+v", info)
 		}
 	}
@@ -263,17 +266,17 @@ func TestLookupRefusals(t *testing.T) {
 	if info, r := k.h.Lookup(code, 2); r != "" || info.Players != 1 || info.Phase != "lobby" {
 		t.Fatalf("open lobby: %+v %q", info, r)
 	}
-	for id := int64(2); id <= 20; id++ {
+	for id := int64(2); id <= MaxPlayers; id++ {
 		k.join(code, id)
 	}
-	if _, r := k.h.Lookup(code, 21); r != ErrFull {
+	if _, r := k.h.Lookup(code, MaxPlayers+1); r != ErrFull {
 		t.Fatalf("full: %q", r)
 	}
 	if _, r := k.h.Lookup(code, 7); r != "" { // already in: a dropped player can reopen it
 		t.Fatalf("a member of a full room: %q", r)
 	}
 	k.send(code, 1, host, ClientMessage{Type: "start"})
-	if _, r := k.h.Lookup(code, 21); r != ErrStarted {
+	if _, r := k.h.Lookup(code, MaxPlayers+1); r != ErrStarted {
 		t.Fatalf("started: %q", r)
 	}
 	if _, r := k.h.Lookup(code, 7); r != "" {
@@ -295,14 +298,14 @@ func TestJoinRefusalsSendTheRightError(t *testing.T) {
 	if c, ok := k.tryJoin("4242", 2); ok || c.errorCode() != ErrNotFound {
 		t.Fatalf("unknown room: %v", c.last(""))
 	}
-	for id := int64(2); id <= 20; id++ {
+	for id := int64(2); id <= MaxPlayers; id++ {
 		k.join(code, id)
 	}
-	if c, ok := k.tryJoin(code, 21); ok || c.errorCode() != ErrFull {
-		t.Fatalf("21st player: %v", c.last(""))
+	if c, ok := k.tryJoin(code, MaxPlayers+1); ok || c.errorCode() != ErrFull {
+		t.Fatalf("one player too many: %v", c.last(""))
 	}
 	k.send(code, 1, host, ClientMessage{Type: "start"})
-	if c, ok := k.tryJoin(code, 21); ok || c.errorCode() != ErrStarted {
+	if c, ok := k.tryJoin(code, MaxPlayers+1); ok || c.errorCode() != ErrStarted {
 		t.Fatalf("after the start: %v", c.last(""))
 	}
 	k.h.Close(k.h.List()[0].ID)
@@ -318,9 +321,10 @@ func TestLobbySnapshot(t *testing.T) {
 	s := guest.state(t)
 	if s.Phase != "lobby" || s.Index != -1 || s.Total != 7 || s.Question != nil || s.EndsAtServer != nil || s.You != "p2" || s.HostID != "p1" ||
 		len(s.Players) != 2 || !s.Players[0].Host || s.Players[1].Host || !s.Players[1].Connected || s.GameID == "" || s.Code != code ||
-		s.Standings != nil || s.Picks != nil || s.Coins != nil || len(s.Yours) != 0 || s.MaxPlayers != 20 {
+		s.Standings != nil || s.Picks != nil || s.Coins != nil || len(s.Yours) != 0 || s.MaxPlayers != MaxPlayers {
 		t.Fatalf("lobby snapshot: %+v", s)
 	}
+	k.flush()
 	if host.state(t).Players[1].Name != "User 2" {
 		t.Fatal("the host is told when someone joins")
 	}
@@ -446,6 +450,7 @@ func TestADroppedPlayerHoldsTheQuestionOpenUntilTheyAnswerOrTimeRunsOut(t *testi
 	k := newKit(t)
 	g := k.startGame(3)
 	k.h.Detach(g.code, 3, g.conns[3]) // player 3's phone drops
+	k.flush()
 	if s := g.snap(1); s.Players[2].Connected {
 		t.Fatal("a dropped player is shown as away")
 	}
@@ -547,6 +552,7 @@ func TestOthersPicksAreHiddenUntilTheReveal(t *testing.T) {
 	k.clock = k.clock.Add(2 * time.Second)
 	g.answer(1, 0, 0, 2000)
 	g.answer(2, 0, 1, 2000)
+	k.flush()
 
 	q := g.snap(3) // player 3 hasn't answered and watches
 	if !q.Players[0].Answered || !q.Players[1].Answered || q.Players[2].Answered {
@@ -742,6 +748,7 @@ func TestAGuestLeavingTheLobbyJustLeaves(t *testing.T) {
 	code, host := k.create(1)
 	a := k.join(code, 2)
 	k.send(code, 2, a, ClientMessage{Type: "leave"})
+	k.flush()
 	if s := host.state(t); len(s.Players) != 1 {
 		t.Fatalf("%+v", s.Players)
 	}
@@ -759,6 +766,7 @@ func TestKick(t *testing.T) {
 	}
 	k.send(code, 1, host, ClientMessage{Type: "kick", PlayerID: "p1"}) // the host can't remove themselves
 	k.send(code, 1, host, ClientMessage{Type: "kick", PlayerID: "nobody"})
+	k.flush()
 	if len(host.state(t).Players) != 3 {
 		t.Fatal("nothing should have changed")
 	}
@@ -814,6 +822,7 @@ func TestLeavingAfterTheFinalIsOnlyADisconnect(t *testing.T) {
 	if !g.conns[2].isClosed() {
 		t.Fatal("hung up")
 	}
+	k.flush()
 	if s := g.snap(1); len(s.Players) != 2 || s.Players[1].Connected {
 		t.Fatalf("they are still in the results, shown as away: %+v", s.Players)
 	}
@@ -931,7 +940,7 @@ func TestAdminListDetailAndKick(t *testing.T) {
 		t.Fatalf("newest first: %+v", list)
 	}
 	if list[0].HostID != 9 || list[0].HostName == nil || *list[0].HostName != "User 9" || list[0].Players != 1 || list[0].Phase != "lobby" ||
-		list[0].Index != -1 || list[0].Total != 7 || list[0].StartedAt != nil || list[0].MaxPlayers != 20 {
+		list[0].Index != -1 || list[0].Total != 7 || list[0].StartedAt != nil || list[0].MaxPlayers != MaxPlayers {
 		t.Fatalf("row: %+v", list[0])
 	}
 
@@ -976,5 +985,74 @@ func TestAdminListDetailAndKick(t *testing.T) {
 	}
 	if _, found, _ := k.h.Kick("nope", 2); found {
 		t.Fatal("no such room")
+	}
+}
+
+// A busy room is told of joins and answers together, once a tick, not once each.
+func TestChangesAreSentTogetherOnTheTick(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	host.clear()
+	k.join(code, 2)
+	guest := k.join(code, 3)
+	if n := len(host.all()); n != 0 {
+		t.Fatalf("the host was sent %d messages before the tick", n)
+	}
+	if s := guest.state(t); len(s.Players) != 3 {
+		t.Fatalf("a player's own join is answered at once: %+v", s.Players)
+	}
+	k.flush()
+	if n := len(host.all()); n != 1 || len(host.state(t).Players) != 3 {
+		t.Fatalf("one snapshot with both joins: %d", n)
+	}
+	k.flush()
+	if n := len(host.all()); n != 1 {
+		t.Fatalf("nothing new to send: %d", n)
+	}
+}
+
+func TestCompactPlayersAreToldOnlyWhoAnswered(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	old := k.join(code, 2)
+	compact := &fakeConn{}
+	k.h.Attach(code, k.identity(3), compact, true)
+	k.join(code, 4)
+	k.send(code, 1, host, ClientMessage{Type: "start"})
+	host.clear()
+	old.clear()
+	compact.clear()
+
+	k.answer(code, 1, host, 0, 0, 100)
+	k.answer(code, 4, k.h.rooms[code].players[4].conn.(*fakeConn), 0, 1, 100)
+	if len(compact.all()) != 0 || len(old.all()) != 0 || host.state(t).Yours[0] == nil {
+		t.Fatal("only the one answering hears at once")
+	}
+	k.flush()
+	got := compact.all()
+	if len(got) != 1 || got[0]["type"] != "answered" || got[0]["index"] != float64(0) || fmt.Sprint(got[0]["ids"]) != "[p1 p4]" {
+		t.Fatalf("compact: %v", got)
+	}
+	if s := old.state(t); !s.Players[0].Answered || !s.Players[3].Answered {
+		t.Fatalf("an older app still gets a snapshot: %+v", s.Players)
+	}
+
+	// The last answer ends the question, and everyone gets the whole reveal at once.
+	compact.clear()
+	k.answer(code, 2, old, 0, 0, 100)
+	k.answer(code, 3, compact, 0, 0, 100)
+	if s := compact.state(t); s.Phase != "reveal" || len(compact.all()) != 1 {
+		t.Fatalf("reveal: %d %s", len(compact.all()), s.Phase)
+	}
+}
+
+// Looking a room up may move its clock on; the players in it must still be told.
+func TestALookupThatMovesTheClockTellsThePlayers(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	k.clock = k.clock.Add(QuestionMs * time.Millisecond)
+	k.h.Lookup(g.code, 1)
+	if s := g.snap(2); s.Phase != "reveal" {
+		t.Fatalf("phase %s", s.Phase)
 	}
 }

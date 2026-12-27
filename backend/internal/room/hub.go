@@ -53,6 +53,7 @@ type player struct {
 	Identity
 	host    bool
 	conn    Conn
+	compact bool // this connection understands "answered" messages
 	left    bool // left or was removed mid-game: kept so the clock doesn't move, but hidden and out of the standings
 	answers []*answer
 }
@@ -71,6 +72,11 @@ type room struct {
 	questions []Question
 	max       int // most players, the host included
 	topic     question.LiveTopic
+
+	// Changes not yet sent. They go out together on the next tick, so a busy room isn't sent a snapshot
+	// for every join and answer: dirty needs a whole snapshot, answered only says who has answered.
+	dirty    bool
+	answered []string
 
 	phase      string
 	index      int // -1 in the lobby
@@ -277,10 +283,32 @@ func (r *room) snapshot(p *player, now time.Time) Snapshot {
 	return s
 }
 
+// broadcast sends everyone the room as it is now, which covers anything still waiting.
 func (r *room) broadcast(now time.Time) {
+	r.dirty, r.answered = false, nil
 	for _, p := range r.active() {
 		if p.conn != nil {
 			p.conn.Send(encode(r.snapshot(p, now)))
+		}
+	}
+}
+
+// flushChanges sends what has waited since the last tick.
+func (r *room) flushChanges(now time.Time) {
+	switch {
+	case r.dirty:
+		r.broadcast(now)
+	case len(r.answered) > 0:
+		delta := encode(map[string]any{"type": "answered", "index": r.index, "ids": r.answered})
+		r.answered = nil
+		for _, p := range r.active() {
+			switch {
+			case p.conn == nil:
+			case p.compact:
+				p.conn.Send(delta)
+			default:
+				p.conn.Send(encode(r.snapshot(p, now)))
+			}
 		}
 	}
 }
@@ -318,7 +346,8 @@ func (r *room) enter(phase string, index int, start time.Time, length time.Durat
 	}
 }
 
-// advance moves the room through every phase that is over at now. It reports whether anything changed.
+// advance moves the room through every phase that is over at now, and sends everyone the new one. It
+// reports whether anything changed.
 // Each phase starts when the last one was due to end, so a late tick does not stretch the game.
 func (h *Hub) advance(r *room, now time.Time) bool {
 	changed := false
@@ -338,6 +367,9 @@ func (h *Hub) advance(r *room, now time.Time) bool {
 				h.owe(r)
 			}
 		}
+	}
+	if changed {
+		r.broadcast(now)
 	}
 	return changed
 }
@@ -493,7 +525,7 @@ func (h *Hub) Lookup(code string, userID int64) (info Info, refusal string) {
 
 // Attach joins a player to a room, or resumes their place, over conn. On a refusal it sends the error (or
 // the room's closing) to conn and returns false; the caller then hangs up.
-func (h *Hub) Attach(code string, id Identity, conn Conn) bool {
+func (h *Hub) Attach(code string, id Identity, conn Conn, compact bool) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
@@ -526,12 +558,13 @@ func (h *Hub) Attach(code string, id Identity, conn Conn) bool {
 	if p.conn != nil && p.conn != conn { // a second connection by the same player replaces the first
 		p.conn.Close()
 	}
-	p.conn = conn
+	p.conn, p.compact = conn, compact
 	p.Name = id.Name
 	if !r.started() {
 		r.lastActive = now
 	}
-	r.broadcast(now)
+	conn.Send(encode(r.snapshot(p, now)))
+	r.dirty = true // the others hear on the next tick
 	return true
 }
 
@@ -545,7 +578,7 @@ func (h *Hub) Detach(code string, userID int64, conn Conn) {
 	}
 	if p := r.players[userID]; p != nil && p.conn == conn {
 		p.conn = nil
-		r.broadcast(h.now())
+		r.dirty = true
 	}
 }
 
@@ -626,8 +659,11 @@ func (h *Hub) answer(r *room, p *player, conn Conn, m ClientMessage, now time.Ti
 	_, pts := scoring.Points(&pick, AnswerMs(client, elapsed))
 	p.answers[r.index] = &answer{pick: pick, points: pts}
 	r.endEarly(now)
-	h.advance(r, now)
-	r.broadcast(now)
+	if h.advance(r, now) { // the last answer: everyone has had the reveal
+		return
+	}
+	conn.Send(encode(r.snapshot(p, now)))
+	r.answered = append(r.answered, p.Code)
 }
 
 // removeLobby takes a player out of a lobby entirely.
@@ -661,6 +697,7 @@ func (h *Hub) remove(r *room, q *player, by string, now time.Time) {
 		q.conn = nil
 	}
 	h.depart(r, q, now)
+	r.broadcast(now)
 }
 
 // depart removes a player: from the lobby entirely, mid-game from the standings (the others are not
@@ -677,8 +714,9 @@ func (h *Hub) depart(r *room, q *player, now time.Time) {
 		return
 	}
 	r.endEarly(now)
-	h.advance(r, now)
-	r.broadcast(now)
+	if !h.advance(r, now) {
+		r.dirty = true
+	}
 }
 
 func (h *Hub) leave(r *room, p *player, now time.Time) {
@@ -688,7 +726,7 @@ func (h *Hub) leave(r *room, p *player, now time.Time) {
 			p.conn.Close()
 			p.conn = nil
 		}
-		r.broadcast(now)
+		r.dirty = true
 	case !r.started() && p.host: // a host who leaves the lobby closes the room for everyone
 		h.closeRoom(r, CloseHostLeft, now)
 	default:
@@ -719,8 +757,8 @@ func (h *Hub) Tick(ctx context.Context) {
 		case !r.started() && now.Sub(r.lastActive) >= LobbyIdle:
 			h.closeRoom(r, CloseExpired, now)
 		default:
-			if h.advance(r, now) {
-				r.broadcast(now)
+			if !h.advance(r, now) {
+				r.flushChanges(now)
 			}
 		}
 	}

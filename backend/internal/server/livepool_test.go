@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"laynot/backend/internal/room"
 	"laynot/backend/internal/question"
 )
 
@@ -445,13 +446,13 @@ func TestWhoCanOpenRooms(t *testing.T) {
 		t.Fatalf("player: %+v", opts)
 	}
 	options(s.admin.AccessToken)
-	if !opts.CanCreate || !opts.CanChoose || opts.MaxPlayers != 20 || len(opts.Pools) != 1 || len(opts.Categories) == 0 {
+	if !opts.CanCreate || !opts.CanChoose || opts.MaxPlayers != room.MaxPlayers || len(opts.Pools) != 1 || len(opts.Categories) == 0 {
 		t.Fatalf("admin: %+v", opts)
 	}
 
 	// An admin's choices are checked.
 	code(400, s.admin.AccessToken, map[string]any{"maxPlayers": 1}, "max_players_invalid")
-	code(400, s.admin.AccessToken, map[string]any{"maxPlayers": 21}, "max_players_invalid")
+	code(400, s.admin.AccessToken, map[string]any{"maxPlayers": room.MaxPlayers + 1}, "max_players_invalid")
 	code(400, s.admin.AccessToken, map[string]any{"category": "no-such"}, "topic_invalid")
 	code(400, s.admin.AccessToken, map[string]any{"poolId": 999}, "topic_invalid")
 	code(400, s.admin.AccessToken, map[string]any{"poolId": p.ID, "category": "science"}, "topic_invalid")
@@ -462,7 +463,7 @@ func TestWhoCanOpenRooms(t *testing.T) {
 	e.must(403, "PUT", settings, s.editor.AccessToken, map[string]any{"creators": "everyone", "maxPlayers": 20}, nil)
 	e.must(400, "PUT", settings, s.admin.AccessToken, map[string]any{"creators": "nobody", "maxPlayers": 20}, nil)
 	e.must(400, "PUT", settings, s.admin.AccessToken, map[string]any{"creators": "everyone", "maxPlayers": 1}, nil)
-	e.must(400, "PUT", settings, s.admin.AccessToken, map[string]any{"creators": "everyone", "maxPlayers": 21}, nil)
+	e.must(400, "PUT", settings, s.admin.AccessToken, map[string]any{"creators": "everyone", "maxPlayers": room.MaxPlayers + 1}, nil)
 
 	var open rInfo
 	e.must(201, "POST", "/v1/rooms", s.admin.AccessToken, map[string]any{"maxPlayers": 5, "category": "science"}, &open)

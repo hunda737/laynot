@@ -285,14 +285,14 @@ interface AdminDuelDetail {
 
 ## 4. Live Room
 
-Real multiplayer: up to 20 players answer the same questions at the same time. **The server is the referee**: it issues the room code, picks the questions, runs the phase clock, scores every answer, hides other players' picks until the reveal, decides the ranks and pays. The phones only show what the server says, so a phone cannot cheat the clock or the score.
+Real multiplayer: up to 50 players answer the same questions at the same time. **The server is the referee**: it issues the room code, picks the questions, runs the phase clock, scores every answer, hides other players' picks until the reveal, decides the ranks and pays. The phones only show what the server says, so a phone cannot cheat the clock or the score.
 
 Transport is a **WebSocket** with small JSON messages, plus two REST calls to create and look up a room. (React Native has no native `EventSource`, and the app ships a native build as well as the web Mini App.) The app runs against an in-process fake that speaks exactly this protocol until `EXPO_PUBLIC_API_URL` is set; the fake's engine is `app/src/lib/live.ts` and its server is `app/src/services/api/local/roomServer.ts`, so they are the reference for the rules below.
 
 ### Rules the server must enforce
 
 - **Room code:** 4 digits, `1000`–`9999`, issued by the server and not in use by another open room. Codes are **reused** once a room has closed, so a code never identifies a game: every game also gets a unique `gameId`, which is what coins and stats are keyed on.
-- **Size:** at most **20** players, the host included, or fewer if the host chose a smaller room. Joining a full room is refused (`room_full`). The host needs **at least 2 players** to start (`need_players`).
+- **Size:** at most **50** players, the host included, or fewer if the host chose a smaller room. Joining a full room is refused (`room_full`). The host needs **at least 2 players** to start (`need_players`).
 - **Lobby:** the host creates the room and is its first player. Anyone with the code can join until the host starts. The host can **remove** a player (`kick`, lobby only). A removed player cannot rejoin that room (`kicked`).
 - **Start:** host only (`not_host`), from the lobby. The server freezes who is playing. After the start, a **new** player is refused (`room_started`); a player who was already in **resumes** (see Resume).
 - **Who opens a room:** admins only, unless a staff setting opens it to everyone. An admin also chooses the size (up to the setting's largest) and the topic: a named question pool or a category.
@@ -329,7 +329,7 @@ A caller who is **already in** a room that is full or started gets `200`, so a d
 
 ```ts
 type ClientMessage =
-  | { type: 'join'; token?: string; name?: string }   // first message, and again after every reconnect
+  | { type: 'join'; token?: string; name?: string; compact?: boolean }   // first message, and again after every reconnect
   | { type: 'start' }                                  // host only
   | { type: 'answer'; index: number; pick: number; clientMs: number }
   | { type: 'kick'; playerId: string }                 // host only, lobby only
@@ -337,6 +337,7 @@ type ClientMessage =
 
 type ServerMessage =
   | RoomSnapshot
+  | { type: 'answered'; index: number; ids: string[] }   // only to a client that joined with compact
   | { type: 'error'; code: RoomErrorCode; message: string }
   | { type: 'closed'; reason: 'host_left' | 'admin' | 'expired' }
   | { type: 'kicked'; by: 'host' | 'admin' };
@@ -373,7 +374,7 @@ interface RoomSnapshot {
 }
 ```
 
-**Snapshots are whole, not deltas.** Send one to a player on `join` (including a resume) and to everyone on every change: a player joining, leaving or dropping, a player answering, and each phase change. A message that fails (`error`) goes only to the sender.
+**Snapshots are whole.** Send one at once to a player on `join` (including a resume) and after their own answer, and to everyone on each phase change and kick. Other players joining, leaving, dropping or answering are sent together at most 4 times a second. To a client that joined with `compact: true`, answers alone are sent as `answered`: mark those players as having answered question `index`, and ignore it if that isn't the current question. A message that fails (`error`) goes only to the sender.
 
 **Clock.** Phones do not use their own clock to decide what phase it is. Each snapshot carries `serverNow`; the app keeps `serverNow − localReceiveTime` for the last 8 snapshots and uses the **largest**, because delay can only make a sample smaller. It then counts down to `endsAtServer` on that clock, and sends `clientMs = serverClock − startedAtServer` with an answer.
 

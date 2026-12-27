@@ -1,5 +1,5 @@
 import type { RoomSnapshot } from '@/services/api/contracts';
-import { clockOffset, initialRoomState, myMarks, myStanding, reduceRoom, remainingMs } from '../roomClient';
+import { clockOffset, initialRoomState, myMarks, myStanding, reduceRoom, remainingMs, topRows } from '../roomClient';
 
 function snapshot(over: Partial<RoomSnapshot> = {}): RoomSnapshot {
   return {
@@ -106,5 +106,30 @@ describe('helpers', () => {
     const s = snapshot({ yours: [{ pick: 0, points: 140 }, { pick: 2, points: 0 }, { pick: null, points: 0 }, null] });
     expect(myMarks(s, 4)).toEqual(['correct', 'wrong', 'timeout', 'timeout']);
     expect(myMarks(s, 1)).toEqual(['correct']);
+  });
+});
+
+describe('answered messages', () => {
+  const player = (id: string) => ({ id, name: id, host: false, connected: true, answered: false });
+  const start = reduceRoom(initialRoomState, snapshot({ phase: 'question', index: 2, players: [player('a'), player('b')] }), 0);
+
+  it('marks who answered the current question', () => {
+    const next = reduceRoom(start, { type: 'answered', index: 2, ids: ['b'] }, 1);
+    expect(next.snapshot?.players.map((p) => p.answered)).toEqual([false, true]);
+  });
+
+  it('ignores one for another question, or before any snapshot', () => {
+    expect(reduceRoom(start, { type: 'answered', index: 1, ids: ['a'] }, 1)).toBe(start);
+    expect(reduceRoom(initialRoomState, { type: 'answered', index: 0, ids: ['a'] }, 1)).toBe(initialRoomState);
+  });
+});
+
+describe('topRows', () => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({ id: `p${i}` }));
+
+  it('adds your own row only when you are below the top', () => {
+    expect(topRows(rows, 'p3', 10).map((r) => r.id)).toEqual(rows.slice(0, 10).map((r) => r.id));
+    expect(topRows(rows, 'p42', 10).map((r) => r.id)).toEqual([...rows.slice(0, 10).map((r) => r.id), 'p42']);
+    expect(topRows(rows, 'nobody', 10)).toHaveLength(10);
   });
 });

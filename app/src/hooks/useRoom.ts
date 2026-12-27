@@ -88,7 +88,7 @@ export function useRoom(code: string): RoomHandle {
         onOpen: () => {
           if (mine !== generation) return;
           opened = true;
-          c?.send({ type: 'join' });
+          c?.send({ type: 'join', compact: true });
         },
         onMessage: (m) => {
           if (mine !== generation) return;
@@ -114,7 +114,7 @@ export function useRoom(code: string): RoomHandle {
       });
       conn = c;
       // A connection that opened before `connect` returned (an instant transport) still has to join.
-      if (opened) c.send({ type: 'join' });
+      if (opened) c.send({ type: 'join', compact: true });
     };
 
     control.current = {

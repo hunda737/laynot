@@ -327,7 +327,7 @@ Every step is in `duel_events` (`created`, `joined`, `played`, `claimed`, `voide
 
 ### Live rooms 🔒
 
-Up to 20 players answer the same 7 questions at once. A room lives **in memory** (a `room.Hub`), so a restart ends every game; only staff actions are kept, in `room_events`. A phase clock drives the game (15 s question, 4 s reveal, 3.5 s standings), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
+Up to 50 players answer the same 7 questions at once. A room lives **in memory** (a `room.Hub`), so a restart ends every game; only staff actions are kept, in `room_events`. A phase clock drives the game (15 s question, 4 s reveal, 3.5 s standings), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -347,7 +347,7 @@ Up to 20 players answer the same 7 questions at once. A room lives **in memory**
 
 Each question in a snapshot carries its `category`, `difficulty`, `text`, `choices` and `fact`, so the app can show one it was not built with. `topic` in the snapshot holds the host's choice; only the host is told which pool.
 
-Messages from the player: `start` (host, needs 2 players), `answer {index, pick, clientMs}`, `kick {playerId}` (host, lobby only), `leave`. Every change sends **whole snapshots** to everyone (`type: "state"`), so a resumed connection is just a fresh snapshot. Errors go only to the sender: `not_host`, `need_players`, `bad_answer`, `already_answered`, `too_late`, `kicked`, `room_not_found`, `room_full`, `room_started`. The server says `closed {reason: host_left | admin | expired}` or `kicked {by: host | admin}` before hanging up.
+Messages from the player: `start` (host, needs 2 players), `answer {index, pick, clientMs}`, `kick {playerId}` (host, lobby only), `leave`. A snapshot (`type: "state"`) is always whole, so a resumed connection is just a fresh one. Phase changes, the start, kicks, and your own join and answer are sent at once. Other people's joins, drops, lobby leaves and answers are sent together on the next tick, so at most 4 updates a second. A client that joins with `compact: true` gets `{type: "answered", index, ids}` for other people's answers in place of a snapshot. Errors go only to the sender: `not_host`, `need_players`, `bad_answer`, `already_answered`, `too_late`, `kicked`, `room_not_found`, `room_full`, `room_started`. The server says `closed {reason: host_left | admin | expired}` or `kicked {by: host | admin}` before hanging up.
 
 - **Players are named by their referral code**, never their user id; a name is the player's display name, or the one sent in `join`, or "Player".
 - **Scoring uses the server's clock.** `clientMs` is only believed within 1 s of what the server measured, and never as slower than the server saw. A right answer is worth 100 + `round(50 * (15000 - ms) / 15000)`, the same as duels (`internal/scoring`).
@@ -366,6 +366,18 @@ Staff (editor reads, admin changes, served from the hub):
 | POST | `/v1/admin/rooms/{id}/players/{userId}/kick` | Admin only. `{note}` required. Returns the room. `404 room_player_not_found`, `409 host_cannot_be_removed`. The player is barred from rejoining |
 
 Staff closes and kicks are kept in `room_events`.
+
+#### Request limits
+
+`RATE_LIMIT_RPS` (default 20, with bursts of twice that) sets the budgets. Players at an event often share one address.
+
+| Request | Per player | Per address |
+| --- | --- | --- |
+| With a valid access token (signature and expiry checked, no database read) | 20/s | 200/s |
+| Opening a room socket (a browser can't send a token; a bad one is dropped at `join`) | – | 200/s, the same budget |
+| Everything else: signing in, no token, a made-up or expired token | – | 20/s |
+
+Signing in keeps the strict limit, so if more than 40 people on one Wi-Fi sign in within the same second, some must try again.
 
 #### Live question pools
 

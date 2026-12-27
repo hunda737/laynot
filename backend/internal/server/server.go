@@ -101,13 +101,14 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 		return httpx.NotFound("no such endpoint")
 	}))
 
-	// Default 20 requests a second per IP with bursts of 40: generous for play, a wall for scripts.
-	limiter := httpx.NewIPLimiter(cfg.RateLimit, int(cfg.RateLimit*2))
+	// By default 20 requests a second with bursts of 40, for each signed-in player and for each address that
+	// isn't signed in: generous for play, a wall for scripts. Players sharing an address get 10 times that.
+	limits := httpx.NewLimits(cfg.RateLimit)
 	return httpx.Chain(mux,
 		httpx.Recover,
 		httpx.Logging,
 		httpx.CORS(cfg.CORSOrigins),
-		httpx.RateLimit(limiter, cfg.TrustProxy),
+		httpx.RateLimit(limits, cfg.TrustProxy, d.Tokens.ParseAccess, room.IsSocket),
 	)
 }
 

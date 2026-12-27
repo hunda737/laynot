@@ -17,7 +17,7 @@ const (
 	RevealMs    = 4000
 	StandingsMs = 3500
 
-	MaxPlayers = 20
+	MaxPlayers = 50
 	MinPlayers = 2
 
 	// MaxHosting is how many open rooms one player can host at a time.

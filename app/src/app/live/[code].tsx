@@ -14,7 +14,7 @@ import { useRoom, type RoomHandle } from '@/hooks/useRoom';
 import { useRoomOptions } from '@/hooks/useRoomOptions';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
-import { myMarks, myStanding, type GoneReason } from '@/lib/roomClient';
+import { myMarks, myStanding, topRows, type GoneReason } from '@/lib/roomClient';
 import { getApi, useIsLive, type RoomPlayerView, type RoomStandingRow, type RoomTopic } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { roomLink, shareMessage } from '@/services/share';
@@ -149,19 +149,6 @@ function Game({ code }: { code: string }) {
             <Badge icon="people" label={`${t('live.players', { n: s.players.length })} / ${s.maxPlayers}`} bg={modeColors.live} fg={colors.onAccent} />
           </Pop>
         </FadeInUp>
-        <View style={styles.grid}>
-          {/* Keyed by player, so only someone who just joined pops in. */}
-          {s.players.map((p) => (
-            <PopIn key={p.id}>
-              <PlayerChip
-                player={p}
-                you={p.id === s.you}
-                onKick={room.isHost && !p.host ? () => setDialog({ kind: 'kick', id: p.id, name: p.name }) : undefined}
-              />
-            </PopIn>
-          ))}
-        </View>
-
         {room.isHost ? (
           <>
             <Button
@@ -185,6 +172,18 @@ function Game({ code }: { code: string }) {
           </Txt>
         )}
         <Notice room={room} />
+        <View style={styles.grid}>
+          {/* Keyed by player, so only someone who just joined pops in. */}
+          {s.players.map((p) => (
+            <PopIn key={p.id}>
+              <PlayerChip
+                player={p}
+                you={p.id === s.you}
+                onKick={room.isHost && !p.host ? () => setDialog({ kind: 'kick', id: p.id, name: p.name }) : undefined}
+              />
+            </PopIn>
+          ))}
+        </View>
         {!live && (
           <Txt variant="small" tone="muted" center>
             {t('live.demoNote')}
@@ -278,6 +277,8 @@ function Game({ code }: { code: string }) {
     const picked = mine ? mine.pick : room.pendingPick;
     const locked = mine !== null || room.pendingPick !== null;
     const answeredCount = s.players.filter((p) => p.answered).length;
+    // Two rows at most, so a big room doesn't push the screen around. The count above covers the rest.
+    const faces = s.players.length > MAX_FACES ? MAX_FACES - 1 : MAX_FACES;
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']}>
         {header}
@@ -317,11 +318,16 @@ function Game({ code }: { code: string }) {
           </Txt>
           {/* Each face pops as that player answers. Scale only, so nothing around the answers moves. */}
           <View style={styles.faces}>
-            {s.players.map((p) => (
+            {s.players.slice(0, faces).map((p) => (
               <Pop key={p.id} trigger={p.answered} style={{ opacity: p.answered ? 1 : 0.3 }}>
                 <Avatar name={p.name} size={30} color={p.id === s.you ? colors.primaryStrong : undefined} />
               </Pop>
             ))}
+            {s.players.length > faces && (
+              <Txt variant="small" tone="muted" style={styles.moreFaces}>
+                +{s.players.length - faces}
+              </Txt>
+            )}
           </View>
         </View>
         {dialogEl}
@@ -360,11 +366,16 @@ function Game({ code }: { code: string }) {
       <Txt variant="heading">{t('live.standings', { n: i + 1 })}</Txt>
       <Countdown remaining={room.remaining} length={phaseLength} />
       {/* Keyed by question, so the rows arrive again on every standings view. */}
-      <StandingsList key={i} rows={s.standings ?? []} you={s.you} showMoves={i > 0} />
+      <StandingsList key={i} rows={topRows(s.standings ?? [], s.you, TOP_ROWS)} you={s.you} showMoves={i > 0} />
       {dialogEl}
     </Screen>
   );
 }
+
+/** Faces shown while a question is answered. */
+const MAX_FACES = 18;
+/** Rows shown between questions, besides your own. The final lists everyone. */
+const TOP_ROWS = 10;
 
 /** The reveal and standings belong to the whole room, so nobody taps Next: a bar counts down to the next question. */
 function Countdown({ remaining, length }: { remaining: number; length: number }) {
@@ -514,6 +525,7 @@ function StandingsList({ rows, you, showMoves }: { rows: RoomStandingRow[]; you:
 }
 
 const styles = StyleSheet.create({
+  moreFaces: { alignSelf: 'center', fontWeight: '700' },
   code: { fontSize: 48, lineHeight: 60, fontWeight: '900', letterSpacing: 10, fontVariant: ['tabular-nums'] },
   score: { minWidth: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
   lobbyHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

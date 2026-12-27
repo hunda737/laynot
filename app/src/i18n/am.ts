@@ -504,7 +504,7 @@ export const am: Record<StringKey, string> = {
   'demo.incomingSent': '{name} ተገዳደረህ',
   'lives.duel': 'ጓደኛን ተገዳደር',
   'live.title': 'የቀጥታ ክፍል',
-  'live.home': 'እስከ 20 ከሚደርሱ ጓደኞች ጋር ተመሳሳይ ጥያቄዎች በተመሳሳይ ሰዓት። እንደ ድግስ ጥያቄ ጨዋታ።',
+  'live.home': 'እስከ 50 ከሚደርሱ ጓደኞች ጋር ተመሳሳይ ጥያቄዎች በተመሳሳይ ሰዓት። እንደ ድግስ ጥያቄ ጨዋታ።',
   'live.host': 'ክፍል አዘጋጅ',
   'live.hostBody': 'ኮድ አግኝና ጓደኞችን ጋብዝ',
   'live.join': 'ክፍል ተቀላቀል',

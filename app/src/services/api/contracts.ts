@@ -345,7 +345,7 @@ export interface RoomSnapshot {
 
 export type ClientMessage =
   /** First message on every connection, and again after a reconnect. */
-  | { type: 'join'; token?: string; name?: string }
+  | { type: 'join'; token?: string; name?: string; compact?: boolean }
   /** Host only, from the lobby, with at least 2 players. */
   | { type: 'start' }
   | { type: 'answer'; index: number; pick: number; clientMs: number }
@@ -368,6 +368,8 @@ export type RoomClosedReason = 'host_left' | 'admin' | 'expired';
 
 export type ServerMessage =
   | RoomSnapshot
+  /** Who has answered question `index`, sent instead of a whole snapshot to a client that joined with `compact`. */
+  | { type: 'answered'; index: number; ids: string[] }
   | { type: 'error'; code: RoomErrorCode; message: string }
   | { type: 'closed'; reason: RoomClosedReason }
   | { type: 'kicked'; by: 'host' | 'admin' };

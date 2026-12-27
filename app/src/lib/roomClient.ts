@@ -45,6 +45,12 @@ export function reduceRoom(state: RoomState, message: ServerMessage, receivedAt:
         clockSamples: [...state.clockSamples, message.serverNow - receivedAt].slice(-SAMPLES),
         notice: null,
       };
+    case 'answered': {
+      const room = state.snapshot;
+      if (!room || room.phase !== 'question' || room.index !== message.index) return state;
+      const ids = new Set(message.ids);
+      return { ...state, snapshot: { ...room, players: room.players.map((p) => (ids.has(p.id) ? { ...p, answered: true } : p)) } };
+    }
     case 'error': {
       const gone = GONE_BY_ERROR[message.code];
       return gone ? { ...state, gone } : { ...state, notice: message.code };
@@ -67,6 +73,13 @@ export function remainingMs(snapshot: RoomSnapshot, serverNow: number): number {
 /** Your own row of the standings, if the snapshot has one. */
 export function myStanding(snapshot: RoomSnapshot) {
   return snapshot.standings?.find((r) => r.id === snapshot.you) ?? null;
+}
+
+/** The first `n` rows of the standings, with your own added when you are further down. */
+export function topRows<T extends { id: string }>(rows: readonly T[], you: string, n: number): T[] {
+  const top = rows.slice(0, n);
+  const mine = rows.slice(n).find((r) => r.id === you);
+  return mine ? [...top, mine] : top;
 }
 
 /** Marks for the progress dots: what you answered in each finished question. */

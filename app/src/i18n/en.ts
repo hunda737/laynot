@@ -501,7 +501,7 @@ export const en = {
   'demo.incomingSent': '{name} challenged you',
   'lives.duel': 'Challenge a friend',
   'live.title': 'Live Room',
-  'live.home': 'Same questions at the same time, with up to 20 friends. Like a party quiz.',
+  'live.home': 'Same questions at the same time, with up to 50 friends. Like a party quiz.',
   'live.host': 'Host a room',
   'live.hostBody': 'Get a code and invite friends',
   'live.join': 'Join a room',

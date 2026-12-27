@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -181,10 +182,48 @@ func (l *IPLimiter) sweep() {
 	}
 }
 
-func RateLimit(l *IPLimiter, trustProxy bool) func(http.Handler) http.Handler {
+// SharedFactor is how many times a signed-in player's limit one address gets for signed-in requests, so a
+// hall full of players on one Wi-Fi is not turned away.
+const SharedFactor = 10
+
+// Limits are the request budgets.
+type Limits struct {
+	strict *IPLimiter // per address: signing in, and anything without a good token
+	player *IPLimiter // per signed-in player
+	shared *IPLimiter // per address, for signed-in requests and room sockets
+}
+
+// NewLimits allows perSecond requests a second, with bursts of twice that, to each player and to each
+// address without a sign-in; an address gets SharedFactor times as much for signed-in players.
+func NewLimits(perSecond float64) *Limits {
+	burst := max(int(perSecond*2), 1)
+	return &Limits{
+		strict: NewIPLimiter(perSecond, burst),
+		player: NewIPLimiter(perSecond, burst),
+		shared: NewIPLimiter(perSecond*SharedFactor, burst*SharedFactor),
+	}
+}
+
+// RateLimit applies the limits. user checks an access token's signature and expiry without touching the
+// database. socket picks out requests that can't carry a token because a browser can't set headers on them;
+// they are checked by their first message instead.
+func RateLimit(l *Limits, trustProxy bool, user func(token string) (int64, error), socket func(*http.Request) bool) func(http.Handler) http.Handler {
+	allow := func(r *http.Request) bool {
+		ip := ClientIP(r, trustProxy)
+		if socket(r) {
+			return l.shared.Allow(ip)
+		}
+		if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+			if id, err := user(token); err == nil {
+				// The player first, so one who is over their own limit doesn't spend the address's.
+				return l.player.Allow(strconv.FormatInt(id, 10)) && l.shared.Allow(ip)
+			}
+		}
+		return l.strict.Allow(ip)
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !l.Allow(ClientIP(r, trustProxy)) {
+			if !allow(r) {
 				WriteJSON(w, http.StatusTooManyRequests,
 					map[string]any{"error": TooMany("too many requests, slow down")})
 				return

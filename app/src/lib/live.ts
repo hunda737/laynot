@@ -21,7 +21,7 @@ export const LIVE_COINS_PER_CORRECT = 5;
 export const LIVE_WIN_BONUS = 25;
 
 /** Most players in one room, the host included. */
-export const LIVE_MAX_PLAYERS = 20;
+export const LIVE_MAX_PLAYERS = 50;
 /** Players needed before the host can start. */
 export const LIVE_MIN_PLAYERS = 2;
 /** How long a finished room stays open, so a dropped player can still reconnect and see the result. */
