@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -181,7 +182,7 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 	go deps.Rooms.Run(ctx) // the Live Room clock; it hangs up every room when ctx ends
 
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              net.JoinHostPort(cfg.BindHost, cfg.Port),
 		Handler:           server.New(pool, cfg, deps),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

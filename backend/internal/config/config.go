@@ -13,6 +13,7 @@ import (
 type Config struct {
 	Env         string // "dev" or "prod"
 	Port        string
+	BindHost    string // address to listen on; empty is every network interface
 	DatabaseURL string
 	JWTSecret   []byte
 	BotToken    string // same bot as the Node server; used to check Telegram initData
@@ -56,6 +57,7 @@ func Load() (*Config, error) {
 	c := &Config{
 		Env:          get("ENV", "dev"),
 		Port:         get("PORT", "8080"),
+		BindHost:     get("BIND_HOST", ""),
 		DatabaseURL:  os.Getenv("DATABASE_URL"),
 		JWTSecret:    []byte(os.Getenv("JWT_SECRET")),
 		BotToken:     os.Getenv("BOT_TOKEN"),

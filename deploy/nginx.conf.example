@@ -2,11 +2,11 @@
 # `location /` keeps pointing at the Node server, as today.
 
 # Only the bot calls this, over 127.0.0.1. Never expose it.
-location /v1/internal/ {
+location ^~ /v1/internal/ {
     return 404;
 }
 
-location /v1/ {
+location ^~ /v1/ {
     proxy_pass http://127.0.0.1:8090;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -15,26 +15,24 @@ location /v1/ {
     proxy_set_header X-Forwarded-Proto $scheme;
     # Live rooms use a WebSocket.
     proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Connection $laynot_connection;
     proxy_read_timeout 3600s;
 }
 
-# ---------------------------------------------------------------------------
-# Put this once in the `http { }` block (for example /etc/nginx/conf.d/upgrade.conf):
-#
-# map $http_upgrade $connection_upgrade {
-#     default upgrade;
-#     ''      close;
-# }
+# The admin portal: static files in /opt/laynot/www/ADMIN_PATH/. Replace ADMIN_PATH everywhere below
+# with the name given to build.sh.
+location = /ADMIN_PATH { return 301 /ADMIN_PATH/; }
+location ^~ /ADMIN_PATH/ {
+    root /opt/laynot/www;
+    try_files $uri /ADMIN_PATH/index.html;
+    add_header X-Robots-Tag "noindex, nofollow";
+    add_header X-Frame-Options DENY;
+}
 
 # ---------------------------------------------------------------------------
-# Admin portal, on its own name (needs a DNS record and a certificate):
+# Put this once in the `http { }` block (for example /etc/nginx/conf.d/laynot.conf):
 #
-# server {
-#     listen 443 ssl;
-#     server_name admin.example.com;
-#     ssl_certificate     /etc/letsencrypt/live/admin.example.com/fullchain.pem;
-#     ssl_certificate_key /etc/letsencrypt/live/admin.example.com/privkey.pem;
-#     root /opt/laynot/admin;
-#     location / { try_files $uri /index.html; }
+# map $http_upgrade $laynot_connection {
+#     default upgrade;
+#     ''      close;
 # }
