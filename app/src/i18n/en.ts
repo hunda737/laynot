@@ -540,7 +540,7 @@ export const en = {
   'live.topic': 'Topic',
   'live.anyTopic': 'Any topic',
   'live.activePool': 'Active pool: {name}',
-  'live.topicShort': 'Only {n} usable questions. General questions fill the rest.',
+  'live.topicShort': 'Usable questions in this topic: {n}. General questions fill the rest.',
   'live.optionsFailed': 'Couldn’t check whether you can host.',
   'live.lobbyTopic': 'Topic: {name}',
   'live.createFailed': "Couldn't open a room. Check your connection and try again.",
