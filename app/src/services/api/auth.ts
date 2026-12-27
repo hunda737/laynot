@@ -24,15 +24,6 @@ export async function signInTelegram(initData: string): Promise<AuthSession> {
   return adopt(await request<AuthSession>('POST', '/v1/auth/telegram', { body: { initData }, anonymous: true }));
 }
 
-/** Ask for a text message with a code. `phone` is nine digits after +251. */
-export async function requestOtp(phone: string): Promise<void> {
-  await request('POST', '/v1/auth/otp/request', { body: { phone: `+251${phone}` }, anonymous: true });
-}
-
-export async function verifyOtp(phone: string, code: string): Promise<AuthSession> {
-  return adopt(await request<AuthSession>('POST', '/v1/auth/otp/verify', { body: { phone: `+251${phone}`, code }, anonymous: true }));
-}
-
 /** Swap the stored refresh token for a new pair. Null when there is none or the server refused it. A network failure throws. */
 export async function refreshSession(): Promise<AuthSession | null> {
   const refreshToken = await saved.get();
@@ -63,7 +54,8 @@ export const updateMe = (patch: { displayName?: string; lang?: 'en' | 'am'; adul
 
 /**
  * Get a signed-in session without asking the player: the saved refresh token first, then
- * Telegram's launch data. Null means the player has to sign in with a phone code.
+ * Telegram's launch data. Null means there is no account here: outside
+ * Telegram there is no other way to sign in.
  */
 export async function restoreSession(): Promise<AuthSession | null> {
   const resumed = await refreshSession();
@@ -73,7 +65,7 @@ export async function restoreSession(): Promise<AuthSession | null> {
     try {
       return await signInTelegram(app.initData);
     } catch (e) {
-      if (e instanceof ApiError && e.status !== 0) return null; // Refused: fall back to a phone code.
+      if (e instanceof ApiError && e.status !== 0) return null; // Refused: they must reopen the app from the bot.
       throw e;
     }
   }

@@ -1,12 +1,12 @@
 import { create } from 'zustand';
 
 import { fetchMe, restoreSession, signOutRemote } from '@/services/api/auth';
-import { ApiError, type AuthSession, type Me } from '@/services/api/contracts';
+import { ApiError, type Me } from '@/services/api/contracts';
 import { API_URL, setAccessToken, setRefresher } from '@/services/api/http';
 
 /**
  * Who is signed in to the server. Only used in Live mode; Demo never touches it.
- * idle: not tried yet. signingIn: working. ready: have a token. signedOut: the player must enter a phone code.
+ * idle: not tried yet. signingIn: working. ready: have a token. signedOut: no session, and only Telegram can give one.
  * error: the server could not be reached.
  */
 export type SessionStatus = 'idle' | 'signingIn' | 'ready' | 'signedOut' | 'error';
@@ -18,8 +18,6 @@ interface SessionState {
   launched: boolean;
   /** Try to sign in without asking: saved refresh token, then Telegram. */
   start: () => Promise<void>;
-  /** Adopt a session the sign-in form just got. */
-  accept: (session: AuthSession) => void;
   signOut: () => Promise<void>;
   /** Back to idle (leaving Live mode). Keeps the saved refresh token for next time. */
   pause: () => void;
@@ -49,8 +47,6 @@ export const useSession = create<SessionState>()((set) => ({
     })();
     return starting;
   },
-
-  accept: (session) => set({ status: 'ready', user: session.user, launched: true }),
 
   signOut: async () => {
     await signOutRemote();

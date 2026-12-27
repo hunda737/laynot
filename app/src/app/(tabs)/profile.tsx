@@ -13,7 +13,7 @@ import { useToday } from '@/hooks/useNow';
 import { formatDay, useT, type StringKey } from '@/i18n';
 import { duelOutcome, useDuels } from '@/hooks/useDuels';import { effectiveStreak } from '@/lib/streak';
 import { useBoard } from '@/hooks/useBoard';
-import { useProfile, useProfileGaps } from '@/hooks/useProfile';
+import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useIsLive } from '@/services/api';
 import { isTelegram } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
@@ -36,6 +36,7 @@ export default function Profile() {
   const today = useToday();
   const profile = useProfile();
   const needsPhone = useProfileGaps().phone;
+  const needsTelegram = useNeedsTelegram();
   const streak = useGame((s) => s.streak);
   const coins = useCoins();
   const localHistory = useGame((s) => s.dailyHistory);
@@ -175,7 +176,7 @@ export default function Profile() {
         <FadeInUp index={1}>
           <LinkRow
             icon="shield-checkmark"
-            title={t(needsPhone ? 'tgProfile.prompt' : 'profile.signupCta')}
+            title={t(needsPhone ? 'tgProfile.prompt' : needsTelegram ? 'openTg.cta' : 'profile.signupCta')}
             tint={{ bg: colors.primarySoft, fg: colors.primary }}
             onPress={() => router.push('/signup')}
             accent

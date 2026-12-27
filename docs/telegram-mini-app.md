@@ -151,12 +151,14 @@ That is what lets reminders skip people who already played, and gives `/top` and
 
 ### Sharing a phone number
 
-In Live mode, "Complete your profile" asks Telegram for the player's number (`WebApp.requestContact`, Telegram 6.9 or newer). The number never passes through the app:
+In Live mode, "Complete your profile" asks Telegram for the player's number (`WebApp.requestContact`, Telegram 6.9 or newer). The number never passes through the app. There is no SMS: in Live mode outside Telegram, the sign-up screen only offers a link to the bot (`EXPO_PUBLIC_TG_BOT` and `EXPO_PUBLIC_TG_APP`).
 
 1. The player agrees, and Telegram sends their contact to the bot as a message.
 2. The bot accepts it only if it is the sender's own (`contact.user_id` equals `from.id`) and not forwarded, then calls `POST /v1/internal/telegram/contact` on the Go API with `BOT_API_SECRET`.
 3. The Go API saves it on that player's current account, or merges with an older phone-only account that has the number.
 4. The app asks `GET /v1/me` until the number is there. The bot also replies in the chat, and says why if it could not be saved.
+
+Staff need this step too: the admin portal's sign-in codes are sent by the bot to the account that shared the phone. See [Set up the first admin](../backend/README.md#set-up-the-first-admin).
 
 A saved number can't be changed by the player. Name and 18+ can. Set `API_URL` and `BOT_API_SECRET` in `server/.env`, and the same `BOT_API_SECRET` in `backend/.env`. The bot does not store or log numbers.
 

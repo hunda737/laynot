@@ -19,7 +19,25 @@ go run ./cmd/laynot serve                         # also applies pending migrati
 go run ./cmd/laynot promote <userID> admin        # first admin (or list them in ADMIN_PHONES / ADMIN_TELEGRAM_IDS)
 ```
 
-In dev, `SMS_PROVIDER=console` writes one-time codes to the server log instead of sending them.
+### Sign-in codes (no SMS)
+
+Players sign in only with Telegram's signed launch data. Phone codes are for the admin portal, and `LOGIN_CODES` says how they travel:
+
+| `LOGIN_CODES` | |
+| --- | --- |
+| `console` | The default in dev. Codes go to the server log, for any phone. Refused when `ENV=prod` |
+| `telegram` | The default in prod. The bot (`BOT_TOKEN`) sends the code to the Telegram account that shared that phone, if it is active staff: an editor, an admin, or listed in `ADMIN_PHONES` / `ADMIN_TELEGRAM_IDS`. Any other number gets the same answers and limits, and nothing is sent. Codes never reach the log |
+
+### Set up the first admin
+
+1. Put the same `BOT_API_SECRET` in `backend/.env` and `server/.env`, and the address of this API in `API_URL` in `server/.env`. Without them the bot can't hand over your phone number.
+2. Send `/id` to the bot. Put that number in `ADMIN_TELEGRAM_IDS` in `backend/.env` (or your phone in `ADMIN_PHONES`), then restart the API.
+3. Open the Mini App from the bot, in Live mode, and tap **Share my phone number**. If it was already open, close and reopen it.
+4. In the admin portal, enter that phone number. The code arrives in your chat with the bot.
+
+For everyone after that: they do step 3, then an admin sets their role on the portal's Users page.
+
+If no code arrives, check that you have started the bot and not blocked it, and look for `could not send a sign-in code by Telegram` in the API log.
 
 ### Refreshing the question seed from the app
 
@@ -48,12 +66,12 @@ Every endpoint takes and returns JSON. Errors look like `{"error": {"code": "...
 | Method | Path | Notes |
 | --- | --- | --- |
 | POST | `/v1/auth/telegram` | `{initData}` from the Mini App → session |
-| POST | `/v1/auth/otp/request` | `{phone}` (Ethiopian mobile, any common format). Limits: 1/min and 5/hour per phone, 20/hour per IP |
-| POST | `/v1/auth/otp/verify` | `{phone, code}` → session (the account is created on first sign-in) |
+| POST | `/v1/auth/otp/request` | For staff. `{phone}` (Ethiopian mobile, any common format) → 204 whether or not a code was sent, see [Sign-in codes](#sign-in-codes-no-sms). Limits: 1/min and 5/hour per phone, 20/hour per IP |
+| POST | `/v1/auth/otp/verify` | `{phone, code}` → session. With `LOGIN_CODES=telegram`, staff only and never a new account; with `console` the account is created on first sign-in |
 | POST | `/v1/auth/refresh` | `{refreshToken}` → new session. The old token stops working, and replaying it revokes the whole session family |
 | POST | `/v1/auth/logout` | `{refreshToken}` |
 | GET/PATCH/DELETE 🔒 | `/v1/me` | PATCH `{displayName, lang, tzOffset, adult}`. DELETE closes the account and clears personal data |
-| POST 🔒 | `/v1/me/phone/request`, `/v1/me/phone/verify` | Link a phone. If an account without Telegram already owns the phone, this Telegram sign-in moves onto it (`merged: true`). On an account with a Telegram sign-in a saved number is final: `409 phone_locked` |
+| POST 🔒 | `/v1/me/phone/request`, `/v1/me/phone/verify` | Link a phone. If an account without Telegram already owns the phone, this Telegram sign-in moves onto it (`merged: true`). On an account with a Telegram sign-in a saved number is final: `409 phone_locked`. Off with `LOGIN_CODES=telegram`: `403 phone_codes_off` |
 | POST | `/v1/internal/telegram/contact` | For the bot only: `{telegramId, phone}` with `Authorization: Bearer <BOT_API_SECRET>` → `{status: linked \| already_linked \| merged}`. Same merge rule as above; never creates an account. `400 phone_invalid`, `403 banned`, `404 account_not_found`, `409 phone_in_use` or `phone_locked`, `503` when the secret is not set |
 
 A session is `{accessToken (15 min), refreshToken (30 days), user, isNew}`.
@@ -326,7 +344,7 @@ cmd/laynot/          CLI: serve, migrate, seed, promote
 internal/config/     env settings (+ .env loader)
 internal/db/         pool, transactions, embedded SQL migrations
 internal/httpx/      JSON/error helpers, middleware (logging, recover, CORS, per-IP rate limit)
-internal/auth/       Telegram initData, OTP codes, JWTs, auth middleware
+internal/auth/       Telegram initData, OTP codes and how they are sent, JWTs, auth middleware
 internal/user/       accounts, sessions, phone linking, admin user management
 internal/question/   bank, review workflow, reports, practice, the Daily Challenge (schedule, scoring, leaderboard), calibration
 internal/play/       Topic Play: the picker, level progression, rounds, hints, pool health
@@ -357,6 +375,9 @@ The Mini App still plays offline: it ships all 800 questions with the right answ
 - Offline play is not supported: it would need the answers on the phone. If it is added, allow it only for practice with no coins or XP.
 
 ## Known limits
+
+- **Staff sign-in depends on Telegram.** A member of staff who blocks the bot gets no codes. `laynot promote` changes roles, but there is no other way into the portal in production.
+- **Someone who knows a staff number can use up its 5 codes an hour**, which keeps that person from getting a fresh one meanwhile. Staff stay signed in for 30 days, so this rarely matters.
 
 - **The bank is small for what the rules ask.** With 160 daily questions (56 easy, 59 medium, 45 hard) a week of ten uses about 40% of the easy ones, so editors need to keep flagging new questions as they add them. General holds 100 of the 160, and Football, Music and Books have only 2 to 4 each, so a week leans on General and the day says so. General has no category questions until its daily ones are released, so it is hidden from Topic Play. Pool health shows all of this; the fix is more questions, not code.
 - **An unfilled day breaks streaks.** A day nobody approved is unavailable to players, which is the chosen behaviour. Only the Daily page highlights it (days today and tomorrow that players would see as unavailable); there is no reminder to editors yet.

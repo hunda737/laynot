@@ -14,7 +14,7 @@ import { msUntilWeekEnd } from '@/lib/clock';
 import { type BoardEntry, type Period } from '@/lib/leaderboard';
 import { FRIENDS_LEAGUE_ID } from '@/lib/league';
 import type { League } from '@/services/api';
-import { useProfile, useProfileGaps } from '@/hooks/useProfile';
+import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
 import { duration, NATIVE_DRIVER, useReducedMotion } from '@/theme/motion';
 import { fixed, medals, modeColors, radius, space } from '@/theme/tokens';
@@ -58,6 +58,7 @@ export default function Ranks() {
   const lastWeek = useLeagueBoard(leagueId, 'lastWeek', isPrivate);
   const profile = useProfile();
   const gaps = useProfileGaps();
+  const needsTelegram = useNeedsTelegram();
   const playedToday = useGame((s) => !!s.dailyHistory[today]);
 
   const board = useMemo(() => (isPrivate ? (priv.board ?? []) : global.board), [isPrivate, priv.board, global.board]);
@@ -81,7 +82,7 @@ export default function Ranks() {
           {(!profile || gaps.phone) && tab === 'global' && (
             <PressableScale onPress={() => router.push('/signup')} accessibilityRole="button" hitSlop={6}>
               <Txt variant="small" tone="primary" center style={{ fontWeight: '700' }}>
-                {t(gaps.phone ? 'tgProfile.prompt' : 'ranks.guestNote')}
+                {t(gaps.phone ? 'tgProfile.prompt' : needsTelegram ? 'openTg.cta' : 'ranks.guestNote')}
               </Txt>
             </PressableScale>
           )}

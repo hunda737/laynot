@@ -28,8 +28,18 @@ type Config struct {
 	TrustProxy  bool    // take the client IP from X-Forwarded-For (only behind a proxy you control)
 	RateLimit   float64 // requests per second per IP (burst is twice this)
 	DailyTZ     *time.Location
-	SMSProvider string // "console" for now
+
+	// How one-time sign-in codes travel: LoginCodesConsole or LoginCodesTelegram. There is no SMS.
+	LoginCodes  string
+	TelegramAPI string // base address of the Telegram Bot API; only tests change it
 }
+
+const (
+	// LoginCodesConsole writes codes to the log, for any phone. Development only.
+	LoginCodesConsole = "console"
+	// LoginCodesTelegram has our bot send codes, and only to staff. Players sign in with Telegram itself.
+	LoginCodesTelegram = "telegram"
+)
 
 func (c *Config) IsProd() bool { return c.Env == "prod" }
 
@@ -41,10 +51,19 @@ func Load() (*Config, error) {
 		JWTSecret:    []byte(os.Getenv("JWT_SECRET")),
 		BotToken:     os.Getenv("BOT_TOKEN"),
 		BotAPISecret: get("BOT_API_SECRET", ""),
-		SMSProvider:  get("SMS_PROVIDER", "console"),
+		TelegramAPI:  strings.TrimRight(get("TELEGRAM_API", "https://api.telegram.org"), "/"),
 		AdminPhones:  map[string]bool{},
 	}
 	var errs []error
+	// A typo such as "production" must not quietly run with development settings.
+	if c.Env != "dev" && c.Env != "prod" {
+		errs = append(errs, errors.New("ENV must be dev or prod"))
+	}
+	defaultCodes := LoginCodesConsole
+	if c.IsProd() {
+		defaultCodes = LoginCodesTelegram
+	}
+	c.LoginCodes = get("LOGIN_CODES", defaultCodes)
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}
@@ -57,8 +76,17 @@ func Load() (*Config, error) {
 	if c.IsProd() && c.BotToken == "" {
 		errs = append(errs, errors.New("BOT_TOKEN is required in prod"))
 	}
-	if c.IsProd() && c.SMSProvider == "console" {
-		errs = append(errs, errors.New("SMS_PROVIDER=console is not allowed in prod"))
+	switch c.LoginCodes {
+	case LoginCodesConsole:
+		if c.IsProd() {
+			errs = append(errs, errors.New("LOGIN_CODES=console is not allowed in prod: it writes sign-in codes to the log"))
+		}
+	case LoginCodesTelegram:
+		if c.BotToken == "" && !c.IsProd() {
+			errs = append(errs, errors.New("LOGIN_CODES=telegram needs BOT_TOKEN"))
+		}
+	default:
+		errs = append(errs, errors.New("LOGIN_CODES must be console or telegram"))
 	}
 
 	ids, err := parseIDs(os.Getenv("ADMIN_TELEGRAM_IDS"))

@@ -121,7 +121,7 @@ func run(args []string) error {
 		if role != auth.RolePlayer && role != auth.RoleEditor && role != auth.RoleAdmin {
 			return errors.New("role must be player, editor or admin")
 		}
-		deps := server.NewDeps(pool, cfg, auth.ConsoleSender{})
+		deps := server.NewDeps(pool, cfg, nil) // promoting sends no codes
 		if err := deps.Users.Promote(ctx, id, role); err != nil {
 			return err
 		}
@@ -140,21 +140,18 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 		slog.Info("applied migration", "version", v)
 	}
 
-	var sms auth.SMSSender
-	switch cfg.SMSProvider {
-	case "console":
-		sms = auth.ConsoleSender{}
-	default:
-		return fmt.Errorf("unknown SMS_PROVIDER %q", cfg.SMSProvider)
+	var codes auth.CodeSender = auth.ConsoleSender{}
+	if cfg.LoginCodes == config.LoginCodesTelegram {
+		codes = auth.NewTelegramSender(cfg.TelegramAPI, cfg.BotToken)
 	}
 	if cfg.BotToken == "" {
 		slog.Warn("BOT_TOKEN is not set: Telegram sign-in will reject everyone")
 	}
 	if cfg.BotAPISecret == "" {
-		slog.Warn("BOT_API_SECRET is not set: Telegram players can't share their phone number")
+		slog.Warn("BOT_API_SECRET is not set: nobody can share a phone number, so new staff can't sign in to the admin portal")
 	}
 
-	deps := server.NewDeps(pool, cfg, sms)
+	deps := server.NewDeps(pool, cfg, codes)
 	go runJobs(ctx, deps)
 	go deps.Rooms.Run(ctx) // the Live Room clock; it hangs up every room when ctx ends
 

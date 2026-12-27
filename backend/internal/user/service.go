@@ -24,12 +24,12 @@ type Service struct {
 	pool   *pgxpool.Pool
 	cfg    *config.Config
 	tokens *auth.Tokens
-	sms    auth.SMSSender
+	codes  auth.CodeSender
 	now    func() time.Time
 }
 
-func NewService(pool *pgxpool.Pool, cfg *config.Config, tokens *auth.Tokens, sms auth.SMSSender) *Service {
-	return &Service{pool: pool, cfg: cfg, tokens: tokens, sms: sms, now: time.Now}
+func NewService(pool *pgxpool.Pool, cfg *config.Config, tokens *auth.Tokens, codes auth.CodeSender) *Service {
+	return &Service{pool: pool, cfg: cfg, tokens: tokens, codes: codes, now: time.Now}
 }
 
 // Session is what every sign-in returns.
@@ -50,6 +50,8 @@ var (
 	errTokenInvalid = httpx.NewError(http.StatusUnauthorized, "token_invalid", "refresh token is invalid or expired")
 	errPhoneInUse   = httpx.Conflict("phone_in_use", "this number belongs to another account")
 	errPhoneLocked  = httpx.Conflict("phone_locked", "the number on this account can't be changed")
+
+	errPhoneCodesOff = httpx.NewError(http.StatusForbidden, "phone_codes_off", "share your phone number in Telegram instead")
 
 	errAccountClosed = httpx.NewError(http.StatusUnauthorized, "token_invalid", "account no longer exists")
 )
@@ -118,7 +120,11 @@ func (s *Service) LoginTelegram(ctx context.Context, initData, ua string) (*Sess
 					return err
 				}
 			}
-			if err := s.afterLogin(ctx, tx, id, s.cfg.AdminTelegramIDs[tg.ID]); err != nil {
+			u, err := getUser(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if err := s.afterLogin(ctx, tx, id, s.isAllowlistedAdmin(u)); err != nil {
 				return err
 			}
 			sess, err = s.issue(ctx, tx, id, "", ua)
@@ -157,45 +163,82 @@ func (s *Service) afterLogin(ctx context.Context, q db.Querier, id int64, allowl
 
 // --- Phone OTP -------------------------------------------------------------------------------
 
+// staffCodesOnly is true when the bot delivers codes. Then a phone code signs in staff and nobody else:
+// players use Telegram's own sign-in, and a phone number only ever comes from the bot.
+func (s *Service) staffCodesOnly() bool { return s.cfg.LoginCodes == config.LoginCodesTelegram }
+
+// isAllowlistedAdmin is true for the accounts named in ADMIN_TELEGRAM_IDS or ADMIN_PHONES.
+func (s *Service) isAllowlistedAdmin(u *User) bool {
+	return u.Telegram != nil && s.cfg.AdminTelegramIDs[u.Telegram.ID] || u.Phone != nil && s.isAdminPhone(*u.Phone)
+}
+
+// canReceiveCode is true for active staff the bot can write to.
+func (s *Service) canReceiveCode(u *User) bool {
+	return u.Status == "active" && u.Telegram != nil && (u.Role != auth.RolePlayer || s.isAllowlistedAdmin(u))
+}
+
 // RequestOTP sends a code to the phone. Limits: 1 a minute and 5 an hour per phone, 20 an hour per IP.
+// When only staff get codes, any other phone is treated the same (same answer, same limits) except that
+// nothing is sent, so a caller can't learn which numbers have an account.
 func (s *Service) RequestOTP(ctx context.Context, rawPhone, purpose, ip string) error {
 	phone, ok := auth.NormalizePhone(rawPhone)
 	if !ok {
 		return errBadPhone
 	}
-	var lastMinute, lastHour, ipHour int
-	err := s.pool.QueryRow(ctx, `
-		SELECT
-			count(*) FILTER (WHERE phone = $1 AND created_at > now() - interval '1 minute'),
-			count(*) FILTER (WHERE phone = $1 AND created_at > now() - interval '1 hour'),
-			count(*) FILTER (WHERE ip = $2 AND created_at > now() - interval '1 hour')
-		FROM otp_codes
-		WHERE (phone = $1 OR ip = $2) AND created_at > now() - interval '1 hour'`, phone, ip).
-		Scan(&lastMinute, &lastHour, &ipHour)
+	code := auth.NewOTPCode()
+	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// One request at a time per phone, so requests sent together can't all pass the limit.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('otp:' || $1))`, phone); err != nil {
+			return err
+		}
+		var lastMinute, lastHour, ipHour int
+		err := tx.QueryRow(ctx, `
+			SELECT
+				count(*) FILTER (WHERE phone = $1 AND created_at > now() - interval '1 minute'),
+				count(*) FILTER (WHERE phone = $1 AND created_at > now() - interval '1 hour'),
+				count(*) FILTER (WHERE ip = $2 AND created_at > now() - interval '1 hour')
+			FROM otp_codes
+			WHERE (phone = $1 OR ip = $2) AND created_at > now() - interval '1 hour'`, phone, ip).
+			Scan(&lastMinute, &lastHour, &ipHour)
+		if err != nil {
+			return err
+		}
+		if lastMinute > 0 {
+			return httpx.TooMany("wait a minute before asking for another code")
+		}
+		if lastHour >= 5 || ipHour >= 20 {
+			return httpx.TooMany("too many codes requested, try again later")
+		}
+
+		// Only the newest code works: asking again expires the earlier ones.
+		if _, err := tx.Exec(ctx, `UPDATE otp_codes SET expires_at = now()
+			WHERE phone = $1 AND purpose = $2 AND consumed_at IS NULL AND expires_at > now()`, phone, purpose); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO otp_codes (phone, purpose, code_hash, ip, expires_at)
+			VALUES ($1, $2, $3, $4, now() + $5::interval)`,
+			phone, purpose, auth.HashOTP(s.cfg.JWTSecret, phone, code), ip, fmt.Sprintf("%d seconds", int(auth.OTPTTL.Seconds())))
+		return err
+	})
 	if err != nil {
 		return err
-	}
-	if lastMinute > 0 {
-		return httpx.TooMany("wait a minute before asking for another code")
-	}
-	if lastHour >= 5 || ipHour >= 20 {
-		return httpx.TooMany("too many codes requested, try again later")
 	}
 
-	// Only the newest code works: asking again expires the earlier ones.
-	if _, err := s.pool.Exec(ctx, `UPDATE otp_codes SET expires_at = now()
-		WHERE phone = $1 AND purpose = $2 AND consumed_at IS NULL AND expires_at > now()`, phone, purpose); err != nil {
-		return err
+	if !s.staffCodesOnly() {
+		return s.codes.SendCode(ctx, phone, 0, code)
 	}
-	code := auth.NewOTPCode()
-	_, err = s.pool.Exec(ctx, `
-		INSERT INTO otp_codes (phone, purpose, code_hash, ip, expires_at)
-		VALUES ($1, $2, $3, $4, now() + $5::interval)`,
-		phone, purpose, auth.HashOTP(s.cfg.JWTSecret, phone, code), ip, fmt.Sprintf("%d seconds", int(auth.OTPTTL.Seconds())))
+	u, err := getUserByPhone(ctx, s.pool, phone)
+	if errors.Is(err, errNoUser) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	return s.sms.SendOTP(ctx, phone, code)
+	if !s.canReceiveCode(u) {
+		return nil
+	}
+	return s.codes.SendCode(ctx, phone, u.Telegram.ID, code)
 }
 
 // consumeOTP checks the latest unused code for the phone. A wrong guess counts against the
@@ -253,13 +296,24 @@ func (s *Service) LoginPhone(ctx context.Context, rawPhone, code, ua string) (*S
 			isNew := false
 			id, err := userIDByPhone(ctx, tx, phone)
 			if errors.Is(err, errNoUser) {
+				if s.staffCodesOnly() {
+					return errOTPInvalid
+				}
 				id, err = insertUser(ctx, tx, "", "en", &phone)
 				isNew = true
 			}
 			if err != nil {
 				return err
 			}
-			if err := s.afterLogin(ctx, tx, id, s.isAdminPhone(phone)); err != nil {
+			u, err := getUser(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			// Checked again: the code of a phone that is not staff's was never sent, only stored.
+			if s.staffCodesOnly() && !s.canReceiveCode(u) {
+				return errOTPInvalid
+			}
+			if err := s.afterLogin(ctx, tx, id, s.isAllowlistedAdmin(u)); err != nil {
 				return err
 			}
 			sess, err = s.issue(ctx, tx, id, "", ua)
@@ -424,6 +478,9 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 // --- Linking a phone -------------------------------------------------------------------------
 
 func (s *Service) RequestLinkOTP(ctx context.Context, userID int64, rawPhone, ip string) error {
+	if s.staffCodesOnly() {
+		return errPhoneCodesOff
+	}
 	phone, ok := auth.NormalizePhone(rawPhone)
 	if !ok {
 		return errBadPhone
@@ -445,6 +502,9 @@ func (s *Service) RequestLinkOTP(ctx context.Context, userID int64, rawPhone, ip
 // owns the phone and has no Telegram sign-in, the caller's Telegram sign-in moves onto that account
 // (the phone account wins), and the caller gets a session for it.
 func (s *Service) LinkPhone(ctx context.Context, userID int64, rawPhone, code, ua string) (*Session, error) {
+	if s.staffCodesOnly() {
+		return nil, errPhoneCodesOff
+	}
 	phone, ok := auth.NormalizePhone(rawPhone)
 	if !ok {
 		return nil, errBadPhone

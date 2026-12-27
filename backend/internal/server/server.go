@@ -37,12 +37,12 @@ type Deps struct {
 	Tokens    *auth.Tokens
 }
 
-func NewDeps(pool *pgxpool.Pool, cfg *config.Config, sms auth.SMSSender) *Deps {
+func NewDeps(pool *pgxpool.Pool, cfg *config.Config, codes auth.CodeSender) *Deps {
 	tokens := auth.NewTokens(cfg.JWTSecret)
 	w := wallet.NewService(pool, cfg.DailyTZ)
 	q := question.NewService(pool, cfg.DailyTZ)
 	return &Deps{
-		Users:     user.NewService(pool, cfg, tokens, sms),
+		Users:     user.NewService(pool, cfg, tokens, codes),
 		Questions: q,
 		Wallet:    w,
 		Play:      play.NewService(pool, w),

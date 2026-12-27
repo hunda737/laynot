@@ -105,6 +105,20 @@ describe('<LoginPage>', () => {
   });
 });
 
+describe('the code step', () => {
+  it('points to Telegram and does not say whether the number has an account', async () => {
+    mockFetch(() => json(204));
+    renderLogin();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Phone number'), '0911234567');
+    await user.click(screen.getByRole('button', { name: 'Send code' }));
+    await screen.findByLabelText('Code');
+    expect(screen.getByText(/belongs to a staff account, the Laynot bot has sent/i)).toBeInTheDocument();
+    expect(screen.getByText(/No code\? Open the Laynot bot/i)).toBeInTheDocument();
+    expect(screen.queryByText(/we sent/i)).not.toBeInTheDocument();
+  });
+});
+
 describe('why the session ended', () => {
   it('tells a banned user why when the ban lands on a loaded page', () => {
     renderRoutes({ user: null, route: '/login', routes: [{ path: '/login', element: <LoginPage /> }], auth: { endedReason: 'this account is banned' } });

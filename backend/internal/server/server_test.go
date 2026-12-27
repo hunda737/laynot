@@ -33,19 +33,21 @@ var eat = time.FixedZone("EAT", 3*60*60)
 
 // --- harness ---------------------------------------------------------------------------------
 
-type fakeSMS struct {
+type fakeCodes struct {
 	mu   sync.Mutex
 	last map[string]string
+	sent []int64 // the Telegram id each code went to
 }
 
-func (f *fakeSMS) SendOTP(_ context.Context, phone, code string) error {
+func (f *fakeCodes) SendCode(_ context.Context, phone string, telegramID int64, code string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.sent = append(f.sent, telegramID)
 	f.last[phone] = code
 	return nil
 }
 
-func (f *fakeSMS) code(phone string) string {
+func (f *fakeCodes) code(phone string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.last[phone]
@@ -55,7 +57,8 @@ type env struct {
 	t     *testing.T
 	pool  *pgxpool.Pool
 	srv   *httptest.Server
-	sms   *fakeSMS
+	codes *fakeCodes
+	cfg   *config.Config
 	deps  *Deps
 	mu    sync.Mutex
 	clock time.Time
@@ -67,11 +70,11 @@ func newEnv(t *testing.T) *env {
 	cfg := &config.Config{
 		Env: "dev", JWTSecret: []byte("test-secret-test-secret-test-secret!"), BotToken: botToken, BotAPISecret: botAPISecret,
 		AdminTelegramIDs: map[int64]bool{}, AdminPhones: map[string]bool{},
-		DailyTZ: eat, RateLimit: 10_000, SMSProvider: "console",
+		DailyTZ: eat, RateLimit: 10_000, LoginCodes: config.LoginCodesConsole,
 	}
-	e := &env{t: t, pool: pool, sms: &fakeSMS{last: map[string]string{}},
+	e := &env{t: t, pool: pool, codes: &fakeCodes{last: map[string]string{}}, cfg: cfg,
 		clock: time.Date(2026, 11, 26, 9, 0, 0, 0, eat)}
-	deps := NewDeps(pool, cfg, e.sms)
+	deps := NewDeps(pool, cfg, e.codes)
 	e.deps = deps
 	deps.SetClock(e.now)
 	e.srv = httptest.NewServer(New(pool, cfg, deps))
@@ -163,7 +166,7 @@ func (e *env) phoneLogin(phone string) session {
 	e.must(204, "POST", "/v1/auth/otp/request", "", map[string]string{"phone": phone}, nil)
 	norm, _ := auth.NormalizePhone(phone)
 	var s session
-	e.must(200, "POST", "/v1/auth/otp/verify", "", map[string]string{"phone": phone, "code": e.sms.code(norm)}, &s)
+	e.must(200, "POST", "/v1/auth/otp/verify", "", map[string]string{"phone": phone, "code": e.codes.code(norm)}, &s)
 	e.backdateOTPs()
 	return s
 }
@@ -207,7 +210,7 @@ func TestPhoneLoginAndOTPRules(t *testing.T) {
 	e.must(429, "POST", "/v1/auth/otp/request", "", map[string]string{"phone": "+251911223344"}, &errBody)
 
 	// Five wrong guesses use up the code; then even the right one fails.
-	code := e.sms.code("+251911223344")
+	code := e.codes.code("+251911223344")
 	wrong := "000000"
 	if code == wrong {
 		wrong = "111111"
@@ -223,7 +226,7 @@ func TestPhoneLoginAndOTPRules(t *testing.T) {
 		t.Fatalf("unexpected session: %+v", s)
 	}
 	// A used code can't be reused.
-	e.must(400, "POST", "/v1/auth/otp/verify", "", map[string]string{"phone": "0911223344", "code": e.sms.code("+251911223344")}, nil)
+	e.must(400, "POST", "/v1/auth/otp/verify", "", map[string]string{"phone": "0911223344", "code": e.codes.code("+251911223344")}, nil)
 	// Signing in again finds the same account.
 	again := e.phoneLogin("+251 911 223 344")
 	if again.IsNew || again.User.ID != s.User.ID {
@@ -235,7 +238,7 @@ func TestPhoneLoginAndOTPRules(t *testing.T) {
 	if _, err := e.pool.Exec(context.Background(), `UPDATE otp_codes SET expires_at = now() - interval '1 second'`); err != nil {
 		t.Fatal(err)
 	}
-	e.must(400, "POST", "/v1/auth/otp/verify", "", map[string]string{"phone": "0911223344", "code": e.sms.code("+251911223344")}, nil)
+	e.must(400, "POST", "/v1/auth/otp/verify", "", map[string]string{"phone": "0911223344", "code": e.codes.code("+251911223344")}, nil)
 }
 
 func TestProfileAndDelete(t *testing.T) {
@@ -303,7 +306,7 @@ func TestLinkPhone(t *testing.T) {
 	e.must(204, "POST", "/v1/me/phone/request", tg.AccessToken, map[string]string{"phone": "0922000001"}, nil)
 	var linked session
 	e.must(200, "POST", "/v1/me/phone/verify", tg.AccessToken,
-		map[string]string{"phone": "0922000001", "code": e.sms.code("+251922000001")}, &linked)
+		map[string]string{"phone": "0922000001", "code": e.codes.code("+251922000001")}, &linked)
 	if linked.Merged || linked.User.ID != tg.User.ID || linked.User.Phone == nil {
 		t.Fatalf("link: %+v", linked)
 	}
@@ -316,7 +319,7 @@ func TestLinkPhone(t *testing.T) {
 	e.must(204, "POST", "/v1/me/phone/request", tg2.AccessToken, map[string]string{"phone": "0922000002"}, nil)
 	var merged session
 	e.must(200, "POST", "/v1/me/phone/verify", tg2.AccessToken,
-		map[string]string{"phone": "0922000002", "code": e.sms.code("+251922000002")}, &merged)
+		map[string]string{"phone": "0922000002", "code": e.codes.code("+251922000002")}, &merged)
 	if !merged.Merged || merged.User.ID != phoneAcc.User.ID || merged.User.Telegram == nil || merged.User.Telegram.ID != 1002 {
 		t.Fatalf("merge: %+v", merged)
 	}
@@ -331,7 +334,7 @@ func TestLinkPhone(t *testing.T) {
 	e.must(204, "POST", "/v1/me/phone/request", tg3.AccessToken, map[string]string{"phone": "0922000001"}, nil)
 	var errBody apiErr
 	e.must(409, "POST", "/v1/me/phone/verify", tg3.AccessToken,
-		map[string]string{"phone": "0922000001", "code": e.sms.code("+251922000001")}, &errBody)
+		map[string]string{"phone": "0922000001", "code": e.codes.code("+251922000001")}, &errBody)
 	if errBody.Error.Code != "phone_in_use" {
 		t.Fatalf("code %q", errBody.Error.Code)
 	}

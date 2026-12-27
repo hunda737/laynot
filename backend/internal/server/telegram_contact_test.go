@@ -90,7 +90,7 @@ func TestTelegramPhoneIsFinalButNameAndAgeAreNot(t *testing.T) {
 	e.contactFails(409, "phone_locked", 2002, "0922100003")
 	var body apiErr
 	e.must(409, "POST", "/v1/me/phone/request", tg.AccessToken, map[string]string{"phone": "0922100003"}, &body)
-	if body.Error.Code != "phone_locked" || e.sms.code("+251922100003") != "" {
+	if body.Error.Code != "phone_locked" || e.codes.code("+251922100003") != "" {
 		t.Fatalf("request: %q", body.Error.Code)
 	}
 
@@ -109,7 +109,7 @@ func TestPhoneLockAppliesToACodeRequestedEarlier(t *testing.T) {
 	e.shareContact(2003, "0922100005")
 	var body apiErr
 	e.must(409, "POST", "/v1/me/phone/verify", tg.AccessToken,
-		map[string]string{"phone": "0922100004", "code": e.sms.code("+251922100004")}, &body)
+		map[string]string{"phone": "0922100004", "code": e.codes.code("+251922100004")}, &body)
 	if body.Error.Code != "phone_locked" {
 		t.Fatalf("code %q", body.Error.Code)
 	}

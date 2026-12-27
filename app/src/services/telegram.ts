@@ -181,6 +181,11 @@ export function miniAppLink(startParam?: string): string | null {
   return startParam ? `${base}?startapp=${startParam}` : base;
 }
 
+/** Where to send someone who is not in Telegram: the Mini App, else the bot's chat. Null when neither is set. */
+export function botLink(): string | null {
+  return miniAppLink() ?? (BOT ? `https://t.me/${BOT}` : null);
+}
+
 /** Telegram's light or dark mode, following changes; null outside Telegram. */
 export function useTelegramScheme(): 'light' | 'dark' | null {
   return useSyncExternalStore(subscribeTheme, readScheme, readScheme);

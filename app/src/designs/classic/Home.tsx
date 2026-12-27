@@ -9,7 +9,7 @@ import { CoinChip, Hearts } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
 import { WeekStreak } from '@/components/WeekStreak';
 import { FEATURED, QUESTION_COUNT, useHomeData } from '@/hooks/useHomeData';
-import { useProfileGaps } from '@/hooks/useProfile';
+import { useNeedsTelegram, useProfileGaps } from '@/hooks/useProfile';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
@@ -29,6 +29,7 @@ export function ClassicHome() {
   const { now, today, profile, record, shownPoints, days, atRisk, streakShown, answered, topicStats, playableCategories, streetResults, games, yourTurn, topic } =
     useHomeData();
   const needsPhone = useProfileGaps().phone;
+  const needsTelegram = useNeedsTelegram();
 
   return (
     <Screen tabBarInset scrollY={scrollY}>
@@ -45,7 +46,7 @@ export function ClassicHome() {
             </Txt>
             {(!profile || needsPhone) && (
               <Txt variant="small" tone="primary" style={{ fontWeight: '700' }}>
-                {t(needsPhone ? 'tgProfile.start' : 'home.signUp')}
+                {t(needsPhone ? 'tgProfile.start' : needsTelegram ? 'openTg.cta' : 'home.signUp')}
               </Txt>
             )}
           </View>

@@ -1,11 +1,9 @@
 package auth
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"fmt"
-	"log/slog"
 	"math/big"
 	"strings"
 	"time"
@@ -60,16 +58,4 @@ func HashOTP(secret []byte, phone, code string) []byte {
 
 func OTPMatches(secret []byte, phone, code string, hash []byte) bool {
 	return hmac.Equal(HashOTP(secret, phone, code), hash)
-}
-
-// SMSSender delivers an OTP. Real providers are added later; ConsoleSender is for development.
-type SMSSender interface {
-	SendOTP(ctx context.Context, phone, code string) error
-}
-
-type ConsoleSender struct{}
-
-func (ConsoleSender) SendOTP(ctx context.Context, phone, code string) error {
-	slog.WarnContext(ctx, "DEV SMS: one-time code (not sent)", "phone", phone, "code", code)
-	return nil
 }

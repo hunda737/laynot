@@ -17,7 +17,7 @@ import { shareGrid, type AnswerMark } from '@/lib/scoring';
 import { haptic } from '@/services/haptics';
 import { homeLink, shareMessage } from '@/services/share';
 import { useIsLive } from '@/services/api';
-import { useProfile, useProfileGaps } from '@/hooks/useProfile';
+import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
 import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { fixed, radius, space } from '@/theme/tokens';
@@ -44,6 +44,7 @@ export default function DailyResult() {
   const record = live ? (liveResult?.record.day === day ? liveResult.record : undefined) : localRecord;
   const profile = useProfile();
   const needsPhone = useProfileGaps().phone;
+  const needsTelegram = useNeedsTelegram();
   const promptDismissed = useGame((s) => s.signupPromptDismissed);
   const dismissPrompt = useGame((s) => s.dismissSignupPrompt);
   const { board } = useBoard(BOTS, 'today');
@@ -150,10 +151,10 @@ export default function DailyResult() {
                 {t(needsPhone ? 'tgProfile.title' : 'result.signupTitle')}
               </Txt>
             </View>
-            <Txt tone="muted">{t(needsPhone ? 'tgProfile.body' : 'result.signupBody')}</Txt>
+            <Txt tone="muted">{t(needsPhone ? 'tgProfile.body' : needsTelegram ? 'openTg.body' : 'result.signupBody')}</Txt>
             <View style={{ flexDirection: 'row', gap: space.md }}>
               <Button label={t('result.signupLater')} kind="secondary" onPress={dismissPrompt} style={{ flex: 1 }} />
-              <Button label={t(needsPhone ? 'tgProfile.start' : 'result.signupCta')} onPress={() => router.push('/signup')} style={{ flex: 1 }} />
+              <Button label={t(needsPhone ? 'tgProfile.start' : needsTelegram ? 'openTg.cta' : 'result.signupCta')} onPress={() => router.push('/signup')} style={{ flex: 1 }} />
             </View>
           </Card>
         </FadeInUp>

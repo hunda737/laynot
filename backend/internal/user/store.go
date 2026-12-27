@@ -66,6 +66,10 @@ func getUser(ctx context.Context, q db.Querier, id int64) (*User, error) {
 	return scanUser(q.QueryRow(ctx, `SELECT `+userCols+userFrom+` WHERE u.id = $1`, id))
 }
 
+func getUserByPhone(ctx context.Context, q db.Querier, phone string) (*User, error) {
+	return scanUser(q.QueryRow(ctx, `SELECT `+userCols+userFrom+` WHERE u.phone = $1`, phone))
+}
+
 // lockUser takes a row lock on the user so concurrent links and merges serialize.
 func lockUser(ctx context.Context, q db.Querier, id int64) error {
 	var got int64

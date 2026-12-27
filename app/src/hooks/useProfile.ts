@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 
 import { dayKey } from '@/lib/clock';
 import { profileGaps, type ProfileGaps } from '@/lib/completeProfile';
-import { useIsLive } from '@/services/api';
+import { useIsLive, useWantsLive } from '@/services/api';
+import { signupScreen } from '@/lib/signupScreen';
 import { isTelegram } from '@/services/telegram';
 import { useGame, type Profile } from '@/store/useGameStore';
 import { useSession } from '@/store/useSessionStore';
@@ -38,4 +39,9 @@ export function useProfileGaps(): ProfileGaps {
   const live = useIsLive();
   const user = useSession((s) => s.user);
   return useMemo(() => (live && isTelegram() ? profileGaps(user) : NO_GAPS), [live, user]);
+}
+
+/** Live mode outside Telegram: "Sign up" can only mean "open the bot", so prompts should say that. */
+export function useNeedsTelegram(): boolean {
+  return signupScreen(useWantsLive(), isTelegram()) === 'openTelegram';
 }

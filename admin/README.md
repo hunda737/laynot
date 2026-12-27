@@ -45,11 +45,16 @@ If the portal says "Can't reach the server" and the browser console mentions COR
 
 ### 3. Sign in
 
-Staff sign in with a phone number and a one-time code. The portal has no Telegram sign-in (that only works inside Telegram).
+Staff sign in with a phone number and a one-time code. There is no SMS:
 
-With `SMS_PROVIDER=console` (the local default) **no SMS is sent. The code is printed in the backend's log.** Look for the line after you press "Send code".
+- **In production the Laynot bot sends the code in Telegram**, to the account that shared that phone number. Only staff get one. For any other number the page looks the same and nothing is sent.
+- **Locally** (`LOGIN_CODES=console`, the default in dev) the code is printed in the backend's log. Look for the line after you press "Send code".
 
-Only `editor` and `admin` accounts get in. Anyone else sees "This account doesn't have portal access" and is signed out. To create the first staff account:
+Only `editor` and `admin` accounts get in. Anyone else sees "This account doesn't have portal access" and is signed out.
+
+**In production**, follow [Set up the first admin](../backend/README.md#set-up-the-first-admin). To add more staff, have each person open the Mini App from the bot and share their phone number, then set their role on the **Users** page.
+
+**Locally**, to create the first staff account:
 
 - **Easiest:** list your number in `ADMIN_PHONES` (for example `ADMIN_PHONES=+251911000001`). That account becomes an admin the next time it signs in.
 - **Or:** sign in once (you'll be refused), then promote that user from `backend/`:

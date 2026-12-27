@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 import { DESIGN_ORDER, DESIGNS } from "@/designs";
 import { useT, type Language } from "@/i18n";
+import { isTelegram } from "@/services/telegram";
 import { serverConfigured, useWantsLive } from "@/services/api";
 import {
   useGame,
@@ -138,7 +139,7 @@ export default function Settings() {
                 />
               ) : session === "signedOut" ? (
                 <Button
-                  label={t("settings.dataSignIn")}
+                  label={t(isTelegram() ? "settings.dataSignIn" : "openTg.cta")}
                   kind="secondary"
                   small
                   onPress={() => router.push("/signup")}

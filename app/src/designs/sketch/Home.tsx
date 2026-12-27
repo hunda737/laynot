@@ -9,7 +9,7 @@ import { FadeInUp, PressableScale } from '@/components/motion';
 import { Hearts } from '@/components/status';
 import { Badge, Button, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
 import { FEATURED, QUESTION_COUNT, useHomeData } from '@/hooks/useHomeData';
-import { useProfileGaps } from '@/hooks/useProfile';
+import { useNeedsTelegram, useProfileGaps } from '@/hooks/useProfile';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
@@ -174,6 +174,7 @@ export function SketchHome() {
     topic,
   } = useHomeData();
   const needsPhone = useProfileGaps().phone;
+  const needsTelegram = useNeedsTelegram();
 
   return (
     <Screen tabBarInset scrollY={scrollY}>
@@ -190,7 +191,7 @@ export function SketchHome() {
             </Txt>
             {(!profile || needsPhone) && (
               <Txt variant="small" tone="primary" style={{ fontWeight: '700' }}>
-                {t(needsPhone ? 'tgProfile.start' : 'home.signUp')}
+                {t(needsPhone ? 'tgProfile.start' : needsTelegram ? 'openTg.cta' : 'home.signUp')}
               </Txt>
             )}
           </View>

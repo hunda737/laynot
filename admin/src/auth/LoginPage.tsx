@@ -72,7 +72,7 @@ export function LoginPage() {
     <main className="flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <h1 className="text-xl font-semibold text-slate-900">Laynot Admin</h1>
-        <p className="mt-1 text-sm text-slate-500">Sign in with your phone number.</p>
+        <p className="mt-1 text-sm text-slate-500">Sign in with the phone number you shared with the Laynot bot.</p>
 
         <div className="mt-4 space-y-3">
           {endedReason && !error && <Notice tone="warning">{endedReason}</Notice>}
@@ -104,7 +104,8 @@ export function LoginPage() {
         ) : (
           <form onSubmit={verify} className="mt-4 space-y-4">
             <p className="text-sm text-slate-600">
-              We sent a 6-digit code to <span className="font-medium">{phone}</span>.{' '}
+              If <span className="font-medium">{phone}</span> belongs to a staff account, the Laynot bot has sent a 6-digit code in
+              Telegram.{' '}
               <button type="button" className="text-indigo-600 underline" onClick={() => { setStep('phone'); setError(null); }}>
                 Change
               </button>
@@ -127,12 +128,16 @@ export function LoginPage() {
             <Button className="w-full" disabled={wait > 0 || busy} onClick={() => void sendCode()}>
               {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
             </Button>
+            <p className="text-xs text-slate-500">
+              No code? Open the Laynot bot in Telegram, start it, and share this phone number from the app. An admin must also have
+              given you access.
+            </p>
           </form>
         )}
 
         {import.meta.env.DEV && (
           <p className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-400">
-            Local dev: with <code>SMS_PROVIDER=console</code> the code is printed in the backend's log, not sent by SMS.
+            Local dev: with <code>LOGIN_CODES=console</code> (the default) the code is printed in the backend's log, not sent in Telegram.
           </p>
         )}
       </div>

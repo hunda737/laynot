@@ -223,7 +223,8 @@ Validation, which the zod schema must mirror:
 ## 5. Auth and the API client (get this right)
 
 - **Sign-in:** an editor or admin enters a phone number, receives a code, and enters it.
-  - Locally, `SMS_PROVIDER=console` puts the code in the backend's log, not an SMS.
+  - The Telegram bot sends the code, to staff only. The API answers the same for every number, so the page must not claim a code was sent.
+  - Locally, `LOGIN_CODES=console` (the default) puts the code in the backend's log instead.
   - After verifying, check `session.user.role`. A `player` gets "This account doesn't have portal access" and is signed out.
 - **Token storage:** keep the access token in memory and the refresh token in `localStorage` (an internal tool; accepted trade-off). On load, if a refresh token exists, refresh to restore the session.
 - **Refresh:**
