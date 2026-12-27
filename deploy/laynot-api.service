@@ -1,0 +1,17 @@
+# /etc/systemd/system/laynot-api.service
+[Unit]
+Description=Laynot Go API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=laynot
+EnvironmentFile=/opt/laynot/backend.env
+WorkingDirectory=/opt/laynot
+ExecStart=/opt/laynot/bin/laynot serve
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
