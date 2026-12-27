@@ -24,47 +24,36 @@ They must keep running, so:
 - [ ] Issues #5 and #6 merged into `main`
 - [ ] SSH access with sudo
 - [ ] The name and folder of the Node server in pm2 (`pm2 ls`, then `pm2 describe NAME`)
+- [ ] `git status` in that folder shows no local changes
 - [ ] The Mini App short name in BotFather matches `MINIAPP_SHORT_NAME`
 - [ ] Port 8090 is free: `sudo ss -ltnp | grep :8090` prints nothing
 
-## 1. Back up what is there
-
-In the server's Laynot folder, copy `server/.env`, `server/data/laynot.db` (reminders and bot players) and the current `app/dist` somewhere safe. The last one is your way back.
-
-## 2. Build (on your computer)
+## 1. Build (on your computer)
 
 ```sh
 APP_URL=https://APP_DOMAIN TG_BOT=your_bot TG_APP=shortname ADMIN_PATH=name deploy/build.sh
 ```
 
-Copy `deploy/out` to the server.
-
-## 3. Postgres and the API (first time)
-
-In the uploaded folder:
+These built files are not in git, so copy them. Remove an old `laynot-release` folder on the server first.
 
 ```sh
-sudo bash setup-api.sh /path/to/laynot/server/.env https://APP_DOMAIN
+scp -r deploy/out USER@SERVER:laynot-release
 ```
 
-It creates the database, `/opt/laynot`, the settings (new secrets, plus the bot token and admin IDs from the Node server's `.env`), loads the questions and starts `laynot-api`. It stops before changing anything if a name or the port is taken. Nothing is public until step 5. Settings are in `/opt/laynot/backend.env`; [backend.env.example](backend.env.example) explains them.
+## 2. Release (on the server)
 
-To undo it: `sudo systemctl disable --now laynot-api`, then remove the service file, `/opt/laynot`, and the `laynot` database and user.
+In the server's Laynot folder, as the user that owns the pm2 process:
 
-## 4. Node server and app
+```sh
+git pull --ff-only
+bash deploy/release.sh ~/laynot-release PM2_NAME APP_DOMAIN
+```
 
-1. In the server's Laynot folder: `git pull` (the Node server reads code from `app/src`, so update the whole repo). Needs Node 24, or 22.22 or newer in the 22 line.
-2. Replace `app/dist` with `out/app-dist`.
-3. Add the lines from `server.env.additions` to `server/.env`. `BOT_API_SECRET` is the value in `/opt/laynot/backend.env`.
-4. `pm2 restart NAME`, then `pm2 logs NAME --lines 30`.
+[release.sh](release.sh) backs up the settings, app, bot database and nginx file to `~/laynot-backups`, then updates the Go API, the Node server and our nginx file, and checks the public addresses. The first time, it runs [setup-api.sh](setup-api.sh), which creates the Postgres database, `/opt/laynot`, the settings and the `laynot-api` service. Both stop before changing anything if something isn't as expected. Use the same commands for every later release.
 
-Only one copy of the bot may run with a token. Don't run `npm start` with the production token on your computer.
+The Node server needs Node 24, or 22.22 or newer in the 22 line. Only one copy of the bot may run with a token, so don't run `npm start` with the production token on your computer.
 
-## 5. nginx and the admin portal
-
-Add the blocks from `nginx.conf.example`, then `sudo nginx -t && sudo systemctl reload nginx`. The existing certificate already covers everything.
-
-## 6. Check
+## 3. Check
 
 - [ ] `curl https://APP_DOMAIN/v1/categories` answers `401` with JSON, not an HTML page
 - [ ] `curl -X POST https://APP_DOMAIN/v1/internal/telegram/contact` answers `404`
@@ -92,4 +81,4 @@ Rebuild with the new `APP_URL`, then change `CORS_ORIGINS` in `backend.env`, `WE
 
 ## Going back
 
-Restore the old `app/dist` and `server/.env`, check out the previous commit, restart the Node server, and remove the added blocks from nginx.
+From the newest folder in `~/laynot-backups`: put `server.env` back as `server/.env`, `app-dist` as `app/dist`, and `nginx-site` as our file in `/etc/nginx/sites-available`. Check out the previous commit (`git reflog`), `pm2 restart PM2_NAME`, then `sudo nginx -t && sudo systemctl reload nginx`. The previous Go program is `/opt/laynot/bin/laynot.old`.
