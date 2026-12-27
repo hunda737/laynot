@@ -150,6 +150,9 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 	if cfg.BotToken == "" {
 		slog.Warn("BOT_TOKEN is not set: Telegram sign-in will reject everyone")
 	}
+	if cfg.BotAPISecret == "" {
+		slog.Warn("BOT_API_SECRET is not set: Telegram players can't share their phone number")
+	}
 
 	deps := server.NewDeps(pool, cfg, sms)
 	go runJobs(ctx, deps)

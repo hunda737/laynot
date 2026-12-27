@@ -37,6 +37,21 @@ test('reports every problem at once, in plain words', () => {
   }
 });
 
+test('the Go API needs both its address and its secret', () => {
+  const secret = 's'.repeat(32);
+  const cfg = loadConfig(env({ API_URL: 'http://localhost:8080/', BOT_API_SECRET: secret }));
+  assert.equal(cfg.apiUrl, 'http://localhost:8080');
+  assert.equal(cfg.apiSecret, secret);
+  assert.equal(loadConfig(env()).apiUrl, '');
+  assert.throws(() => loadConfig(env({ API_URL: 'http://localhost:8080' })), /both/);
+  assert.throws(() => loadConfig(env({ BOT_API_SECRET: secret })), /both/);
+  assert.throws(() => loadConfig(env({ API_URL: 'localhost:8080', BOT_API_SECRET: secret })), /API_URL/);
+  assert.throws(() => loadConfig(env({ API_URL: 'http://localhost:8080', BOT_API_SECRET: 'shortsecret' })), (e) => {
+    assert.doesNotMatch(e.message, /shortsecret/, 'the secret must not be echoed back');
+    return /32/.test(e.message);
+  });
+});
+
 test('a non-https address is refused', () => {
   assert.throws(() => loadConfig(env({ WEBAPP_URL: 'http://laynot.example' })), ConfigError);
   assert.throws(() => loadConfig(env({ WEBAPP_URL: 'laynot.example' })), ConfigError);

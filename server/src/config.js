@@ -52,6 +52,13 @@ export function loadConfig(env = process.env) {
   const shortName = (env.MINIAPP_SHORT_NAME ?? '').trim();
   if (shortName && !/^\w+$/.test(shortName)) problems.push('MINIAPP_SHORT_NAME may only contain letters, digits and underscores.');
 
+  // The Go API, for phone numbers players share. Both settings or neither.
+  const apiUrl = (env.API_URL ?? '').trim().replace(/\/+$/, '');
+  const apiSecret = (env.BOT_API_SECRET ?? '').trim();
+  if (!apiUrl !== !apiSecret) problems.push('Set both API_URL and BOT_API_SECRET, or neither.');
+  if (apiUrl && !/^https?:$/.test(URL.parse(apiUrl)?.protocol ?? '')) problems.push('API_URL must be the address of the Go API, for example http://localhost:8080');
+  if (apiSecret && apiSecret.length < 32) problems.push('BOT_API_SECRET must be at least 32 characters, the same as in backend/.env.');
+
   const port = intIn(env.PORT, 3000, 1, 65535, 'PORT', problems);
   const defaultTz = intIn(env.DEFAULT_TZ_OFFSET, 180, -840, 840, 'DEFAULT_TZ_OFFSET', problems);
 
@@ -63,6 +70,8 @@ export function loadConfig(env = process.env) {
     shortName,
     adminIds,
     channelId,
+    apiUrl,
+    apiSecret,
     port,
     defaultTz,
     distDir: env.DIST_DIR ? path.resolve(env.DIST_DIR) : path.resolve(serverDir, '..', 'app', 'dist'),

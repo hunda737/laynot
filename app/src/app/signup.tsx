@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { FadeInUp, PressableScale, Shake } from '@/components/motion';
+import { TelegramProfileStep } from '@/components/TelegramProfileStep';
 import { Button, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { useT } from '@/i18n';
 import { haptic } from '@/services/haptics';
 import { useWantsLive } from '@/services/api';
 import { requestOtp, updateMe, verifyOtp } from '@/services/api/auth';
 import { ApiError } from '@/services/api/contracts';
-import { telegramDisplayName } from '@/services/telegram';
+import { isTelegram, telegramDisplayName } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
 import { useSession } from '@/store/useSessionStore';
 import { radius, space, type as typeScale } from '@/theme/tokens';
@@ -22,6 +23,12 @@ const PHONE_RE = /^[79]\d{8}$/;
 type FieldId = 'name' | 'phone' | 'code';
 
 export default function Signup() {
+  const live = useWantsLive();
+  // A Telegram player already has an account: complete that one instead of signing in to another.
+  return live && isTelegram() ? <TelegramProfileStep /> : <PhoneSignup />;
+}
+
+function PhoneSignup() {
   const { colors } = useTheme();
   const { t } = useT();
   const signUp = useGame((s) => s.signUp);

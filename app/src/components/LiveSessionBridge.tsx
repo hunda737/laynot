@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useWalletSync } from '@/hooks/useEconomy';
 import { useWantsLive } from '@/services/api';
@@ -27,6 +27,20 @@ export function LiveSessionBridge() {
       useLiveDaily.getState().clear();
     }
   }, [live, ready]);
+
+  // Sharing a phone can move a Telegram player to another account: load that one's results.
+  const userId = useSession((s) => s.user?.id);
+  const lastUser = useRef(userId);
+  useEffect(() => {
+    if (userId === undefined) return;
+    const moved = lastUser.current !== undefined && lastUser.current !== userId;
+    lastUser.current = userId;
+    if (!live || !moved) return;
+    useLiveGames.getState().clear();
+    useLiveDaily.getState().clear();
+    void useLiveGames.getState().refresh();
+    void useLiveDaily.getState().refresh();
+  }, [live, userId]);
 
   // The launch spinner in the root layout is only for an app that starts in Live. Once screens
   // are up in Demo, switching to Live must not swap them for the spinner: that would remount

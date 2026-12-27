@@ -43,6 +43,7 @@ export interface TgWebApp {
   enableClosingConfirmation(): void;
   disableClosingConfirmation(): void;
   openTelegramLink(url: string): void;
+  requestContact(callback?: (shared: boolean) => void): void;
   onEvent(event: string, handler: () => void): void;
   offEvent(event: string, handler: () => void): void;
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
@@ -153,6 +154,21 @@ export function telegramShare(message: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Show Telegram's own "share your phone number" question. On yes, Telegram sends the contact to our bot,
+ * not to the app: 'shared' only means it is on its way, and the server is the one that knows the number.
+ */
+export function requestTelegramContact(app: TgWebApp | null = tg()): Promise<'shared' | 'declined' | 'unsupported'> {
+  if (!app || !app.isVersionAtLeast('6.9')) return Promise.resolve('unsupported');
+  return new Promise((resolve) => {
+    try {
+      app.requestContact((shared) => resolve(shared ? 'shared' : 'declined'));
+    } catch {
+      resolve('unsupported');
+    }
+  });
 }
 
 const BOT = process.env.EXPO_PUBLIC_TG_BOT ?? '';

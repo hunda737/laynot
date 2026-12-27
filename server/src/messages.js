@@ -89,6 +89,18 @@ const T = {
   topEmpty: { en: 'No scores yet this week. Be the first: tap Play.', am: 'በዚህ ሳምንት ገና ውጤት የለም። የመጀመሪያው ይሁኑ፦ «ተጫወት» ይጫኑ።' },
   topFooter: { en: 'Best 5 of 7 days counts.', am: 'ከ7 ቀናት ውስጥ ምርጥ 5ቱ ይቆጠራል።' },
 
+  // A shared phone number
+  contactSaved: { en: '✅ Your phone number is saved. You can go back to the game.', am: '✅ ስልክ ቁጥርዎ ተቀምጧል። ወደ ጨዋታው መመለስ ይችላሉ።' },
+  contactNotYours: {
+    en: 'I can only save your own number. Open Laynot and tap "Share my phone number".',
+    am: 'የራስዎን ቁጥር ብቻ ነው ማስቀመጥ የምችለው። ላይኖትን ከፍተው «ስልክ ቁጥሬን አጋራ» ይጫኑ።',
+  },
+  contactInUse: { en: 'This number already belongs to another Laynot account.', am: 'ይህ ቁጥር ቀድሞውኑ የሌላ የላይኖት መለያ ነው።' },
+  contactLocked: { en: "Your account already has a phone number, and it can't be changed.", am: 'መለያዎ ቀድሞውኑ ስልክ ቁጥር አለው፤ መቀየር አይቻልም።' },
+  contactNotEthiopian: { en: 'Only Ethiopian mobile numbers (+251) can be used for now.', am: 'ለአሁኑ የኢትዮጵያ ሞባይል ቁጥሮች (+251) ብቻ ነው የሚሠሩት።' },
+  contactOpenFirst: { en: 'Open Laynot first, then share your number from there.', am: 'መጀመሪያ ላይኖትን ይክፈቱ፣ ከዚያ ቁጥርዎን ከዚያ ያጋሩ።' },
+  contactFailed: { en: "I couldn't save your number just now. Please try again in a few minutes.", am: 'አሁን ቁጥርዎን ማስቀመጥ አልቻልኩም። ከጥቂት ደቂቃዎች በኋላ እንደገና ይሞክሩ።' },
+
   // Channel
   channelDaily: {
     en: '📅 <b>Daily Challenge #{n} is live!</b>\n10 questions, the same for everyone. Keep your streak going.',

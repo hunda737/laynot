@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 
 import { dayKey } from '@/lib/clock';
+import { profileGaps, type ProfileGaps } from '@/lib/completeProfile';
 import { useIsLive } from '@/services/api';
+import { isTelegram } from '@/services/telegram';
 import { useGame, type Profile } from '@/store/useGameStore';
 import { useSession } from '@/store/useSessionStore';
 
@@ -24,4 +26,16 @@ export function useProfile(): Profile | null {
       joinedDay: user.createdAt ? dayKey(Date.parse(user.createdAt)) : '',
     };
   }, [live, local, user]);
+}
+
+const NO_GAPS: ProfileGaps = { phone: false, adult: false };
+
+/**
+ * What a Telegram player's account still lacks. They are signed in with a name from the start, so
+ * `useProfile` alone never asks them for a phone or age. Nothing is missing outside Telegram or in Demo.
+ */
+export function useProfileGaps(): ProfileGaps {
+  const live = useIsLive();
+  const user = useSession((s) => s.user);
+  return useMemo(() => (live && isTelegram() ? profileGaps(user) : NO_GAPS), [live, user]);
 }

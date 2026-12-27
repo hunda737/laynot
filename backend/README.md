@@ -53,7 +53,8 @@ Every endpoint takes and returns JSON. Errors look like `{"error": {"code": "...
 | POST | `/v1/auth/refresh` | `{refreshToken}` → new session. The old token stops working, and replaying it revokes the whole session family |
 | POST | `/v1/auth/logout` | `{refreshToken}` |
 | GET/PATCH/DELETE 🔒 | `/v1/me` | PATCH `{displayName, lang, tzOffset, adult}`. DELETE closes the account and clears personal data |
-| POST 🔒 | `/v1/me/phone/request`, `/v1/me/phone/verify` | Link a phone. If an account without Telegram already owns the phone, this Telegram sign-in moves onto it (`merged: true`) |
+| POST 🔒 | `/v1/me/phone/request`, `/v1/me/phone/verify` | Link a phone. If an account without Telegram already owns the phone, this Telegram sign-in moves onto it (`merged: true`). On an account with a Telegram sign-in a saved number is final: `409 phone_locked` |
+| POST | `/v1/internal/telegram/contact` | For the bot only: `{telegramId, phone}` with `Authorization: Bearer <BOT_API_SECRET>` → `{status: linked \| already_linked \| merged}`. Same merge rule as above; never creates an account. `400 phone_invalid`, `403 banned`, `404 account_not_found`, `409 phone_in_use` or `phone_locked`, `503` when the secret is not set |
 
 A session is `{accessToken (15 min), refreshToken (30 days), user, isNew}`.
 

@@ -24,7 +24,10 @@ import (
 	"laynot/backend/internal/testutil"
 )
 
-const botToken = "123456:TEST-token"
+const (
+	botToken     = "123456:TEST-token"
+	botAPISecret = "test-bot-secret-test-bot-secret-0123"
+)
 
 var eat = time.FixedZone("EAT", 3*60*60)
 
@@ -62,7 +65,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	pool := testutil.Pool(t)
 	cfg := &config.Config{
-		Env: "dev", JWTSecret: []byte("test-secret-test-secret-test-secret!"), BotToken: botToken,
+		Env: "dev", JWTSecret: []byte("test-secret-test-secret-test-secret!"), BotToken: botToken, BotAPISecret: botAPISecret,
 		AdminTelegramIDs: map[int64]bool{}, AdminPhones: map[string]bool{},
 		DailyTZ: eat, RateLimit: 10_000, SMSProvider: "console",
 	}

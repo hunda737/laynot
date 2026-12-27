@@ -17,7 +17,7 @@ import { shareGrid, type AnswerMark } from '@/lib/scoring';
 import { haptic } from '@/services/haptics';
 import { homeLink, shareMessage } from '@/services/share';
 import { useIsLive } from '@/services/api';
-import { useProfile } from '@/hooks/useProfile';
+import { useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
 import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { fixed, radius, space } from '@/theme/tokens';
@@ -43,6 +43,7 @@ export default function DailyResult() {
   const localRecord = useGame((s) => s.dailyHistory[day]);
   const record = live ? (liveResult?.record.day === day ? liveResult.record : undefined) : localRecord;
   const profile = useProfile();
+  const needsPhone = useProfileGaps().phone;
   const promptDismissed = useGame((s) => s.signupPromptDismissed);
   const dismissPrompt = useGame((s) => s.dismissSignupPrompt);
   const { board } = useBoard(BOTS, 'today');
@@ -60,7 +61,7 @@ export default function DailyResult() {
 
   const marks = record.answers.map((a) => a.mark);
   const isToday = day === today;
-  const showSignup = isToday && !profile && !promptDismissed;
+  const showSignup = isToday && (!profile || needsPhone) && !promptDismissed;
   const strong = record.total > 0 && record.correct / record.total >= STRONG_SHARE;
 
   const share = async () => {
@@ -146,13 +147,13 @@ export default function DailyResult() {
                 <Icon name="shield-checkmark" size={18} color={colors.primary} />
               </View>
               <Txt variant="heading" style={{ flex: 1 }}>
-                {t('result.signupTitle')}
+                {t(needsPhone ? 'tgProfile.title' : 'result.signupTitle')}
               </Txt>
             </View>
-            <Txt tone="muted">{t('result.signupBody')}</Txt>
+            <Txt tone="muted">{t(needsPhone ? 'tgProfile.body' : 'result.signupBody')}</Txt>
             <View style={{ flexDirection: 'row', gap: space.md }}>
               <Button label={t('result.signupLater')} kind="secondary" onPress={dismissPrompt} style={{ flex: 1 }} />
-              <Button label={t('result.signupCta')} onPress={() => router.push('/signup')} style={{ flex: 1 }} />
+              <Button label={t(needsPhone ? 'tgProfile.start' : 'result.signupCta')} onPress={() => router.push('/signup')} style={{ flex: 1 }} />
             </View>
           </Card>
         </FadeInUp>

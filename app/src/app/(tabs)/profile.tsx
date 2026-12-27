@@ -13,8 +13,9 @@ import { useToday } from '@/hooks/useNow';
 import { formatDay, useT, type StringKey } from '@/i18n';
 import { duelOutcome, useDuels } from '@/hooks/useDuels';import { effectiveStreak } from '@/lib/streak';
 import { useBoard } from '@/hooks/useBoard';
-import { useProfile } from '@/hooks/useProfile';
+import { useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useIsLive } from '@/services/api';
+import { isTelegram } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
 import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { useReducedMotion } from '@/theme/motion';
@@ -34,6 +35,7 @@ export default function Profile() {
   const { t, lang } = useT();
   const today = useToday();
   const profile = useProfile();
+  const needsPhone = useProfileGaps().phone;
   const streak = useGame((s) => s.streak);
   const coins = useCoins();
   const localHistory = useGame((s) => s.dailyHistory);
@@ -133,6 +135,17 @@ export default function Profile() {
       tint: { bg: colors.goldSoft, fg: colors.gold },
       onPress: () => router.push('/prizes'),
     },
+    // The other way in to that screen is the prompt above, which goes away once the phone is saved.
+    ...(serverMode && isTelegram() && profile && !needsPhone
+      ? [
+          {
+            icon: 'person' as const,
+            title: t('tgProfile.edit'),
+            tint: { bg: colors.primarySoft, fg: colors.primary },
+            onPress: () => router.push('/signup'),
+          },
+        ]
+      : []),
     {
       icon: 'settings-outline',
       title: t('profile.settings'),
@@ -151,17 +164,18 @@ export default function Profile() {
           </Txt>
           {profile && (
             <Txt variant="small" tone="muted">
-              +251 {profile.phone} · {t('profile.member', { date: formatDay(lang, profile.joinedDay) })}
+              {profile.phone ? `+251 ${profile.phone} · ` : ''}
+              {t('profile.member', { date: formatDay(lang, profile.joinedDay) })}
             </Txt>
           )}
         </View>
       </FadeInUp>
 
-      {!profile && (
+      {(!profile || needsPhone) && (
         <FadeInUp index={1}>
           <LinkRow
             icon="shield-checkmark"
-            title={t('profile.signupCta')}
+            title={t(needsPhone ? 'tgProfile.prompt' : 'profile.signupCta')}
             tint={{ bg: colors.primarySoft, fg: colors.primary }}
             onPress={() => router.push('/signup')}
             accent

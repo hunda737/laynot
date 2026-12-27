@@ -5,6 +5,7 @@ import { useIsLive } from '@/services/api';
 import type { MyPrize } from '@/services/api/contracts';
 import { fetchPrizes, fetchPrizesLastWeek } from '@/services/api/core';
 import type { IconName } from '@/components/ui';
+import { useSession } from '@/store/useSessionStore';
 import { useYouInput } from './useBoard';
 import { useApiData } from './useApiData';
 import { useNow } from './useNow';
@@ -39,7 +40,9 @@ export function usePrizes(): PrizePage {
   const today = dayKey(now);
   const you = useYouInput();
   const profile = useProfile();
-  const current = useApiData('prizes', fetchPrizes, { enabled: live });
+  // Eligibility depends on the account: read it again when 18+ changes or a merge switches accounts.
+  const account = useSession((s) => `${s.user?.id}:${s.user?.adult}`);
+  const current = useApiData('prizes', fetchPrizes, { enabled: live, tick: account });
   const last = useApiData('prizes:last', fetchPrizesLastWeek, { enabled: live });
 
   if (!live) {

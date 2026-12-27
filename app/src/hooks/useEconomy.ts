@@ -19,6 +19,8 @@ import { useNow } from './useNow';
 export function useWalletSync(): void {
   const live = useIsLive();
   const ready = useSession((s) => s.status === 'ready');
+  // Sharing a phone can move the player to another account, with its own wallet.
+  const userId = useSession((s) => s.user?.id);
   const refresh = useWallet((s) => s.refresh);
   const clear = useWallet((s) => s.clear);
   useEffect(() => {
@@ -29,7 +31,7 @@ export function useWalletSync(): void {
     void refresh();
     const id = setInterval(() => void refresh(), 60_000);
     return () => clearInterval(id);
-  }, [live, ready, refresh, clear]);
+  }, [live, ready, userId, refresh, clear]);
 }
 
 /** Coins to show: the server's in Live, this phone's in Demo. */

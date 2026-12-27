@@ -14,7 +14,7 @@ import { msUntilWeekEnd } from '@/lib/clock';
 import { type BoardEntry, type Period } from '@/lib/leaderboard';
 import { FRIENDS_LEAGUE_ID } from '@/lib/league';
 import type { League } from '@/services/api';
-import { useProfile } from '@/hooks/useProfile';
+import { useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
 import { duration, NATIVE_DRIVER, useReducedMotion } from '@/theme/motion';
 import { fixed, medals, modeColors, radius, space } from '@/theme/tokens';
@@ -57,6 +57,7 @@ export default function Ranks() {
   const priv = useLeagueBoard(leagueId, period, isPrivate);
   const lastWeek = useLeagueBoard(leagueId, 'lastWeek', isPrivate);
   const profile = useProfile();
+  const gaps = useProfileGaps();
   const playedToday = useGame((s) => !!s.dailyHistory[today]);
 
   const board = useMemo(() => (isPrivate ? (priv.board ?? []) : global.board), [isPrivate, priv.board, global.board]);
@@ -77,10 +78,10 @@ export default function Ranks() {
       {me ? (
         <View style={{ gap: space.xs }}>
           <Row entry={me} prizeZone={tab === 'global' && period === 'week' && me.rank <= 3} crowned={me.id === crownId} pinned />
-          {!profile && tab === 'global' && (
+          {(!profile || gaps.phone) && tab === 'global' && (
             <PressableScale onPress={() => router.push('/signup')} accessibilityRole="button" hitSlop={6}>
               <Txt variant="small" tone="primary" center style={{ fontWeight: '700' }}>
-                {t('ranks.guestNote')}
+                {t(gaps.phone ? 'tgProfile.prompt' : 'ranks.guestNote')}
               </Txt>
             </PressableScale>
           )}

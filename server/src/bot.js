@@ -4,6 +4,17 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const HOURS = [17, 19, 21];
 const ALLOWED_UPDATES = ['message', 'callback_query', 'my_chat_member'];
 
+/** What to say for each answer of the Go API. Anything else is "try again later". */
+const CONTACT_REPLIES = {
+  linked: 'contactSaved',
+  already_linked: 'contactSaved',
+  merged: 'contactSaved',
+  phone_in_use: 'contactInUse',
+  phone_locked: 'contactLocked',
+  phone_invalid: 'contactNotEthiopian',
+  account_not_found: 'contactOpenFirst',
+};
+
 /** "/start@laynot_bot hello" becomes { name: 'start', args: 'hello' }. Null if it is not a command. */
 export function parseCommand(text) {
   const m = /^\/([A-Za-z_]+)(?:@\w+)?(?:\s+([\s\S]*))?$/.exec(text ?? '');
@@ -13,8 +24,8 @@ export function parseCommand(text) {
 export class Bot {
   #stopped = false;
 
-  constructor({ cfg, tg, sender, notifier, db, admin, content, now = Date.now }) {
-    Object.assign(this, { cfg, tg, sender, notifier, db, admin, content, now });
+  constructor({ cfg, tg, sender, notifier, db, admin, content, backend, now = Date.now }) {
+    Object.assign(this, { cfg, tg, sender, notifier, db, admin, content, backend, now });
   }
 
   /** Make the bot self-explanatory: menu button, commands and descriptions, in both languages. */
@@ -53,6 +64,7 @@ export class Bot {
   async #onMessage(message) {
     if (message.chat?.type !== 'private' || !message.from || message.from.is_bot) return;
     const user = this.db.upsertChatUser(message.from, this.now(), this.cfg.defaultTz);
+    if (message.contact) return void (await this.#onContact(user, message));
     const cmd = parseCommand(message.text);
 
     if (this.admin.isAdmin(user.id) && (await this.admin.onCommand(user, message, cmd))) return;
@@ -77,6 +89,19 @@ export class Bot {
         // /start, /play, and anything else: the welcome with the Play button.
         return void (await this.#reply(user, t(user.lang, 'welcome')));
     }
+  }
+
+  /**
+   * The player tapped "Share my phone number" in the Mini App, and Telegram sent their contact here.
+   * Anyone can also send a contact by hand, so take only the sender's own card: Telegram fills in
+   * `user_id` with the owner of the number. A forwarded card may be an old one.
+   */
+  async #onContact(user, message) {
+    const { contact } = message;
+    const own = contact.user_id === message.from.id && !message.forward_origin && !message.via_bot;
+    if (!own) return void (await this.#reply(user, t(user.lang, 'contactNotYours'), { markup: false }));
+    const answer = await this.backend.shareContact(message.from.id, contact.phone_number);
+    await this.#reply(user, t(user.lang, CONTACT_REPLIES[answer] ?? 'contactFailed'));
   }
 
   async #sendQuiz(user) {

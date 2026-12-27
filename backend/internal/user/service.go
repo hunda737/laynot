@@ -48,6 +48,10 @@ var (
 	errOTPInvalid   = httpx.BadRequest("otp_invalid", "that code is wrong or has expired")
 	errBadPhone     = httpx.BadRequest("phone_invalid", "enter an Ethiopian mobile number, e.g. +251 9XX XXX XXX")
 	errTokenInvalid = httpx.NewError(http.StatusUnauthorized, "token_invalid", "refresh token is invalid or expired")
+	errPhoneInUse   = httpx.Conflict("phone_in_use", "this number belongs to another account")
+	errPhoneLocked  = httpx.Conflict("phone_locked", "the number on this account can't be changed")
+
+	errAccountClosed = httpx.NewError(http.StatusUnauthorized, "token_invalid", "account no longer exists")
 )
 
 // issue creates a refresh token (in a new family when family is "") and an access token.
@@ -431,6 +435,9 @@ func (s *Service) RequestLinkOTP(ctx context.Context, userID int64, rawPhone, ip
 	if u.Phone != nil && *u.Phone == phone {
 		return httpx.Conflict("phone_already_linked", "this number is already on your account")
 	}
+	if phoneLocked(u, phone) {
+		return errPhoneLocked
+	}
 	return s.RequestOTP(ctx, phone, "link", ip)
 }
 
@@ -447,64 +454,138 @@ func (s *Service) LinkPhone(ctx context.Context, userID int64, rawPhone, code, u
 	}
 	var sess *Session
 	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		ownerID, err := userIDByPhone(ctx, tx, phone)
-		if errors.Is(err, errNoUser) {
-			ownerID = 0
-		} else if err != nil {
-			return err
-		}
-
-		// Lock both rows in id order so two merges can't deadlock.
-		first, second := userID, ownerID
-		if second != 0 && second < first {
-			first, second = second, first
-		}
-		for _, id := range []int64{first, second} {
-			if id != 0 {
-				if err := lockUser(ctx, tx, id); err != nil {
-					return err
-				}
-			}
-		}
-
-		if ownerID == 0 || ownerID == userID {
-			if _, err := tx.Exec(ctx, `UPDATE users SET phone = $2, phone_verified_at = now() WHERE id = $1`,
-				userID, phone); err != nil {
-				return err
-			}
-			if s.isAdminPhone(phone) {
-				if err := setRole(ctx, tx, userID, auth.RoleAdmin); err != nil {
-					return err
-				}
-			}
-			sess, err = s.issue(ctx, tx, userID, "", ua)
-			return err
-		}
-
-		cur, err := getUser(ctx, tx, userID)
+		id, outcome, err := s.attachPhone(ctx, tx, userID, phone)
 		if err != nil {
 			return err
 		}
-		owner, err := getUser(ctx, tx, ownerID)
-		if err != nil {
-			return err
-		}
-		if owner.Telegram != nil || cur.Phone != nil || owner.Status != "active" {
-			return httpx.Conflict("phone_in_use", "this number belongs to another account")
-		}
-		if err := mergeInto(ctx, tx, cur, owner); err != nil {
-			return err
-		}
-		sess, err = s.issue(ctx, tx, ownerID, "", ua)
+		sess, err = s.issue(ctx, tx, id, "", ua)
 		if sess != nil {
-			sess.Merged = true
+			sess.Merged = outcome == LinkMerged
 		}
 		return err
 	})
-	if err != nil {
+	switch {
+	case isUniqueViolation(err): // someone else took the number between the look-up and the update
+		return nil, errPhoneInUse
+	case err != nil:
 		return nil, err
 	}
 	return sess, nil
+}
+
+// What attaching a phone did.
+const (
+	LinkLinked  = "linked"
+	LinkAlready = "already_linked"
+	LinkMerged  = "merged"
+)
+
+// LinkTelegramContact puts a phone number that Telegram gave our bot on the account signed in with that
+// Telegram id, with the same rules as LinkPhone. The caller must have checked that the contact is the
+// sender's own. It never creates an account, and a repeated contact changes nothing.
+func (s *Service) LinkTelegramContact(ctx context.Context, telegramID int64, rawPhone string) (string, error) {
+	phone, ok := auth.NormalizePhone(rawPhone)
+	if !ok {
+		return "", errBadPhone
+	}
+	var outcome string
+	// A merge finishing at the same moment moves the Telegram sign-in: look the account up again once.
+	for attempt := 0; ; attempt++ {
+		err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+			id, err := userIDByTelegram(ctx, tx, telegramID)
+			if errors.Is(err, errNoUser) {
+				return httpx.NewError(http.StatusNotFound, "account_not_found", "no account uses this Telegram sign-in")
+			}
+			if err != nil {
+				return err
+			}
+			_, outcome, err = s.attachPhone(ctx, tx, id, phone)
+			return err
+		})
+		switch {
+		case errors.Is(err, errAccountClosed) && attempt == 0:
+			continue
+		case isUniqueViolation(err):
+			return "", errPhoneInUse
+		case err != nil:
+			return "", err
+		}
+		return outcome, nil
+	}
+}
+
+// attachPhone puts a phone already proven to be the user's on their account, or merges them into the
+// account that owns it. It returns the account they end up on. On an account with a Telegram sign-in the
+// number is final: a different one is refused.
+func (s *Service) attachPhone(ctx context.Context, tx pgx.Tx, userID int64, phone string) (int64, string, error) {
+	ownerID, err := userIDByPhone(ctx, tx, phone)
+	if errors.Is(err, errNoUser) {
+		ownerID = 0
+	} else if err != nil {
+		return 0, "", err
+	}
+
+	// Lock both rows in id order so two merges can't deadlock.
+	first, second := userID, ownerID
+	if second != 0 && second < first {
+		first, second = second, first
+	}
+	for _, id := range []int64{first, second} {
+		if id != 0 {
+			if err := lockUser(ctx, tx, id); err != nil {
+				return 0, "", err
+			}
+		}
+	}
+
+	cur, err := getUser(ctx, tx, userID)
+	if err != nil {
+		return 0, "", err
+	}
+	switch cur.Status {
+	case "active":
+	case "banned":
+		return 0, "", httpx.NewError(http.StatusForbidden, "banned", "this account is banned")
+	default:
+		return 0, "", errAccountClosed
+	}
+	if phoneLocked(cur, phone) {
+		return 0, "", errPhoneLocked
+	}
+
+	if ownerID == 0 || ownerID == userID {
+		outcome := LinkLinked
+		if cur.Phone != nil && *cur.Phone == phone {
+			outcome = LinkAlready
+		}
+		if _, err := tx.Exec(ctx, `UPDATE users SET phone = $2, phone_verified_at = now() WHERE id = $1`,
+			userID, phone); err != nil {
+			return 0, "", err
+		}
+		if s.isAdminPhone(phone) {
+			if err := setRole(ctx, tx, userID, auth.RoleAdmin); err != nil {
+				return 0, "", err
+			}
+		}
+		return userID, outcome, nil
+	}
+
+	owner, err := getUser(ctx, tx, ownerID)
+	if err != nil {
+		return 0, "", err
+	}
+	if owner.Telegram != nil || cur.Phone != nil || owner.Status != "active" || owner.Phone == nil || *owner.Phone != phone {
+		return 0, "", errPhoneInUse
+	}
+	if err := mergeInto(ctx, tx, cur, owner); err != nil {
+		return 0, "", err
+	}
+	return ownerID, LinkMerged, nil
+}
+
+// phoneLocked is true when u signs in with Telegram and already has a different number.
+func phoneLocked(u *User, phone string) bool {
+	return u.Telegram != nil && u.Phone != nil && *u.Phone != phone
 }
 
 // mergeInto moves src's sign-ins and play history onto dst and closes src.
@@ -523,13 +604,14 @@ func mergeInto(ctx context.Context, tx pgx.Tx, src, dst *User) error {
 				WHERE o.user_id = $2 AND o.question_id = r.question_id AND o.status = 'open'))`, two},
 		{`UPDATE users SET status = 'deleted', deleted_at = now(), display_name = '' WHERE id = $1`, []any{src.ID}},
 		{`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, []any{src.ID}},
-		// Keep the higher role and fill in a missing name.
+		// Keep the higher role and an 18+ answer from either account, and fill in a missing name.
 		{`UPDATE users d SET
 			role = CASE WHEN 'admin' IN (d.role, $2) THEN 'admin'
 			            WHEN 'editor' IN (d.role, $2) THEN 'editor' ELSE 'player' END,
 			display_name = CASE WHEN d.display_name = '' THEN $3 ELSE d.display_name END,
+			adult = d.adult OR $4,
 			last_seen_at = now()
-		WHERE d.id = $1`, []any{dst.ID, src.Role, src.DisplayName}},
+		WHERE d.id = $1`, []any{dst.ID, src.Role, src.DisplayName, src.Adult}},
 	}
 	for i, st := range steps {
 		if _, err := tx.Exec(ctx, st.sql, st.args...); err != nil {

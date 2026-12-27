@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn, useCountUp } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { usePrizes } from '@/hooks/usePrizes';
+import { useProfileGaps } from '@/hooks/useProfile';
 import { useNow } from '@/hooks/useNow';
 import { formatBirr, formatSpan, useT, type StringKey } from '@/i18n';
 import { msUntilWeekEnd } from '@/lib/clock';
@@ -22,6 +23,8 @@ export default function Prizes() {
   const { colors } = useTheme();
   const { t, lang } = useT();
   const now = useNow(30_000);
+  const gaps = useProfileGaps();
+  const incomplete = gaps.phone || gaps.adult;
   const { sponsor, amounts, eligibility: elig, minDays, winners, claimable, reload } = usePrizes();
 
   const checks: [boolean, string][] = [
@@ -105,7 +108,7 @@ export default function Prizes() {
               </Txt>
             </View>
           ))}
-          {!elig.signedUp && <Button label={t('result.signupCta')} onPress={() => router.push('/signup')} />}
+          {(!elig.signedUp || incomplete) && <Button label={t(incomplete ? 'tgProfile.title' : 'result.signupCta')} onPress={() => router.push('/signup')} />}
         </Card>
       </FadeInUp>
 

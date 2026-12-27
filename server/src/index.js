@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { createApi } from './api.js';
 import { createAdmin } from './admin.js';
+import { createBackend } from './backend.js';
 import { Bot } from './bot.js';
 import { ConfigError, loadConfig, serverDir } from './config.js';
 import { createContent, startChannelJobs } from './content.js';
@@ -40,7 +41,8 @@ const sender = new Sender(tg);
 const notifier = createNotifier({ sender, db, cfg });
 const content = createContent({ db, cfg });
 const admin = createAdmin({ cfg, db, sender, notifier });
-const bot = new Bot({ cfg, tg, sender, notifier, db, admin, content });
+const backend = createBackend({ url: cfg.apiUrl, secret: cfg.apiSecret });
+const bot = new Bot({ cfg, tg, sender, notifier, db, admin, content, backend });
 
 const api = createApi({ cfg, db });
 api.on('error', (e) => {
@@ -58,7 +60,8 @@ console.log(`Laynot server is running.
   Mini App: ${cfg.webUrl}  (served from ${cfg.distDir})
   Local:    http://localhost:${cfg.port}
   Admins:   ${cfg.adminIds.size === 0 ? 'none set (send /id to the bot, then put your ID in ADMIN_IDS)' : [...cfg.adminIds].join(', ')}
-  Channel:  ${cfg.channelId || 'not set'}`);
+  Channel:  ${cfg.channelId || 'not set'}
+  Go API:   ${cfg.apiUrl || 'not set (players cannot share their phone number)'}`);
 
 const shutdown = () => {
   bot.stop();

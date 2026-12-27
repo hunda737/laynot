@@ -130,6 +130,7 @@ trivia/
    - `MINIAPP_SHORT_NAME`: the Mini App's short name, for example `myapp`.
    - `ADMIN_IDS`: leave empty at first. Send `/id` to the bot, then put your number here.
    - `CHANNEL_ID`: optional, `@channelname`. Add the bot to the channel as an administrator.
+   - `API_URL` and `BOT_API_SECRET`: the Go API, so players can share their phone number. See [Sharing a phone number](#sharing-a-phone-number).
 2. Build the app and start everything (three terminals):
    ```
    cd app    && npx expo export -p web        # whenever the app changes; no server restart needed
@@ -148,6 +149,17 @@ When the app opens, and a couple of seconds after the streak, today's result or 
 
 That is what lets reminders skip people who already played, and gives `/top` and the weekly winners their real scores.
 
+### Sharing a phone number
+
+In Live mode, "Complete your profile" asks Telegram for the player's number (`WebApp.requestContact`, Telegram 6.9 or newer). The number never passes through the app:
+
+1. The player agrees, and Telegram sends their contact to the bot as a message.
+2. The bot accepts it only if it is the sender's own (`contact.user_id` equals `from.id`) and not forwarded, then calls `POST /v1/internal/telegram/contact` on the Go API with `BOT_API_SECRET`.
+3. The Go API saves it on that player's current account, or merges with an older phone-only account that has the number.
+4. The app asks `GET /v1/me` until the number is there. The bot also replies in the chat, and says why if it could not be saved.
+
+A saved number can't be changed by the player. Name and 18+ can. Set `API_URL` and `BOT_API_SECRET` in `server/.env`, and the same `BOT_API_SECRET` in `backend/.env`. The bot does not store or log numbers.
+
 **Limits to know about:**
 - Scores are reported by the app, so a determined player could send a made-up one. That is fine for a demo, but real prizes need the server to check the answers itself.
 - A person who only opens the Mini App from a link, and has never pressed Start in the chat, shows up in the stats but can't be sent reminders, because Telegram only allows messages to people who started the bot.
@@ -165,5 +177,6 @@ That is what lets reminders skip people who already played, and gives `/top` and
 | `src/content.js` | Quiz polls, the weekly board, channel posts |
 | `src/api.js`, `src/auth.js` | The web server: static app, `/api/event`, signature check |
 | `src/db.js` | SQLite database at `server/data/laynot.db` (git-ignored) |
+| `src/backend.js` | Passes shared phone numbers to the Go API |
 | `src/telegram.js` | Telegram client and the throttled sender |
 | `src/register.js`, `src/shared.js` | Lets the server import the app's own question bank and rules, so both always agree |

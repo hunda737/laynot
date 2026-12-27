@@ -9,6 +9,7 @@ import { FadeInUp, PressableScale } from '@/components/motion';
 import { Hearts } from '@/components/status';
 import { Badge, Button, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
 import { FEATURED, QUESTION_COUNT, useHomeData } from '@/hooks/useHomeData';
+import { useProfileGaps } from '@/hooks/useProfile';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
@@ -172,13 +173,14 @@ export function SketchHome() {
     yourTurn,
     topic,
   } = useHomeData();
+  const needsPhone = useProfileGaps().phone;
 
   return (
     <Screen tabBarInset scrollY={scrollY}>
       <FadeInUp index={0} style={styles.top}>
         <Pressable
           style={styles.who}
-          onPress={() => router.push(profile ? '/profile' : '/signup')}
+          onPress={() => router.push(profile && !needsPhone ? '/profile' : '/signup')}
           accessibilityRole="button"
         >
           <Avatar name={profile?.name} size={44} />
@@ -186,9 +188,9 @@ export function SketchHome() {
             <Txt variant="title" numberOfLines={1}>
               {profile ? profile.name : t('profile.guest')}
             </Txt>
-            {!profile && (
+            {(!profile || needsPhone) && (
               <Txt variant="small" tone="primary" style={{ fontWeight: '700' }}>
-                {t('home.signUp')}
+                {t(needsPhone ? 'tgProfile.start' : 'home.signUp')}
               </Txt>
             )}
           </View>

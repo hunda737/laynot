@@ -1,8 +1,11 @@
 package user
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/httpx"
@@ -36,6 +39,9 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireAdmin func(http
 	user("DELETE /v1/me", h.deleteMe)
 	user("POST /v1/me/phone/request", h.requestLink)
 	user("POST /v1/me/phone/verify", h.verifyLink)
+
+	// Called by our Telegram bot only, never by the app.
+	public("POST /v1/internal/telegram/contact", h.telegramContact)
 
 	admin("GET /v1/admin/users", h.adminList)
 	admin("PATCH /v1/admin/users/{id}", h.adminUpdate)
@@ -164,6 +170,39 @@ func (h *Handlers) verifyLink(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return httpx.OK(w, sess)
+}
+
+// telegramContact takes a phone number from the bot, which got it from Telegram itself. The app must never
+// be able to call this: it would let a player claim any number.
+func (h *Handlers) telegramContact(w http.ResponseWriter, r *http.Request) error {
+	if err := checkBotSecret(r, h.svc.cfg.BotAPISecret); err != nil {
+		return err
+	}
+	var body struct {
+		TelegramID int64  `json:"telegramId"`
+		Phone      string `json:"phone"`
+	}
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	outcome, err := h.svc.LinkTelegramContact(r.Context(), body.TelegramID, body.Phone)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, map[string]string{"status": outcome})
+}
+
+func checkBotSecret(r *http.Request, secret string) error {
+	if secret == "" {
+		return httpx.NewError(http.StatusServiceUnavailable, "not_configured", "BOT_API_SECRET is not set")
+	}
+	given, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	// Hashing first makes both sides the same length, so the comparison leaks nothing.
+	a, b := sha256.Sum256([]byte(given)), sha256.Sum256([]byte(secret))
+	if subtle.ConstantTimeCompare(a[:], b[:]) != 1 {
+		return httpx.Unauthorized("wrong bot secret")
+	}
+	return nil
 }
 
 func (h *Handlers) adminList(w http.ResponseWriter, r *http.Request) error {

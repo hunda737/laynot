@@ -17,6 +17,9 @@ type Config struct {
 	JWTSecret   []byte
 	BotToken    string // same bot as the Node server; used to check Telegram initData
 
+	// Shared with the Node bot, which uses it to hand over phone numbers. Empty turns that off.
+	BotAPISecret string
+
 	// Promoted to admin when they sign in.
 	AdminTelegramIDs map[int64]bool
 	AdminPhones      map[string]bool
@@ -32,13 +35,14 @@ func (c *Config) IsProd() bool { return c.Env == "prod" }
 
 func Load() (*Config, error) {
 	c := &Config{
-		Env:         get("ENV", "dev"),
-		Port:        get("PORT", "8080"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		JWTSecret:   []byte(os.Getenv("JWT_SECRET")),
-		BotToken:    os.Getenv("BOT_TOKEN"),
-		SMSProvider: get("SMS_PROVIDER", "console"),
-		AdminPhones: map[string]bool{},
+		Env:          get("ENV", "dev"),
+		Port:         get("PORT", "8080"),
+		DatabaseURL:  os.Getenv("DATABASE_URL"),
+		JWTSecret:    []byte(os.Getenv("JWT_SECRET")),
+		BotToken:     os.Getenv("BOT_TOKEN"),
+		BotAPISecret: get("BOT_API_SECRET", ""),
+		SMSProvider:  get("SMS_PROVIDER", "console"),
+		AdminPhones:  map[string]bool{},
 	}
 	var errs []error
 	if c.DatabaseURL == "" {
@@ -46,6 +50,9 @@ func Load() (*Config, error) {
 	}
 	if len(c.JWTSecret) < 32 {
 		errs = append(errs, errors.New("JWT_SECRET must be at least 32 characters"))
+	}
+	if c.BotAPISecret != "" && len(c.BotAPISecret) < 32 {
+		errs = append(errs, errors.New("BOT_API_SECRET must be at least 32 characters"))
 	}
 	if c.IsProd() && c.BotToken == "" {
 		errs = append(errs, errors.New("BOT_TOKEN is required in prod"))
