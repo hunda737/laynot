@@ -4,6 +4,7 @@
 //	laynot migrate [up|status]           apply or list schema migrations
 //	laynot seed <file> [--overwrite]     load the question bank exported from the app
 //	laynot promote <userID> <role>       set a user's role (player, editor, admin)
+//	laynot daily-check [--send]          say which coming days are approved; --send also tells the staff
 package main
 
 import (
@@ -25,13 +26,15 @@ import (
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/question"
 	"laynot/backend/internal/server"
+	"laynot/backend/internal/staffalert"
 )
 
 const usage = `usage:
   laynot serve
   laynot migrate [up|status]
   laynot seed <file> [--overwrite]
-  laynot promote <userID> <player|editor|admin>`
+  laynot promote <userID> <player|editor|admin>
+  laynot daily-check [--send]`
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
@@ -127,6 +130,27 @@ func run(args []string) error {
 		}
 		fmt.Printf("user %d is now %s\n", id, role)
 		return nil
+
+	case "daily-check":
+		if len(args) > 2 || len(args) == 2 && args[1] != "--send" {
+			return errors.New(usage)
+		}
+		deps := server.NewDeps(pool, cfg, nil)
+		r, err := deps.Questions.Readiness(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Println(staffalert.Summary(r))
+		if len(args) == 1 {
+			return nil
+		}
+		n, err := deps.Alerts.SendNow(ctx)
+		if cfg.StaffAlerts == config.StaffAlertsConsole {
+			fmt.Printf("\nwritten to the log for %d staff, not sent (STAFF_ALERTS=console)\n", n)
+		} else {
+			fmt.Printf("\nsent to %d staff\n", n)
+		}
+		return err
 	}
 	return errors.New(usage)
 }
@@ -153,6 +177,7 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 
 	deps := server.NewDeps(pool, cfg, codes)
 	go runJobs(ctx, deps)
+	go runAlerts(ctx, deps)
 	go deps.Rooms.Run(ctx) // the Live Room clock; it hangs up every room when ctx ends
 
 	srv := &http.Server{
@@ -220,6 +245,25 @@ func runJobs(ctx context.Context, deps *server.Deps) {
 			calibrate()
 			settle()
 			referrals()
+		}
+	}
+}
+
+const alertEvery = 10 * time.Minute
+
+// runAlerts reminds staff about unapproved Daily Challenge days. Each check sends only what is due and
+// has not been sent yet.
+func runAlerts(ctx context.Context, deps *server.Deps) {
+	tick := time.NewTicker(alertEvery)
+	defer tick.Stop()
+	for {
+		if err := deps.Alerts.Run(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("reminding staff about the Daily Challenge", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
 		}
 	}
 }

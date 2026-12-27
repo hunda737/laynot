@@ -13,7 +13,9 @@ import { formatBirr, formatSpan, useT } from '@/i18n';
 import { msUntilWeekEnd } from '@/lib/clock';
 import { type BoardEntry, type Period } from '@/lib/leaderboard';
 import { FRIENDS_LEAGUE_ID } from '@/lib/league';
-import type { League } from '@/services/api';
+import { signInGate } from '@/lib/signInGate';
+import { useWantsLive, type League } from '@/services/api';
+import { useSession } from '@/store/useSessionStore';
 import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
 import { duration, NATIVE_DRIVER, useReducedMotion } from '@/theme/motion';
@@ -54,6 +56,8 @@ export default function Ranks() {
   const global = useBoard(BOTS, period);
   const { today, now } = global;
   const isPrivate = tab === 'private';
+  const gate = signInGate(useWantsLive(), useSession((s) => s.status));
+  const noAccount = isPrivate && (gate === 'telegram' || gate === 'retry');
   const priv = useLeagueBoard(leagueId, period, isPrivate);
   const lastWeek = useLeagueBoard(leagueId, 'lastWeek', isPrivate);
   const profile = useProfile();
@@ -187,7 +191,16 @@ export default function Ranks() {
         </Txt>
       </FadeInUp>
 
-      {isPrivate && priv.failed ? (
+      {noAccount ? (
+        <Card style={{ alignItems: 'center', gap: space.md }}>
+          <Icon name="people" size={32} color={colors.textMuted} />
+          <Txt tone="muted" center>
+            {t('openTg.social')}
+          </Txt>
+          {/* The Friends screen says how to sign in, or offers a retry. */}
+          <Button small label={t('openTg.cta')} icon="paper-plane" onPress={() => router.push('/friends')} />
+        </Card>
+      ) : isPrivate && priv.failed ? (
         <Card style={{ alignItems: 'center', gap: space.md }}>
           <Icon name="cloud-offline-outline" size={32} color={colors.textMuted} />
           <Txt tone="muted" center>

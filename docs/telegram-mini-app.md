@@ -149,6 +149,12 @@ When the app opens, and a couple of seconds after the streak, today's result or 
 
 That is what lets reminders skip people who already played, and gives `/top` and the weekly winners their real scores.
 
+### Invite links
+
+In Live mode, duels, leagues, rooms, friends and referrals need an account, so those screens wait for sign-in. In a normal browser they show **Open in Telegram**, whose link carries the invite as `?startapp=`, with the code shown as text too. A referral is saved on the device first and claimed once the player is signed in, so a slow or failed connection doesn't lose it.
+
+If `EXPO_PUBLIC_TG_APP` is empty the link is `t.me/<bot>?startapp=...`, which opens the bot's main Mini App (step 1.3). Both names must match BotFather exactly, or the link opens the wrong place.
+
 ### Sharing a phone number
 
 In Live mode, "Complete your profile" asks Telegram for the player's number (`WebApp.requestContact`, Telegram 6.9 or newer). The number never passes through the app. There is no SMS: in Live mode outside Telegram, the sign-up screen only offers a link to the bot (`EXPO_PUBLIC_TG_BOT` and `EXPO_PUBLIC_TG_APP`).

@@ -30,7 +30,9 @@ type Config struct {
 	DailyTZ     *time.Location
 
 	// How one-time sign-in codes travel: LoginCodesConsole or LoginCodesTelegram. There is no SMS.
-	LoginCodes  string
+	LoginCodes string
+	// How reminders to editors and admins travel: StaffAlertsConsole or StaffAlertsTelegram.
+	StaffAlerts string
 	TelegramAPI string // base address of the Telegram Bot API; only tests change it
 }
 
@@ -39,6 +41,13 @@ const (
 	LoginCodesConsole = "console"
 	// LoginCodesTelegram has our bot send codes, and only to staff. Players sign in with Telegram itself.
 	LoginCodesTelegram = "telegram"
+)
+
+const (
+	// StaffAlertsConsole writes reminders to the log, so a local run never messages real people.
+	StaffAlertsConsole = "console"
+	// StaffAlertsTelegram has our bot send them.
+	StaffAlertsTelegram = "telegram"
 )
 
 func (c *Config) IsProd() bool { return c.Env == "prod" }
@@ -59,11 +68,12 @@ func Load() (*Config, error) {
 	if c.Env != "dev" && c.Env != "prod" {
 		errs = append(errs, errors.New("ENV must be dev or prod"))
 	}
-	defaultCodes := LoginCodesConsole
+	defaultCodes, defaultAlerts := LoginCodesConsole, StaffAlertsConsole
 	if c.IsProd() {
-		defaultCodes = LoginCodesTelegram
+		defaultCodes, defaultAlerts = LoginCodesTelegram, StaffAlertsTelegram
 	}
 	c.LoginCodes = get("LOGIN_CODES", defaultCodes)
+	c.StaffAlerts = get("STAFF_ALERTS", defaultAlerts)
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}
@@ -87,6 +97,12 @@ func Load() (*Config, error) {
 		}
 	default:
 		errs = append(errs, errors.New("LOGIN_CODES must be console or telegram"))
+	}
+	switch {
+	case c.StaffAlerts != StaffAlertsConsole && c.StaffAlerts != StaffAlertsTelegram:
+		errs = append(errs, errors.New("STAFF_ALERTS must be console or telegram"))
+	case c.StaffAlerts == StaffAlertsTelegram && c.BotToken == "" && !c.IsProd():
+		errs = append(errs, errors.New("STAFF_ALERTS=telegram needs BOT_TOKEN"))
 	}
 
 	ids, err := parseIDs(os.Getenv("ADMIN_TELEGRAM_IDS"))

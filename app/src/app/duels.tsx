@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { duelOutcome, opponentName, topicKey, useDuels } from '@/hooks/useDuels';
 import { formatSpan, useT, type StringKey } from '@/i18n';
 import { total } from '@/lib/duel';
@@ -20,7 +21,7 @@ const GROUPS: { status: ApiDuel['status']; title: StringKey }[] = [
 /** Entrances stop staggering after this many items, so a long list never waits. */
 const MAX_STAGGER = 10;
 
-export default function Duels() {
+function Duels() {
   const { colors } = useTheme();
   const { t } = useT();
   const { duels, now, yourTurn, failed, refresh } = useDuels();
@@ -104,6 +105,8 @@ export default function Duels() {
     </Screen>
   );
 }
+
+export default requireSignIn(Duels);
 
 function DuelRow({ duel, now }: { duel: ApiDuel; now: number }) {
   const { colors, cat } = useTheme();

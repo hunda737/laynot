@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn } from '@/components/motion';
 import { Button, Card, HeroCard, Icon, Screen, SectionHeader, StatTile, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useReferrals } from '@/hooks/useReferrals';
 import { useT, type StringKey } from '@/i18n';
 import { haptic } from '@/services/haptics';
@@ -13,7 +14,7 @@ import { useSocial } from '@/store/useSocialStore';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-export default function Invite() {
+function Invite() {
   const live = useIsLive();
   const { colors } = useTheme();
   const { t } = useT();
@@ -149,6 +150,8 @@ export default function Invite() {
     </Screen>
   );
 }
+
+export default requireSignIn(Invite);
 
 function StatusIcon({ status }: { status: ReferralStatus }) {
   const { colors } = useTheme();

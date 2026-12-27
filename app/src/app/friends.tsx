@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FadeInUp, PopIn } from '@/components/motion';
 import { Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useFriends } from '@/hooks/useSocialData';
 import { useT } from '@/i18n';
 import { FRIENDS_MAX } from '@/lib/friends';
@@ -17,7 +18,7 @@ import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 /** The player's friend code, the friends list, and the way to add one. The Friends league ranks these people. */
-export default function Friends() {
+function Friends() {
   const live = useIsLive();
   const { colors } = useTheme();
   const { t } = useT();
@@ -181,6 +182,8 @@ export default function Friends() {
     </Screen>
   );
 }
+
+export default requireSignIn(Friends);
 
 const styles = StyleSheet.create({
   heroIcon: {

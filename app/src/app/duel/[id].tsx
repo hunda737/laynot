@@ -8,6 +8,7 @@ import { Confetti, FadeInUp, Pop, PopIn, useCountUp } from '@/components/motion'
 import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components/quiz';
 import { CoinChip } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { opponentName, topicKey, useDuels } from '@/hooks/useDuels';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
 import { useT } from '@/i18n';
@@ -24,7 +25,7 @@ import { useReducedMotion } from '@/theme/motion';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-export default function DuelScreen() {
+function DuelScreen() {
   const { colors } = useTheme();
   const { t } = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,6 +59,8 @@ export default function DuelScreen() {
   if (!duel.mine) return <DuelTurn key={duel.id} duel={duel} onSaved={setSaved} />;
   return <DuelResult duel={duel} refresh={refresh} />;
 }
+
+export default requireSignIn(DuelScreen);
 
 /** An answer as played, with the time it took, which is what the server scores. */
 type Played = DuelAnswer & { ms: number };

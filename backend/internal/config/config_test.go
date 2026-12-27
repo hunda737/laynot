@@ -10,7 +10,7 @@ func setEnv(t *testing.T, over map[string]string) {
 	env := map[string]string{
 		"ENV": "", "PORT": "", "DATABASE_URL": "postgres://x", "JWT_SECRET": strings.Repeat("s", 32), "BOT_TOKEN": "1:x",
 		"BOT_API_SECRET": "", "ADMIN_TELEGRAM_IDS": "", "ADMIN_PHONES": "", "CORS_ORIGINS": "", "TRUST_PROXY": "",
-		"RATE_LIMIT_RPS": "", "DAILY_TZ": "", "LOGIN_CODES": "", "SMS_PROVIDER": "", "TELEGRAM_API": "",
+		"RATE_LIMIT_RPS": "", "DAILY_TZ": "", "LOGIN_CODES": "", "STAFF_ALERTS": "", "SMS_PROVIDER": "", "TELEGRAM_API": "",
 	}
 	for k, v := range over {
 		env[k] = v
@@ -47,6 +47,36 @@ func TestLoginCodes(t *testing.T) {
 				return
 			}
 			if err != nil || cfg.LoginCodes != c.want {
+				t.Fatalf("got %+v, %v", cfg, err)
+			}
+		})
+	}
+}
+
+func TestStaffAlerts(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string // empty: refused
+	}{
+		{"dev never messages people by default", nil, StaffAlertsConsole},
+		{"dev can try the bot", map[string]string{"STAFF_ALERTS": "telegram"}, StaffAlertsTelegram},
+		{"dev bot needs a token", map[string]string{"STAFF_ALERTS": "telegram", "BOT_TOKEN": ""}, ""},
+		{"prod sends", map[string]string{"ENV": "prod"}, StaffAlertsTelegram},
+		{"prod can turn it down", map[string]string{"ENV": "prod", "STAFF_ALERTS": "console"}, StaffAlertsConsole},
+		{"unknown value", map[string]string{"STAFF_ALERTS": "sms"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			setEnv(t, c.env)
+			cfg, err := Load()
+			if c.want == "" {
+				if err == nil {
+					t.Fatalf("accepted with StaffAlerts %q", cfg.StaffAlerts)
+				}
+				return
+			}
+			if err != nil || cfg.StaffAlerts != c.want {
 				t.Fatalf("got %+v, %v", cfg, err)
 			}
 		})

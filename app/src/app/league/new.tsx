@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Field } from '@/components/Field';
 import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Button, Icon, Screen, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useT } from '@/i18n';
 import { LEAGUE_NAME_MAX, LEAGUE_NAME_MIN } from '@/lib/league';
 import { getApi } from '@/services/api';
@@ -12,7 +13,7 @@ import { haptic } from '@/services/haptics';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-export default function NewLeague() {
+function NewLeague() {
   const { colors } = useTheme();
   const { t } = useT();
   const [name, setName] = useState('');
@@ -80,6 +81,8 @@ export default function NewLeague() {
     </Screen>
   );
 }
+
+export default requireSignIn(NewLeague);
 
 const styles = StyleSheet.create({
   intro: { alignItems: 'center', gap: space.md, paddingVertical: space.md },

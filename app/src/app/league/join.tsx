@@ -5,9 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { Field } from '@/components/Field';
 import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Button, Icon, Screen, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useT, type StringKey } from '@/i18n';
 import { normalizeLinkCode } from '@/lib/codes';
-import { getApi } from '@/services/api';
+import { inviteFromText } from '@/lib/invite';
+import { getApi, wantsLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { pasteText } from '@/services/share';
 import { modeColors, radius, space } from '@/theme/tokens';
@@ -21,7 +23,7 @@ const REFUSALS = {
 } as const satisfies Record<string, StringKey>;
 
 /** Paste an invite, or arrive here from an invite link with `?c=` filled in. */
-export default function JoinLeague() {
+function JoinLeague() {
   const { colors } = useTheme();
   const { t } = useT();
   const params = useLocalSearchParams<{ c?: string }>();
@@ -40,7 +42,7 @@ export default function JoinLeague() {
   const join = async () => {
     setBusy(true);
     try {
-      const result = await getApi().leagues.join(text.trim());
+      const result = await getApi().leagues.join(wantsLive() ? inviteFromText('league', text) : text.trim());
       if (!result.ok) return fail(t(REFUSALS[result.reason]));
       if (result.already) return fail(t('league.already'));
       haptic.success();
@@ -103,6 +105,8 @@ export default function JoinLeague() {
     </Screen>
   );
 }
+
+export default requireSignIn(JoinLeague, 'league');
 
 const styles = StyleSheet.create({
   intro: { alignItems: 'center', gap: space.md, paddingVertical: space.md },

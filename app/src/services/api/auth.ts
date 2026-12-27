@@ -12,6 +12,9 @@ const saved = {
   clear: async (): Promise<void> => void (await gameStorage().removeItem(REFRESH_KEY)),
 };
 
+/** The server answered and said no. Being busy (429) or broken (5xx) is not a no: trying again can work. */
+const refused = (e: unknown): boolean => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429;
+
 /** Remember a new session: the access token goes to `request`, the refresh token to storage. */
 async function adopt(session: AuthSession): Promise<AuthSession> {
   setAccessToken(session.accessToken);
@@ -24,14 +27,14 @@ export async function signInTelegram(initData: string): Promise<AuthSession> {
   return adopt(await request<AuthSession>('POST', '/v1/auth/telegram', { body: { initData }, anonymous: true }));
 }
 
-/** Swap the stored refresh token for a new pair. Null when there is none or the server refused it. A network failure throws. */
+/** Swap the stored refresh token for a new pair. Null when there is none or the server refused it. A network failure or a busy server throws. */
 export async function refreshSession(): Promise<AuthSession | null> {
   const refreshToken = await saved.get();
   if (!refreshToken) return null;
   try {
     return await adopt(await request<AuthSession>('POST', '/v1/auth/refresh', { body: { refreshToken }, anonymous: true }));
   } catch (e) {
-    if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+    if (refused(e)) {
       await saved.clear();
       setAccessToken(null);
       return null;
@@ -65,7 +68,7 @@ export async function restoreSession(): Promise<AuthSession | null> {
     try {
       return await signInTelegram(app.initData);
     } catch (e) {
-      if (e instanceof ApiError && e.status !== 0) return null; // Refused: they must reopen the app from the bot.
+      if (refused(e)) return null; // Refused: they must reopen the app from the bot.
       throw e;
     }
   }

@@ -19,6 +19,7 @@ import (
 	"laynot/backend/internal/referral"
 	"laynot/backend/internal/room"
 	"laynot/backend/internal/social"
+	"laynot/backend/internal/staffalert"
 	"laynot/backend/internal/user"
 	"laynot/backend/internal/wallet"
 )
@@ -34,6 +35,7 @@ type Deps struct {
 	Social    *social.Service
 	Duels     *duel.Service
 	Rooms     *room.Hub
+	Alerts    *staffalert.Service
 	Tokens    *auth.Tokens
 }
 
@@ -41,6 +43,10 @@ func NewDeps(pool *pgxpool.Pool, cfg *config.Config, codes auth.CodeSender) *Dep
 	tokens := auth.NewTokens(cfg.JWTSecret)
 	w := wallet.NewService(pool, cfg.DailyTZ)
 	q := question.NewService(pool, cfg.DailyTZ)
+	var alerts staffalert.Sender = staffalert.LogSender{}
+	if cfg.StaffAlerts == config.StaffAlertsTelegram {
+		alerts = auth.NewTelegramSender(cfg.TelegramAPI, cfg.BotToken)
+	}
 	return &Deps{
 		Users:     user.NewService(pool, cfg, tokens, codes),
 		Questions: q,
@@ -52,6 +58,7 @@ func NewDeps(pool *pgxpool.Pool, cfg *config.Config, codes auth.CodeSender) *Dep
 		Social:    social.NewService(pool, q),
 		Duels:     duel.NewService(pool, q, w),
 		Rooms:     room.NewHub(room.NewDeps(pool, q, w)),
+		Alerts:    staffalert.NewService(pool, q, alerts, cfg.AdminTelegramIDs, cfg.DailyTZ),
 		Tokens:    tokens,
 	}
 }
@@ -109,6 +116,7 @@ func (d *Deps) SetClock(now func() time.Time) {
 	d.Social.SetClock(now)
 	d.Duels.SetClock(now)
 	d.Rooms.SetClock(now)
+	d.Alerts.SetClock(now)
 	d.Tokens.SetClock(now)
 }
 

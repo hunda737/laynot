@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -98,6 +99,33 @@ func TestTelegramSenderFailuresKeepSecretsOutOfTheLog(t *testing.T) {
 	for _, secret := range []string{"987654", "911223344", botToken, "TEST-token"} {
 		if strings.Contains(out, secret) {
 			t.Errorf("log holds %q: %s", secret, out)
+		}
+	}
+}
+
+func TestSendMessageTellsBlockedFromBroken(t *testing.T) {
+	for _, c := range []struct {
+		status      int
+		body        string
+		ok, blocked bool
+	}{
+		{200, `{"ok":true}`, true, false},
+		{403, `{"ok":false,"description":"Forbidden: bot was blocked by the user"}`, false, true},
+		{400, `{"ok":false,"description":"Bad Request: chat not found"}`, false, true},
+		{429, `{"ok":false,"description":"Too Many Requests"}`, false, false},
+		{502, `<html>`, false, false},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(c.status)
+			_, _ = w.Write([]byte(c.body))
+		}))
+		err := NewTelegramSender(srv.URL, botToken).SendMessage(context.Background(), 42, "hello")
+		srv.Close()
+		if (err == nil) != c.ok || errors.Is(err, ErrChatUnavailable) != c.blocked {
+			t.Errorf("HTTP %d: %v", c.status, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "TEST-token") {
+			t.Errorf("the error holds the token: %v", err)
 		}
 	}
 }

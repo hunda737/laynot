@@ -17,6 +17,7 @@ go run ./cmd/laynot migrate up
 go run ./cmd/laynot seed seed/questions.json      # 8 categories, 800 questions; safe to re-run
 go run ./cmd/laynot serve                         # also applies pending migrations
 go run ./cmd/laynot promote <userID> admin        # first admin (or list them in ADMIN_PHONES / ADMIN_TELEGRAM_IDS)
+go run ./cmd/laynot daily-check                   # which of the next 7 days are approved, and the questions left
 ```
 
 ### Sign-in codes (no SMS)
@@ -38,6 +39,22 @@ Players sign in only with Telegram's signed launch data. Phone codes are for the
 For everyone after that: they do step 3, then an admin sets their role on the portal's Users page.
 
 If no code arrives, check that you have started the bot and not blocked it, and look for `could not send a sign-in code by Telegram` in the API log.
+
+### Reminders to staff
+
+`laynot serve` checks every 10 minutes and reminds editors and admins in Telegram. It only reminds: nothing is ever picked or approved for them. Times are in `DAILY_TZ`.
+
+| When | What |
+| --- | --- |
+| From 09:00, once a day | Any of the next 3 days, today included, is not approved |
+| From 18:00, once a day | Today or tomorrow is still not approved |
+| From 09:00, at most once in 7 days | Some level has fewer than 7 days of fresh questions left: published, reserved for daily, not scheduled, and not used in the last 90 days |
+
+It goes to active editors and admins with a Telegram account, and to `ADMIN_TELEGRAM_IDS` even before their first sign-in. Each person must have started the bot. `staff_alerts` keeps a restart or a second server from repeating one; if nobody could be reached because Telegram was down, it tries again at the next check.
+
+`STAFF_ALERTS=console` (the default in dev) writes them to the log, and `telegram` (the default in prod) sends them. `laynot daily-check` prints the state at any time, and `laynot daily-check --send` also sends it to the staff now.
+
+For a new server, see the [launch checklist](../docs/launch-checklist.md).
 
 ### Refreshing the question seed from the app
 
@@ -340,7 +357,7 @@ Staff closes and kicks are kept in `room_events`. Not built: scheduled, host-cur
 ## Layout
 
 ```
-cmd/laynot/          CLI: serve, migrate, seed, promote
+cmd/laynot/          CLI: serve, migrate, seed, promote, daily-check
 internal/config/     env settings (+ .env loader)
 internal/db/         pool, transactions, embedded SQL migrations
 internal/httpx/      JSON/error helpers, middleware (logging, recover, CORS, per-IP rate limit)
@@ -356,6 +373,7 @@ internal/social/     friends and private leagues: lists, invites, boards over th
 internal/duel/       async friend duels: server-picked questions, scoring, hidden answers, claims, staff void
 internal/room/       Live Rooms: in-memory hub, phase clock, WebSocket, payouts through the wallet, staff close/kick
 internal/scoring/    the points rule shared by duels and rooms
+internal/staffalert/ reminders to editors and admins through the bot
 internal/server/     routing + end-to-end tests
 ```
 
@@ -379,8 +397,8 @@ The Mini App still plays offline: it ships all 800 questions with the right answ
 - **Staff sign-in depends on Telegram.** A member of staff who blocks the bot gets no codes. `laynot promote` changes roles, but there is no other way into the portal in production.
 - **Someone who knows a staff number can use up its 5 codes an hour**, which keeps that person from getting a fresh one meanwhile. Staff stay signed in for 30 days, so this rarely matters.
 
-- **The bank is small for what the rules ask.** With 160 daily questions (56 easy, 59 medium, 45 hard) a week of ten uses about 40% of the easy ones, so editors need to keep flagging new questions as they add them. General holds 100 of the 160, and Football, Music and Books have only 2 to 4 each, so a week leans on General and the day says so. General has no category questions until its daily ones are released, so it is hidden from Topic Play. Pool health shows all of this; the fix is more questions, not code.
-- **An unfilled day breaks streaks.** A day nobody approved is unavailable to players, which is the chosen behaviour. Only the Daily page highlights it (days today and tomorrow that players would see as unavailable); there is no reminder to editors yet.
+- **The bank is small for what the rules ask.** The 160 daily questions (56 easy, 59 medium, 45 hard) last about 14 days before easy and medium ones repeat, so the "running low" reminder starts about a week after launch. A week of ten uses about 40% of the easy ones, so editors need to keep flagging new questions as they add them. General holds 100 of the 160, and Football, Music and Books have only 2 to 4 each, so a week leans on General and the day says so. General has no category questions until its daily ones are released, so it is hidden from Topic Play. Pool health shows all of this; the fix is more questions, not code.
+- **An unfilled day breaks streaks.** A day nobody approved is unavailable to players, which is the chosen behaviour. The Daily page highlights it (days today and tomorrow that players would see as unavailable); the bot also [reminds staff](#reminders-to-staff), but someone still has to approve.
 - **A released question can come back in a daily set.** The 30-day release means a question players met in category play can be picked for a later day. The picker and the day flag it (`In category play`, with how many players have seen it).
 - **The rewarded-ad reward is trusted** (capped at 5 a day).
 - **Mini-game results are trusted, within bounds.** The puzzles and answers live only in the app bundle, so the server can't check that a game was really solved. A modified app can claim any result a game can produce, worth at most 75 coins and 400 counted points a day, plus the practice cap. Spends (hints, skips) are not checked against what the game offers, only charged. Verifying results would mean moving the puzzle data to the server.

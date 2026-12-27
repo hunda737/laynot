@@ -2,7 +2,7 @@ import { Redirect, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import type { StartTarget } from '@/lib/startParam';
-import { getApi } from '@/services/api';
+import { rememberReferral } from '@/services/pendingReferral';
 import { takeStartTarget } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
 
@@ -16,12 +16,7 @@ export default function Index() {
 
   // Remember who invited this player. The API refuses your own code and a second referrer.
   useEffect(() => {
-    if (target?.kind !== 'referral') return;
-    getApi()
-      .referrals.claim(target.code)
-      .catch(() => {
-        // Offline or the server is down. The invite is lost, but nothing else is affected.
-      });
+    if (target?.kind === 'referral') void rememberReferral(target.code);
   }, [target]);
 
   // A friend's link skips the welcome tour; they can still sign up later.

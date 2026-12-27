@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FadeInUp, PopIn } from '@/components/motion';
 import { Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useLeagueDetail } from '@/hooks/useSocialData';
 import { formatDay, useT } from '@/i18n';
 import { dayKey } from '@/lib/clock';
@@ -16,7 +17,7 @@ import { appLink, copyText, shareMessage } from '@/services/share';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-export default function LeaguePage() {
+function LeaguePage() {
   const live = useIsLive();
   const { colors } = useTheme();
   const { t, lang } = useT();
@@ -197,6 +198,8 @@ export default function LeaguePage() {
     </Screen>
   );
 }
+
+export default requireSignIn(LeaguePage);
 
 const styles = StyleSheet.create({
   heroIcon: {

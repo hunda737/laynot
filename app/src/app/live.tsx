@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Field } from '@/components/Field';
 import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt, type IconName } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode } from '@/lib/live';
 import { getApi, useIsLive } from '@/services/api';
@@ -12,7 +13,7 @@ import { useGame } from '@/store/useGameStore';
 import { modeColors, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-export default function LiveHome() {
+function LiveHome() {
   const serverMode = useIsLive();
   const { colors } = useTheme();
   const { t } = useT();
@@ -140,6 +141,8 @@ export default function LiveHome() {
     </Screen>
   );
 }
+
+export default requireSignIn(LiveHome);
 
 function CardHead({ icon, title, body }: { icon: IconName; title: string; body?: string }) {
   const { colors } = useTheme();

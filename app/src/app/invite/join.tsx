@@ -1,25 +1,23 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 
-import { parseReferralCode } from '@/lib/referral';
-import { getApi } from '@/services/api';
+import { requireSignIn } from '@/components/RequireSignIn';
+import { inviteTarget } from '@/lib/invite';
+import { rememberReferral } from '@/services/pendingReferral';
 
 /**
  * The target of a referral link outside Telegram (`/invite/join?c=<code>`). It remembers
  * who invited this player, then carries on to the normal start screen.
  */
-export default function JoinInvite() {
+function JoinInvite() {
   const { c } = useLocalSearchParams<{ c?: string }>();
-  const code = c ? parseReferralCode(c) : null;
+  const code = inviteTarget('referral', c)?.code;
 
   useEffect(() => {
-    if (!code) return;
-    getApi()
-      .referrals.claim(code)
-      .catch(() => {
-        // Offline or the server is down. The invite is lost, but nothing else is affected.
-      });
+    if (code) void rememberReferral(code);
   }, [code]);
 
   return <Redirect href="/" />;
 }
+
+export default requireSignIn(JoinInvite, 'referral');

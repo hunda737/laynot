@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -53,12 +54,25 @@ func (t *TelegramSender) SendCode(ctx context.Context, _ string, telegramID int6
 }
 
 func (t *TelegramSender) send(ctx context.Context, chatID int64, code string) error {
-	body, err := json.Marshal(map[string]any{
+	return t.post(ctx, map[string]any{
 		"chat_id":    chatID,
 		"parse_mode": "HTML",
 		"text": fmt.Sprintf("Laynot admin sign-in code: <code>%s</code>\n\nIt works for %d minutes. "+
 			"Never share it. If you didn't ask for it, ignore this message.", code, int(OTPTTL.Minutes())),
 	})
+}
+
+// ErrChatUnavailable means the bot can't write to that person: they blocked it or never started it.
+// Trying again won't help.
+var ErrChatUnavailable = errors.New("the bot can't write to this person")
+
+// SendMessage sends plain text and waits for Telegram's answer. Its errors never hold the bot token.
+func (t *TelegramSender) SendMessage(ctx context.Context, chatID int64, text string) error {
+	return t.post(ctx, map[string]any{"chat_id": chatID, "text": text})
+}
+
+func (t *TelegramSender) post(ctx context.Context, message map[string]any) error {
+	body, err := json.Marshal(message)
 	if err != nil {
 		return err
 	}
@@ -84,6 +98,9 @@ func (t *TelegramSender) send(ctx context.Context, chatID int64, code string) er
 		return fmt.Errorf("bad reply (HTTP %d)", res.StatusCode)
 	}
 	if !reply.OK {
+		if res.StatusCode == http.StatusForbidden || strings.Contains(strings.ToLower(reply.Description), "chat not found") {
+			return fmt.Errorf("%w (HTTP %d): %s", ErrChatUnavailable, res.StatusCode, reply.Description)
+		}
 		return fmt.Errorf("telegram refused (HTTP %d): %s", res.StatusCode, reply.Description)
 	}
 	return nil

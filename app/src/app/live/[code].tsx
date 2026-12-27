@@ -9,6 +9,7 @@ import { ProgressDots, QuestionView, RevealPanel, TimerBar } from '@/components/
 import { CoinChip } from '@/components/status';
 import { ChoiceBars } from '@/components/StreetStats';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useRoom, type RoomHandle } from '@/hooks/useRoom';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
@@ -20,11 +21,13 @@ import { type AnswerLog } from '@/store/useGameStore';
 import { fixed, medals, modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-export default function LiveRoomScreen() {
+function LiveRoomScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   if (!code || !isRoomCode(code)) return <Redirect href="/live" />;
   return <Game key={code} code={code} />;
 }
+
+export default requireSignIn(LiveRoomScreen, 'room');
 
 type Dialog = { kind: 'leave' } | { kind: 'close' } | { kind: 'kick'; id: string; name: string };
 

@@ -31,7 +31,7 @@ export function useWantsLive(): boolean {
 
 /**
  * Live data is in use: the player chose Live and has not been left signed out. Signing up is optional,
- * so until the player does, the app plays on this phone exactly as Demo does. Read at call time.
+ * so until the player does, solo games play on this phone exactly as in Demo. Read at call time.
  */
 export function isLive(): boolean {
   return wantsLive() && useSession.getState().status !== 'signedOut';
@@ -43,7 +43,11 @@ export function useIsLive(): boolean {
   return useSession((s) => wants && s.status !== 'signedOut');
 }
 
-/** The API the app talks to: the real server in Live mode, else the on-phone fake. */
+/**
+ * The API the app talks to: the real server in Live mode, else the on-phone fake. Signed out in Live is
+ * still the server: the fake would call a real invite invalid and lose a referral. `RequireSignIn` keeps
+ * those screens closed until there is an account.
+ */
 export function getApi(): Api {
-  return isLive() ? http : local;
+  return wantsLive() ? http : local;
 }

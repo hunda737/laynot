@@ -4,26 +4,36 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { FadeInUp } from '@/components/motion';
 import { Button, Screen, TopBar, Txt } from '@/components/ui';
 import { useT } from '@/i18n';
-import { botLink } from '@/services/telegram';
+import type { StartTarget } from '@/lib/startParam';
+import { botLink, inviteLink, isTelegram, openTelegram } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
 import { space } from '@/theme/tokens';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
-/** Sign-up in Live mode outside Telegram (a browser, or the phone app): accounts only work inside Telegram. */
-export function OpenInTelegram() {
+/**
+ * Accounts only work inside Telegram, so in Live mode a signed-out player is sent there. With an `invite`
+ * the link opens that duel, league, room, friend or referral. Inside Telegram this only shows when the
+ * launch was refused (usually too old), and opening the link again fixes it.
+ */
+export function OpenInTelegram({ invite = null }: { invite?: StartTarget | null }) {
   const { t } = useT();
   const setDataSource = useGame((s) => s.setDataSource);
-  const link = botLink();
+  const link = invite ? inviteLink(invite) : botLink();
+  const inside = isTelegram();
 
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
       <TopBar title={t('openTg.title')} onLeft={close} />
       <FadeInUp style={styles.step}>
-        <Txt tone="muted">{t('openTg.body')}</Txt>
+        <Txt tone="muted">{t(inside ? 'openTg.reopen' : invite ? 'openTg.inviteBody' : 'openTg.body')}</Txt>
         {link ? (
           <View style={{ gap: space.sm }}>
-            <Button label={t('openTg.cta')} icon="paper-plane" onPress={() => void Linking.openURL(link).catch(() => {})} />
+            <Button
+              label={t('openTg.cta')}
+              icon="paper-plane"
+              onPress={() => (inside ? openTelegram(link) : void Linking.openURL(link).catch(() => {}))}
+            />
             {/* Shown as text too: the player may want to open it on another device. */}
             <Txt variant="small" tone="muted" center selectable>
               {link}
@@ -31,6 +41,11 @@ export function OpenInTelegram() {
           </View>
         ) : (
           <Txt>{t('openTg.noLink')}</Txt>
+        )}
+        {invite && (
+          <Txt variant="small" center selectable>
+            {t('openTg.code', { code: invite.code })}
+          </Txt>
         )}
         <Button
           label={t('live.useDemo')}

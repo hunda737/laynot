@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Field } from '@/components/Field';
 import { FadeInUp, Shake } from '@/components/motion';
 import { Button, Screen, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useT, type StringKey } from '@/i18n';
 import { normalizeLinkCode } from '@/lib/codes';
-import { getApi } from '@/services/api';
+import { inviteFromText } from '@/lib/invite';
+import { getApi, wantsLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { pasteText } from '@/services/share';
 import { space } from '@/theme/tokens';
@@ -21,7 +23,7 @@ const REFUSALS = {
 } as const satisfies Record<string, StringKey>;
 
 /** Accept a duel from a pasted invite, or from a duel link with `?c=` filled in. */
-export default function JoinDuel() {
+function JoinDuel() {
   const { t } = useT();
   const params = useLocalSearchParams<{ c?: string }>();
   const [text, setText] = useState(() => (params.c ? normalizeLinkCode(params.c) : ''));
@@ -39,7 +41,7 @@ export default function JoinDuel() {
   const open = async () => {
     setBusy(true);
     try {
-      const result = await getApi().duels.join(text.trim());
+      const result = await getApi().duels.join(wantsLive() ? inviteFromText('duel', text) : text.trim());
       if (!result.ok) return fail(t(REFUSALS[result.reason]));
       haptic.success();
       router.replace({ pathname: '/duel/[id]', params: { id: result.duel.id } });
@@ -92,3 +94,5 @@ export default function JoinDuel() {
     </Screen>
   );
 }
+
+export default requireSignIn(JoinDuel, 'duel');

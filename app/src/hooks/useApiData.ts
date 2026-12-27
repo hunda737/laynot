@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
-import { useIsLive } from '@/services/api';
+import { useWantsLive } from '@/services/api';
 import { useSession } from '@/store/useSessionStore';
 
 /** True when calls can go out: always in Demo, and in Live once the player is signed in. */
 export function useApiReady(): boolean {
-  const live = useIsLive();
+  const live = useWantsLive();
   const signedIn = useSession((s) => s.status === 'ready');
   return !live || signedIn;
 }
@@ -25,7 +25,7 @@ export interface ApiData<T> {
  * caller reload on a timer or when the fake's data changes. Set `enabled` false to skip.
  */
 export function useApiData<T>(rawKey: string, load: () => Promise<T>, opts: { enabled?: boolean; tick?: unknown } = {}): ApiData<T> {
-  const live = useIsLive();
+  const live = useWantsLive();
   const ready = useApiReady();
   // Switching Demo/Live is a new key, so one mode's data never shows in the other.
   const key = `${live ? 'live' : 'demo'}:${rawKey}`;

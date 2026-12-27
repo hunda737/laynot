@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { DifficultyPicker } from '@/components/difficulty';
 import { FadeInUp, Pop, PressableScale } from '@/components/motion';
 import { Button, Card, Icon, Screen, TopBar, Txt, type IconName } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { CATEGORIES } from '@/data/questions';
 import { useFriends } from '@/hooks/useSocialData';
 import { useT, type StringKey } from '@/i18n';
@@ -21,7 +22,7 @@ const TOPIC_ICONS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) as
 const ANYONE = 'anyone';
 
 /** Pick a topic, a level and an opponent. `?friend=&category=&level=` pre-fills a rematch. */
-export default function NewDuel() {
+function NewDuel() {
   const { colors, cat } = useTheme();
   const { t } = useT();
   const params = useLocalSearchParams<{ friend?: string; category?: string; level?: string }>();
@@ -136,6 +137,8 @@ export default function NewDuel() {
     </Screen>
   );
 }
+
+export default requireSignIn(NewDuel);
 
 function Choice({
   selected,

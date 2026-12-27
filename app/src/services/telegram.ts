@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import { decodeStartParam, type StartTarget } from '@/lib/startParam';
+import { decodeStartParam, encodeStartParam, START_PARAM_MAX, type StartTarget } from '@/lib/startParam';
 
 /**
  * A thin, typed layer over the Telegram Mini App SDK (telegram-web-app.js, loaded in
@@ -110,23 +110,21 @@ export function telegramUser(): TgUser | null {
   return tg()?.initDataUnsafe.user ?? null;
 }
 
-/** The `startapp` value of the link that opened the app, if any. */
-export function telegramStartParam(): string | null {
-  return tg()?.initDataUnsafe.start_param ?? null;
-}
-
 const HANDLED_KEY = 'laynot-start-handled';
 
 /**
- * The duel, league or room the launch link points at, given out once per session,
- * so a reload or a second visit to the start screen does not open it again.
+ * What the launch link points at, given out once per launch, so a reload or a second visit
+ * to the start screen does not open it again. Telegram Web and Desktop can keep sessionStorage between
+ * launches, so the launch itself (its signature) is remembered, not just that a link was opened.
  */
-export function takeStartTarget(): StartTarget | null {
-  const target = decodeStartParam(telegramStartParam());
+export function takeStartTarget(app: TgWebApp | null = tg()): StartTarget | null {
+  const target = decodeStartParam(app?.initDataUnsafe.start_param);
   if (!target) return null;
   try {
-    if (sessionStorage.getItem(HANDLED_KEY)) return null;
-    sessionStorage.setItem(HANDLED_KEY, '1');
+    const initData = app?.initData ?? '';
+    const launch = new URLSearchParams(initData).get('hash') ?? initData;
+    if (sessionStorage.getItem(HANDLED_KEY) === launch) return null;
+    sessionStorage.setItem(HANDLED_KEY, launch);
   } catch {
     // Without sessionStorage a reload may open the link again; harmless.
   }
@@ -184,6 +182,18 @@ export function miniAppLink(startParam?: string): string | null {
 /** Where to send someone who is not in Telegram: the Mini App, else the bot's chat. Null when neither is set. */
 export function botLink(): string | null {
   return miniAppLink() ?? (BOT ? `https://t.me/${BOT}` : null);
+}
+
+/** `botLink` that also opens an invite. A code too long for a link is left out. */
+export function inviteLink(target: StartTarget): string | null {
+  const base = botLink();
+  const param = encodeStartParam(target);
+  return base && param.length <= START_PARAM_MAX ? `${base}?startapp=${param}` : base;
+}
+
+/** Follow a t.me link from inside Telegram. */
+export function openTelegram(link: string): void {
+  tgCall('6.1', (app) => app.openTelegramLink(link));
 }
 
 /** Telegram's light or dark mode, following changes; null outside Telegram. */

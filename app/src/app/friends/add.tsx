@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Field } from '@/components/Field';
 import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Button, Icon, Screen, TopBar, Txt } from '@/components/ui';
+import { requireSignIn } from '@/components/RequireSignIn';
 import { useT, type StringKey } from '@/i18n';
 import { parseReferralCode } from '@/lib/referral';
 import { getApi } from '@/services/api';
@@ -22,7 +23,7 @@ const REFUSALS = {
 } as const satisfies Record<string, StringKey>;
 
 /** Add a friend by pasting their code or link, or by arriving here from a friend link (`?c=`). */
-export default function AddFriend() {
+function AddFriend() {
   const { colors } = useTheme();
   const { t } = useT();
   const params = useLocalSearchParams<{ c?: string }>();
@@ -104,6 +105,8 @@ export default function AddFriend() {
     </Screen>
   );
 }
+
+export default requireSignIn(AddFriend, 'friend');
 
 const styles = StyleSheet.create({
   intro: { alignItems: 'center', gap: space.md, paddingVertical: space.md },
