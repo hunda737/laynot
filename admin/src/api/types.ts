@@ -328,6 +328,17 @@ export type ContentPatch = Partial<Content>;
 
 export type WorkflowAction = 'submit' | 'approve' | 'reject' | 'retire' | 'reopen';
 
+/** What can be done to many questions at once. 'publish' approves, and for admins takes drafts live too. */
+export type BulkAction = 'submit' | 'publish' | 'reject' | 'retire' | 'reopen';
+
+export interface BulkResult {
+  done: string[];
+  failed: { id: string; code: string; message: string }[];
+}
+
+/** The most questions one bulk request may change. */
+export const MAX_BULK = 500;
+
 export const PAGE_SIZE = 50;
 
 /** One line of the weekly leaderboard: a player's best five daily scores added together. */

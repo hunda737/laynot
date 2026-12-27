@@ -1,6 +1,8 @@
 import { ApiError } from '@/lib/errors';
 import { RawBody, request } from './client';
 import type {
+  BulkAction,
+  BulkResult,
   Content,
   ContentPatch,
   ImportReport,
@@ -70,3 +72,7 @@ export const transitionQuestion = (id: string, action: WorkflowAction, note?: st
   request<Question>('POST', `/v1/admin/questions/${encodeURIComponent(id)}/${action}`, {
     body: note?.trim() ? { note: note.trim() } : undefined,
   });
+
+/** Questions that can't be changed come back in `failed`; the rest are saved. */
+export const bulkQuestions = (ids: string[], action: BulkAction, note?: string) =>
+  request<BulkResult>('POST', '/v1/admin/questions/bulk', { body: { ids, action, note: note?.trim() || undefined } });

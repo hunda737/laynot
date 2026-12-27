@@ -208,6 +208,7 @@ All the numbers above are starting values to tune with real data. They are const
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/v1/admin/questions?status=&category=&difficulty=&daily=true\|false&q=&page=` | `daily=true` is the Daily Challenge reserve, `daily=false` the category questions |
+| POST | `/v1/admin/questions/bulk` | `{ids, action, note?}` for up to 500 questions → `{done, failed: [{id, code, message}]}`. The workflow actions plus `publish` (approves; for admins, drafts too) |
 | POST | `/v1/admin/questions` | Creates a draft. The id continues the category's numbering |
 | POST | `/v1/admin/questions/import?dryRun=true` | Bulk-create drafts from a CSV sent as the raw body (`Content-Type: text/csv`, up to 2 MB and 500 rows). All or nothing. Always answers `{rows, created, dryRun, errors: [{row, message}]}`. A dry run checks the file and always answers 200. A real run with problems answers 422 and creates nothing. See [CSV import](#csv-import) |
 | GET | `/v1/admin/questions/attention` | Questions that need a look (see above) |

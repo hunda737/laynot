@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -445,6 +446,14 @@ var transitions = map[string]struct{ from, to, logged string }{
 }
 
 func (s *Service) Transition(ctx context.Context, actor auth.Principal, id, action, note string) (*Question, error) {
+	return s.transition(ctx, actor, id, action, note, false)
+}
+
+func (s *Service) transition(ctx context.Context, actor auth.Principal, id, action, note string, publish bool) (*Question, error) {
+	verb := action
+	if publish {
+		verb = "publish"
+	}
 	t, ok := transitions[action]
 	if !ok {
 		return nil, httpx.NotFound("unknown action")
@@ -462,8 +471,23 @@ func (s *Service) Transition(ctx context.Context, actor auth.Principal, id, acti
 		if err != nil {
 			return err
 		}
+		// Only Bulk asks to publish: an admin may take a draft through review in one step.
+		if publish && cur.Status == StatusDraft {
+			if !actor.IsAdmin() {
+				return httpx.Forbidden("only an admin can publish a draft without a review")
+			}
+			if _, err := tx.Exec(ctx, `UPDATE questions SET status = $2, updated_at = now() WHERE id = $1`, id, StatusInReview); err != nil {
+				return err
+			}
+			if cur, err = getQuestion(ctx, tx, id, true); err != nil {
+				return err
+			}
+			if err := writeRevision(ctx, tx, cur, "submitted", actor.UserID, ""); err != nil {
+				return err
+			}
+		}
 		if cur.Status != t.from {
-			return httpx.Conflict("bad_status", fmt.Sprintf("can't %s a question that is %s", action, cur.Status))
+			return httpx.Conflict("bad_status", fmt.Sprintf("can't %s a question that is %s", verb, cur.Status))
 		}
 		// Two people see every question before it goes live, unless an admin approves.
 		if action == "approve" && !actor.IsAdmin() && cur.UpdatedBy != nil && *cur.UpdatedBy == actor.UserID {
@@ -486,6 +510,62 @@ func (s *Service) Transition(ctx context.Context, actor auth.Principal, id, acti
 		return writeRevision(ctx, tx, q, t.logged, actor.UserID, note)
 	})
 	return q, err
+}
+
+// maxBulk is how many questions one bulk request may change.
+const maxBulk = 500
+
+type BulkFailure struct {
+	ID      string `json:"id"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+type BulkResult struct {
+	Done   []string      `json:"done"`
+	Failed []BulkFailure `json:"failed"`
+}
+
+// Bulk runs one action on many questions, under the same rules as one at a time. Each question is changed on
+// its own, so one that can't be changed doesn't hold back the rest. On top of the workflow actions it takes
+// "publish": approve what is in review and, for admins, drafts too.
+func (s *Service) Bulk(ctx context.Context, actor auth.Principal, ids []string, action, note string) (*BulkResult, error) {
+	publish := action == "publish"
+	if publish {
+		action = "approve"
+	}
+	if _, ok := transitions[action]; !ok {
+		return nil, httpx.BadRequest("bad_action", "unknown action")
+	}
+	if action == "reject" && strings.TrimSpace(note) == "" {
+		return nil, httpx.BadRequest("note_required", "say why the questions are being sent back")
+	}
+	if len(ids) == 0 || len(ids) > maxBulk {
+		return nil, httpx.BadRequest("bad_ids", fmt.Sprintf("choose between 1 and %d questions", maxBulk))
+	}
+	out := &BulkResult{Done: []string{}, Failed: []BulkFailure{}}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		_, err := s.transition(ctx, actor, id, action, note, publish)
+		var apiErr *httpx.Error
+		switch {
+		case err == nil:
+			out.Done = append(out.Done, id)
+		case errors.As(err, &apiErr):
+			out.Failed = append(out.Failed, BulkFailure{id, apiErr.Code, apiErr.Message})
+		case ctx.Err() != nil:
+			return nil, err
+		default:
+			// The ones before it are already saved, so say which one broke rather than hiding them all.
+			slog.ErrorContext(ctx, "bulk question change failed", "question", id, "action", action, "err", err)
+			out.Failed = append(out.Failed, BulkFailure{id, "internal", "something went wrong"})
+		}
+	}
+	return out, nil
 }
 
 // --- Admin: reports --------------------------------------------------------------------------

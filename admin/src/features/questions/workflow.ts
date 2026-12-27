@@ -1,4 +1,4 @@
-import type { QuestionStatus, Role, WorkflowAction } from '@/api/types';
+import type { BulkAction, Question, QuestionStatus, Role, WorkflowAction } from '@/api/types';
 
 // These rules match the table in PROMPT.md section 4 and backend/internal/question/service.go.
 // The server is the authority and checks again. This only decides what to show.
@@ -48,6 +48,13 @@ export function availableActions(status: QuestionStatus, role: Role, meId: numbe
     case 'retired':
       return [a('reopen')];
   }
+}
+
+/** Whether a bulk action would work on this question. Matches Bulk in backend/internal/question/service.go. */
+export function canBulk(action: BulkAction, q: Pick<Question, 'status' | 'updatedBy'>, role: Role, meId: number): boolean {
+  if (action === 'publish' && q.status === 'draft') return role === 'admin';
+  const single: WorkflowAction = action === 'publish' ? 'approve' : action;
+  return availableActions(q.status, role, meId, q.updatedBy).some((a) => a.action === single && a.enabled);
 }
 
 /** Editors change drafts and questions in review. Published and retired ones need an admin. */

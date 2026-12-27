@@ -35,6 +35,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor func(htt
 	editor("GET /v1/admin/questions", h.adminList)
 	editor("POST /v1/admin/questions", h.adminCreate)
 	editor("POST /v1/admin/questions/import", h.adminImport)
+	editor("POST /v1/admin/questions/bulk", h.adminBulk)
 	editor("GET /v1/admin/questions/attention", h.adminAttention)
 	editor("GET /v1/admin/questions/{id}", h.adminGet)
 	editor("PATCH /v1/admin/questions/{id}", h.adminUpdate)
@@ -245,6 +246,22 @@ func (h *Handlers) adminTransition(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	return httpx.OK(w, q)
+}
+
+func (h *Handlers) adminBulk(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		IDs    []string `json:"ids"`
+		Action string   `json:"action"`
+		Note   string   `json:"note"`
+	}
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	out, err := h.svc.Bulk(r.Context(), auth.MustPrincipal(r.Context()), body.IDs, body.Action, body.Note)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, out)
 }
 
 func (h *Handlers) adminReports(w http.ResponseWriter, r *http.Request) error {

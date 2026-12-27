@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { listQuestions } from '@/api/questions';
+import { MAX_BULK } from '@/api/types';
 import type { Difficulty, QuestionListItem, QuestionStatus } from '@/api/types';
 import { Badge, DifficultyBadge, STATUS_LABEL, StatusBadge } from '@/components/Badge';
 import { Button } from '@/components/Button';
@@ -13,6 +14,7 @@ import { Input, Select } from '@/components/fields';
 import { Pagination } from '@/components/Pagination';
 import { formatNumber } from '@/lib/format';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
+import { BulkActions } from './BulkActions';
 import { ImportDialog } from './ImportDialog';
 import { categoryName, useCategories } from './queries';
 import { WorkflowActions } from './WorkflowActions';
@@ -25,6 +27,7 @@ const TABS: { value: QuestionStatus | ''; label: string }[] = [
   { value: 'retired', label: STATUS_LABEL.retired },
 ];
 
+const NONE: ReadonlyMap<string, QuestionListItem> = new Map();
 const STATUSES = new Set(['draft', 'in_review', 'published', 'retired']);
 const DIFFICULTIES = new Set(['easy', 'medium', 'hard']);
 
@@ -93,7 +96,53 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
     return review ? [...data].sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt)) : data;
   }, [list.data, review]);
 
+  // Ticked questions are kept while paging. Changing a filter or tab starts over, so nothing out of sight
+  // from another list gets changed.
+  const scope = JSON.stringify({ ...filters, page: 0 });
+  const [picked, setPicked] = useState<{ scope: string; items: Map<string, QuestionListItem> }>({ scope, items: new Map() });
+  const selected = picked.scope === scope ? picked.items : NONE;
+  const loadingRows = list.isPending || list.isPlaceholderData;
+
+  function select(questions: QuestionListItem[], on: boolean) {
+    const items = new Map(selected);
+    for (const q of questions) {
+      if (!on) items.delete(q.id);
+      else if (items.size < MAX_BULK) items.set(q.id, q);
+    }
+    setPicked({ scope, items });
+  }
+
+  const onPage = rows?.filter((q) => selected.has(q.id)).length ?? 0;
+  const allOnPage = !!rows?.length && onPage === rows.length;
+
   const columns: Column<QuestionListItem>[] = [
+    {
+      key: 'select',
+      className: 'w-8',
+      header: (
+        <input
+          type="checkbox"
+          aria-label="Select all on this page"
+          className="size-4 align-middle"
+          checked={allOnPage}
+          disabled={loadingRows || !rows?.length}
+          ref={(el) => {
+            if (el) el.indeterminate = onPage > 0 && !allOnPage;
+          }}
+          onChange={() => select(rows ?? [], !allOnPage)}
+        />
+      ),
+      cell: (q) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${q.id}`}
+          className="size-4 align-middle"
+          checked={selected.has(q.id)}
+          disabled={loadingRows}
+          onChange={(e) => select([q], e.target.checked)}
+        />
+      ),
+    },
     {
       key: 'id',
       header: 'ID',
@@ -216,6 +265,8 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
           </div>
         )}
       </div>
+
+      <BulkActions questions={[...selected.values()]} onClear={() => setPicked({ scope, items: new Map() })} />
 
       {list.isError && !list.data ? (
         <ErrorBanner error={list.error} onRetry={() => void list.refetch()} title="Couldn't load questions" />
