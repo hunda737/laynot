@@ -28,6 +28,16 @@ They must keep running, so:
 - [ ] The Mini App short name in BotFather matches `MINIAPP_SHORT_NAME`
 - [ ] Port 8090 is free: `sudo ss -ltnp | grep :8090` prints nothing
 
+## Updating (after the first release)
+
+On the server, in the Laynot folder, as the user that owns the pm2 process:
+
+```sh
+bash deploy/update.sh PM2_NAME APP_DOMAIN
+```
+
+[update.sh](update.sh) pulls the code, installs packages, builds, updates the database and restarts Laynot. It builds at low priority so other services keep their speed, and uses the system's Go or downloads its own copy into `~/.laynot`. Steps 1 and 2 below are for the first release, or for building on your computer instead.
+
 ## 1. Build (on your computer)
 
 ```sh
@@ -49,7 +59,7 @@ git pull --ff-only
 bash deploy/release.sh ~/laynot-release PM2_NAME APP_DOMAIN
 ```
 
-[release.sh](release.sh) backs up the settings, app, bot database and nginx file to `~/laynot-backups`, then updates the Go API, the Node server and our nginx file, and checks the public addresses. The first time, it runs [setup-api.sh](setup-api.sh), which creates the Postgres database, `/opt/laynot`, the settings and the `laynot-api` service. Both stop before changing anything if something isn't as expected. Use the same commands for every later release.
+[release.sh](release.sh) backs up the settings, app, bot database and nginx file to `~/laynot-backups`, then updates the Go API, the Node server and our nginx file, and checks the public addresses. The first time, it runs [setup-api.sh](setup-api.sh), which creates the Postgres database, `/opt/laynot`, the settings and the `laynot-api` service. Both stop before changing anything if something isn't as expected.
 
 The Node server needs Node 24, or 22.22 or newer in the 22 line. Only one copy of the bot may run with a token, so don't run `npm start` with the production token on your computer.
 

@@ -8,6 +8,19 @@ export function createNotifier({ sender, db, cfg }) {
   /** An inline button that opens the Mini App. Only works in a private chat. */
   const playMarkup = (lang) => ({ inline_keyboard: [[{ text: t(lang, 'playButton'), web_app: { url: cfg.webUrl } }]] });
 
+  /** The big button under the message box that sends the player's own number to this chat. */
+  const shareMarkup = (lang) => ({
+    keyboard: [[{ text: t(lang, 'sharePhoneButton'), request_contact: true }]],
+    resize_keyboard: true,
+    is_persistent: true,
+  });
+
+  /**
+   * True until this player has shared their phone number: they get the share button instead of Play.
+   * Without the Go API there is nowhere to keep a number, so nobody is asked.
+   */
+  const locked = (user) => !!cfg.apiUrl && !user.phone_ok;
+
   /** A link button for places where web_app buttons are not allowed, like channels. */
   const linkMarkup = (lang = 'en') => {
     if (!cfg.botUsername || !cfg.shortName) return undefined;
@@ -15,13 +28,14 @@ export function createNotifier({ sender, db, cfg }) {
   };
 
   /** Returns 'sent', 'blocked' or 'failed'. Never throws. */
-  async function toUser(user, text, { html = true, markup = true } = {}) {
+  async function toUser(user, text, { html = true, markup = true, replyMarkup } = {}) {
+    const buttons = replyMarkup ?? (markup ? (locked(user) ? shareMarkup(user.lang) : playMarkup(user.lang)) : null);
     try {
       await sender.send('sendMessage', {
         chat_id: user.chat_id ?? user.id,
         text,
         ...(html ? { parse_mode: 'HTML' } : {}),
-        ...(markup ? { reply_markup: playMarkup(user.lang) } : {}),
+        ...(buttons ? { reply_markup: buttons } : {}),
         link_preview_options: { is_disabled: true },
       });
       return 'sent';
@@ -35,5 +49,5 @@ export function createNotifier({ sender, db, cfg }) {
     }
   }
 
-  return { toUser, playMarkup, linkMarkup };
+  return { toUser, playMarkup, shareMarkup, linkMarkup, locked };
 }

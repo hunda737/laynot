@@ -12,8 +12,13 @@ const CONTACT_REPLIES = {
   phone_in_use: 'contactInUse',
   phone_locked: 'contactLocked',
   phone_invalid: 'contactNotEthiopian',
-  account_not_found: 'contactOpenFirst',
 };
+
+/** After these answers the account has a phone number, so the player is let in. */
+const HAS_PHONE = new Set(['linked', 'already_linked', 'merged', 'phone_locked']);
+
+/** What works before sharing a phone number: finding your ID, choosing a language and stopping messages. */
+const OPEN_COMMANDS = new Set(['id', 'language', 'stop']);
 
 /** "/start@laynot_bot hello" becomes { name: 'start', args: 'hello' }. Null if it is not a command. */
 export function parseCommand(text) {
@@ -38,13 +43,48 @@ export class Bot {
       }
     };
     await attempt('deleteWebhook', {}); // polling and a webhook can't both be on
-    await attempt('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: this.cfg.webUrl } } });
+    // The menu button would open the game before a phone number is shared, so players get theirs one by one.
+    await attempt('setChatMenuButton', { menu_button: this.cfg.apiUrl ? { type: 'commands' } : this.#playMenu() });
     for (const lang of LANGS) {
       const scope = lang === 'en' ? {} : { language_code: lang }; // no code = the default for everyone else
       await attempt('setMyCommands', { commands: COMMANDS.map((c) => ({ command: c.command, description: c[lang] })), ...scope });
       await attempt('setMyDescription', { description: t(lang, 'description'), ...scope });
       await attempt('setMyShortDescription', { short_description: t(lang, 'shortDescription'), ...scope });
     }
+  }
+
+  #playMenu() {
+    return { type: 'web_app', text: 'Play', web_app: { url: this.cfg.webUrl } };
+  }
+
+  /** This player's phone number is saved: from now on they get Play instead of the share button. */
+  async #unlock(user) {
+    this.db.setPhoneOk(user.id);
+    user.phone_ok = 1;
+    await this.sender
+      .send('setChatMenuButton', { chat_id: user.chat_id ?? user.id, menu_button: this.#playMenu() })
+      .catch((e) => console.error(`Menu button failed: ${e.message}`));
+  }
+
+  /** True when this player still has to share a phone number. They may have done it before we kept track. */
+  async #mustShare(user) {
+    if (!this.notifier.locked(user)) return false;
+    if (!(await this.backend.withPhone([user.id]))?.has(user.id)) return true;
+    await this.#unlock(user);
+    return false;
+  }
+
+  /** Let in everyone who shared a number before the bot kept track of it. False when the Go API can't say yet. */
+  async syncPhones() {
+    if (!this.cfg.apiUrl) return true;
+    const waiting = this.db.withoutPhone();
+    for (let i = 0; i < waiting.length; i += 500) {
+      const batch = waiting.slice(i, i + 500);
+      const have = await this.backend.withPhone(batch.map((u) => u.id));
+      if (!have) return false;
+      for (const user of batch) if (have.has(user.id)) await this.#unlock(user);
+    }
+    return true;
   }
 
   async handleUpdate(update) {
@@ -69,6 +109,10 @@ export class Bot {
 
     if (this.admin.isAdmin(user.id) && (await this.admin.onCommand(user, message, cmd))) return;
 
+    if (!OPEN_COMMANDS.has(cmd?.name) && (await this.#mustShare(user))) {
+      return void (await this.#reply(user, t(user.lang, 'askPhone')));
+    }
+
     switch (cmd?.name) {
       case 'help':
         return void (await this.#reply(user, t(user.lang, 'help')));
@@ -92,16 +136,21 @@ export class Bot {
   }
 
   /**
-   * The player tapped "Share my phone number" in the Mini App, and Telegram sent their contact here.
+   * The player tapped "Share my phone number" in this chat or in the Mini App, and Telegram sent their contact here.
    * Anyone can also send a contact by hand, so take only the sender's own card: Telegram fills in
    * `user_id` with the owner of the number. A forwarded card may be an old one.
    */
   async #onContact(user, message) {
     const { contact } = message;
     const own = contact.user_id === message.from.id && !message.forward_origin && !message.via_bot;
-    if (!own) return void (await this.#reply(user, t(user.lang, 'contactNotYours'), { markup: false }));
-    const answer = await this.backend.shareContact(message.from.id, contact.phone_number);
-    await this.#reply(user, t(user.lang, CONTACT_REPLIES[answer] ?? 'contactFailed'));
+    if (!own) return void (await this.#reply(user, t(user.lang, 'contactNotYours'), { markup: this.notifier.locked(user) }));
+    const answer = await this.backend.shareContact(message.from, contact.phone_number);
+    const text = t(user.lang, CONTACT_REPLIES[answer] ?? 'contactFailed');
+    if (!this.notifier.locked(user) || !HAS_PHONE.has(answer)) return void (await this.#reply(user, text));
+    await this.#unlock(user);
+    // One message can't both remove the share button and carry Play.
+    await this.#reply(user, text, { replyMarkup: { remove_keyboard: true } });
+    await this.#reply(user, t(user.lang, 'welcome'));
   }
 
   async #sendQuiz(user) {
@@ -165,6 +214,11 @@ export class Bot {
       await this.sender.send('editMessageText', { chat_id: chatId, message_id: messageId, ...view }).catch(() => {});
     }
     await done();
+    // The request for a phone number again, now in the language they chose.
+    if (kind === 'lg' && view) {
+      const fresh = this.db.getUser(user.id);
+      if (await this.#mustShare(fresh)) await this.#reply(fresh, t(fresh.lang, 'askPhone'));
+    }
   }
 
   /** Telegram tells us when someone blocks or unblocks the bot. */

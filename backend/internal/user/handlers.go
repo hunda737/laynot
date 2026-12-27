@@ -42,6 +42,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireAdmin func(http
 
 	// Called by our Telegram bot only, never by the app.
 	public("POST /v1/internal/telegram/contact", h.telegramContact)
+	public("POST /v1/internal/telegram/phones", h.telegramPhones)
 
 	admin("GET /v1/admin/users", h.adminList)
 	admin("PATCH /v1/admin/users/{id}", h.adminUpdate)
@@ -179,17 +180,44 @@ func (h *Handlers) telegramContact(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	var body struct {
-		TelegramID int64  `json:"telegramId"`
-		Phone      string `json:"phone"`
+		TelegramID   int64  `json:"telegramId"`
+		Phone        string `json:"phone"`
+		Username     string `json:"username"`
+		FirstName    string `json:"firstName"`
+		LastName     string `json:"lastName"`
+		LanguageCode string `json:"languageCode"`
 	}
 	if err := httpx.Decode(r, &body); err != nil {
 		return err
 	}
-	outcome, err := h.svc.LinkTelegramContact(r.Context(), body.TelegramID, body.Phone)
+	outcome, err := h.svc.LinkTelegramContact(r.Context(), TelegramPerson{
+		ID: body.TelegramID, Username: body.Username, FirstName: body.FirstName, LastName: body.LastName, LanguageCode: body.LanguageCode,
+	}, body.Phone)
 	if err != nil {
 		return err
 	}
 	return httpx.OK(w, map[string]string{"status": outcome})
+}
+
+// telegramPhones tells the bot which of these players already shared a phone number.
+func (h *Handlers) telegramPhones(w http.ResponseWriter, r *http.Request) error {
+	if err := checkBotSecret(r, h.svc.cfg.BotAPISecret); err != nil {
+		return err
+	}
+	var body struct {
+		TelegramIDs []int64 `json:"telegramIds"`
+	}
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	if len(body.TelegramIDs) > 500 {
+		return httpx.BadRequest("too_many", "at most 500 ids at a time")
+	}
+	ids, err := h.svc.TelegramIDsWithPhone(r.Context(), body.TelegramIDs)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, map[string]any{"withPhone": ids})
 }
 
 func checkBotSecret(r *http.Request, secret string) error {

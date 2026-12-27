@@ -9,6 +9,22 @@ const T = {
   playButton: { en: '▶ Play', am: '▶ ተጫወት' },
   openButton: { en: '▶ Open Laynot', am: '▶ ላይኖትን ክፈት' },
 
+  sharePhoneButton: { en: '📱 Share my phone number', am: '📱 ስልክ ቁጥሬን አጋራ' },
+
+  // The first thing a new player sees. Nothing else works until they share.
+  askPhone: {
+    en:
+      'Welcome to Laynot! 🎯\n' +
+      'To start playing, share your phone number: tap <b>📱 Share my phone number</b> below.\n\n' +
+      'It keeps one account per player and lets us reach you if you win a prize. Other players never see it.\n\n' +
+      "Don't see the button? Send /start.",
+    am:
+      'ወደ ላይኖት እንኳን በደህና መጡ! 🎯\n' +
+      'ለመጫወት መጀመሪያ ስልክ ቁጥርዎን ያጋሩ፦ ከታች ያለውን <b>📱 ስልክ ቁጥሬን አጋራ</b> ይጫኑ።\n\n' +
+      'ለአንድ ተጫዋች አንድ መለያ እንዲኖር እና ሽልማት ካሸነፉ እንድናገኝዎት ይረዳናል። ሌሎች ተጫዋቾች አያዩትም።\n\n' +
+      'ቁልፉ አይታይዎትም? /start ይላኩ።',
+  },
+
   welcome: {
     en:
       'Welcome to Laynot! 🎯\n' +
@@ -44,8 +60,8 @@ const T = {
   // Shown on the empty chat before Start (512 characters at most).
   description: {
     en:
-      'A daily quiz: 10 questions, a streak and a weekly leaderboard. Includes Beat the Street, the questions from our TikTok street interviews with the share of strangers who got each one right. Tap Start, then Play.',
-    am: 'የዕለት ጥያቄ ጨዋታ፦ 10 ጥያቄዎች፣ ተከታታይ ቀናት እና ሳምንታዊ ደረጃ። ከቲክቶክ የመንገድ ቃለ መጠይቆቻችን የተወሰዱ «Beat the Street» ጥያቄዎችንም ያካትታል። «Start» ይጫኑ፣ ከዚያ «Play»።',
+      'A daily quiz: 10 questions, a streak and a weekly leaderboard. Includes Beat the Street, the questions from our TikTok street interviews with the share of strangers who got each one right. Tap Start, share your phone number, then Play.',
+    am: 'የዕለት ጥያቄ ጨዋታ፦ 10 ጥያቄዎች፣ ተከታታይ ቀናት እና ሳምንታዊ ደረጃ። ከቲክቶክ የመንገድ ቃለ መጠይቆቻችን የተወሰዱ «Beat the Street» ጥያቄዎችንም ያካትታል። «Start» ይጫኑ፣ ስልክ ቁጥርዎን ያጋሩ፣ ከዚያ «Play»።',
   },
   // Shown on the bot's profile (120 characters at most).
   shortDescription: {
@@ -90,15 +106,14 @@ const T = {
   topFooter: { en: 'Best 5 of 7 days counts.', am: 'ከ7 ቀናት ውስጥ ምርጥ 5ቱ ይቆጠራል።' },
 
   // A shared phone number
-  contactSaved: { en: '✅ Your phone number is saved. You can go back to the game.', am: '✅ ስልክ ቁጥርዎ ተቀምጧል። ወደ ጨዋታው መመለስ ይችላሉ።' },
+  contactSaved: { en: '✅ Your phone number is saved.', am: '✅ ስልክ ቁጥርዎ ተቀምጧል።' },
   contactNotYours: {
-    en: 'I can only save your own number. Open Laynot and tap "Share my phone number".',
-    am: 'የራስዎን ቁጥር ብቻ ነው ማስቀመጥ የምችለው። ላይኖትን ከፍተው «ስልክ ቁጥሬን አጋራ» ይጫኑ።',
+    en: 'I can only save your own number. Tap "Share my phone number" to send it.',
+    am: 'የራስዎን ቁጥር ብቻ ነው ማስቀመጥ የምችለው። ለመላክ «ስልክ ቁጥሬን አጋራ» ይጫኑ።',
   },
   contactInUse: { en: 'This number already belongs to another Laynot account.', am: 'ይህ ቁጥር ቀድሞውኑ የሌላ የላይኖት መለያ ነው።' },
   contactLocked: { en: "Your account already has a phone number, and it can't be changed.", am: 'መለያዎ ቀድሞውኑ ስልክ ቁጥር አለው፤ መቀየር አይቻልም።' },
   contactNotEthiopian: { en: 'Only Ethiopian mobile numbers (+251) can be used for now.', am: 'ለአሁኑ የኢትዮጵያ ሞባይል ቁጥሮች (+251) ብቻ ነው የሚሠሩት።' },
-  contactOpenFirst: { en: 'Open Laynot first, then share your number from there.', am: 'መጀመሪያ ላይኖትን ይክፈቱ፣ ከዚያ ቁጥርዎን ከዚያ ያጋሩ።' },
   contactFailed: { en: "I couldn't save your number just now. Please try again in a few minutes.", am: 'አሁን ቁጥርዎን ማስቀመጥ አልቻልኩም። ከጥቂት ደቂቃዎች በኋላ እንደገና ይሞክሩ።' },
 
   // Channel

@@ -8,6 +8,11 @@ export function profileGaps(user: { phone: string | null; adult: boolean } | nul
   return { phone: !!user && !user.phone, adult: !!user && !user.adult };
 }
 
+/** Playing inside Telegram needs a phone number: until the account has one, only the request for it shows. */
+export function mustSharePhone(live: boolean, telegram: boolean, user: { phone: string | null } | null): boolean {
+  return live && telegram && !!user && !user.phone;
+}
+
 /** The part of the profile the player can edit. The phone is not here: it only ever comes from Telegram. */
 export interface ProfileEdits {
   displayName?: string;

@@ -59,7 +59,7 @@ test.describe('a shared contact', () => {
 
   test('each refusal gets its own words, in the language of the player', async () => {
     const { bot, tg, backend } = makeBot();
-    const cases = { already_linked: /saved/, merged: /saved/, phone_in_use: /another/, phone_locked: /can't be changed/, phone_invalid: /Ethiopian/, account_not_found: /Open Laynot first/, unavailable: /try again/, banned: /try again/ };
+    const cases = { already_linked: /saved/, merged: /saved/, phone_in_use: /another/, phone_locked: /can't be changed/, phone_invalid: /Ethiopian/, unavailable: /try again/, banned: /try again/ };
     for (const [answer, words] of Object.entries(cases)) {
       backend.answer = answer;
       await bot.handleUpdate(contactMessage(person(1), { user_id: 1 }));
@@ -78,16 +78,16 @@ test.describe('the Go API client', () => {
   test('sends the id, the number and the secret', async () => {
     let seen;
     const api = make(async (url, init) => ((seen = { url, init }), reply(200, { status: 'merged' })));
-    assert.equal(await api.shareContact(7, PHONE), 'merged');
+    assert.equal(await api.shareContact({ id: 7, first_name: 'Hana', language_code: 'am' }, PHONE), 'merged');
     assert.equal(seen.url, 'http://api.test/v1/internal/telegram/contact');
     assert.equal(seen.init.headers.Authorization, `Bearer ${SECRET}`);
-    assert.deepEqual(JSON.parse(seen.init.body), { telegramId: 7, phone: PHONE });
+    assert.deepEqual(JSON.parse(seen.init.body), { telegramId: 7, phone: PHONE, firstName: 'Hana', languageCode: 'am' });
   });
 
   test('a refusal is final; a failure is tried again', async () => {
     let calls = 0;
     const refuse = make(async () => (calls++, reply(409, { error: { code: 'phone_in_use' } })));
-    assert.equal(await refuse.shareContact(7, PHONE), 'phone_in_use');
+    assert.equal(await refuse.shareContact({ id: 7 }, PHONE), 'phone_in_use');
     assert.equal(calls, 1);
 
     calls = 0;
@@ -95,7 +95,7 @@ test.describe('the Go API client', () => {
       if (++calls === 1) throw new TypeError('fetch failed');
       return calls === 2 ? reply(500, {}) : reply(200, { status: 'linked' });
     });
-    assert.equal(await flaky.shareContact(7, PHONE), 'linked');
+    assert.equal(await flaky.shareContact({ id: 7 }, PHONE), 'linked');
     assert.equal(calls, 3);
   });
 
@@ -106,8 +106,8 @@ test.describe('the Go API client', () => {
         calls++;
         throw new TypeError(`failed for ${PHONE} ${SECRET}`);
       });
-      assert.equal(await down.shareContact(7, PHONE), 'unavailable');
-      assert.equal(await make(async () => reply(401, { error: { code: 'unauthorized' } })).shareContact(7, PHONE), 'unavailable');
+      assert.equal(await down.shareContact({ id: 7 }, PHONE), 'unavailable');
+      assert.equal(await make(async () => reply(401, { error: { code: 'unauthorized' } })).shareContact({ id: 7 }, PHONE), 'unavailable');
     });
     assert.equal(calls, 3);
     assert.match(log, /BOT_API_SECRET/);
@@ -116,6 +116,19 @@ test.describe('the Go API client', () => {
 
   test('says unavailable when it is not set up', async () => {
     const api = createBackend({ url: '', secret: '', fetchImpl: () => assert.fail('must not call') });
-    assert.equal(await api.shareContact(7, PHONE), 'unavailable');
+    assert.equal(await api.shareContact({ id: 7 }, PHONE), 'unavailable');
+    assert.equal(await api.withPhone([7]), null);
+  });
+
+  test('asks who has a phone number, and gives null when the API cannot say', async () => {
+    let seen;
+    const api = make(async (url, init) => ((seen = { url, init }), reply(200, { withPhone: [7] })));
+    assert.deepEqual(await api.withPhone([7, 8]), new Set([7]));
+    assert.equal(seen.url, 'http://api.test/v1/internal/telegram/phones');
+    assert.deepEqual(JSON.parse(seen.init.body), { telegramIds: [7, 8] });
+    await logged(async () => {
+      assert.equal(await make(async () => reply(500, {})).withPhone([7]), null);
+      assert.equal(await make(async () => { throw new TypeError('x'); }).withPhone([7]), null);
+    });
   });
 });

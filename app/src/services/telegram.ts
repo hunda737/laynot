@@ -184,6 +184,11 @@ export function botLink(): string | null {
   return miniAppLink() ?? (BOT ? `https://t.me/${BOT}` : null);
 }
 
+/** The chat with the bot, where a phone number can be shared too. Null when the bot is not configured. */
+export function botChatLink(): string | null {
+  return BOT ? `https://t.me/${BOT}` : null;
+}
+
 /** `botLink` that also opens an invite. A code too long for a link is left out. */
 export function inviteLink(target: StartTarget): string | null {
   const base = botLink();

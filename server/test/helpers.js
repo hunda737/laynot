@@ -65,7 +65,13 @@ export function makeBot(overrides = {}) {
   const clock = () => now;
   const admin = createAdmin({ cfg, db, sender, notifier, now: clock, newId: () => 'abc123' });
   // Stands in for the Go API: records each shared contact and gives `answer`.
-  const backend = { shared: [], answer: 'linked', async shareContact(id, phone) { this.shared.push([id, phone]); return this.answer; } };
+  const backend = {
+    shared: [],
+    answer: 'linked',
+    phones: new Set(),
+    async shareContact(from, phone) { this.shared.push([from.id, phone]); return this.answer; },
+    async withPhone(ids) { return this.phones && new Set(ids.filter((id) => this.phones.has(id))); },
+  };
   const bot = new Bot({ cfg, tg, sender, notifier, db, admin, content, backend, now: clock });
   return { cfg, tg, db, sender, notifier, content, admin, backend, bot, setNow: (t) => (now = t) };
 }

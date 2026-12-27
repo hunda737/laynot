@@ -6,11 +6,13 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { LiveRetry } from '@/components/LiveRetry';
 import { LiveSessionBridge } from '@/components/LiveSessionBridge';
+import { PhoneGate } from '@/components/PhoneGate';
 import { ReferralBridge } from '@/components/ReferralBridge';
 import { TelegramBridge } from '@/components/TelegramBridge';
 import { useHydrated } from '@/hooks/useHydrated';
+import { mustSharePhone } from '@/lib/completeProfile';
 import { useWantsLive } from '@/services/api';
-import { initTelegram } from '@/services/telegram';
+import { initTelegram, isTelegram } from '@/services/telegram';
 import { useSession } from '@/store/useSessionStore';
 import { useTheme } from '@/theme/useTheme';
 
@@ -22,6 +24,7 @@ export default function RootLayout() {
   const live = useWantsLive();
   const launched = useSession((s) => s.launched);
   const sessionStatus = useSession((s) => s.status);
+  const user = useSession((s) => s.user);
   const { colors, scheme } = useTheme();
   // The hand-lettered face on the Home points banner. If it fails to load, text falls back to the system font.
   const [fontsLoaded, fontError] = useFonts({ PermanentMarker_400Regular });
@@ -62,6 +65,16 @@ export default function RootLayout() {
             <ActivityIndicator color={colors.primary} />
           </View>
         )}
+      </>
+    );
+  }
+
+  if (user && mustSharePhone(live, isTelegram(), user)) {
+    return (
+      <>
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        <LiveSessionBridge />
+        <PhoneGate user={user} />
       </>
     );
   }

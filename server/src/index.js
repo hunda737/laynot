@@ -52,6 +52,11 @@ api.on('error', (e) => {
 await new Promise((resolve) => api.listen(cfg.port, resolve));
 
 await bot.setup();
+// The Go API may still be starting, so keep trying until it answers once.
+const syncPhones = async () => {
+  if (!(await bot.syncPhones().catch((e) => (console.error('Phone check failed:', e.message), false)))) setTimeout(syncPhones, 60_000).unref();
+};
+void syncPhones();
 const stopReminders = startReminders({ db, notifier });
 const stopChannel = startChannelJobs({ cfg, db, sender, notifier, content });
 

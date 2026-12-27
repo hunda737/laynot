@@ -145,9 +145,11 @@ func TestTelegramContactRefusals(t *testing.T) {
 
 	e.contactFails(409, "phone_in_use", 2006, "0922100007")
 	e.contactFails(400, "phone_invalid", 2006, "+14155550100")
-	e.contactFails(404, "account_not_found", 2999, "0922100008")
+	e.contactFails(409, "phone_in_use", 2999, "0922100007")
+	e.contactFails(400, "phone_invalid", 2999, "+14155550100")
+	e.contactFails(400, "telegram_id_invalid", 0, "0922100008")
 	if n := e.countUsers(); n != 2 {
-		t.Fatalf("%d users: a contact must never create an account", n)
+		t.Fatalf("%d users: a refused contact must not create an account", n)
 	}
 
 	// The app's own token is not the bot's secret.
@@ -162,6 +164,50 @@ func TestTelegramContactRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.contactFails(403, "banned", 2006, "0922100008")
+}
+
+func TestTelegramContactBeforeTheAppIsOpened(t *testing.T) {
+	e := newEnv(t)
+	body := contact(2020, "0922100020")
+	body["firstName"], body["lastName"], body["languageCode"] = "Hana", "Tesfaye", "am"
+	var out struct {
+		Status string `json:"status"`
+	}
+	e.must(200, "POST", contactPath, botAPISecret, body, &out)
+	if out.Status != "linked" {
+		t.Fatalf("status %q", out.Status)
+	}
+	// Opening the app afterwards signs in to that same account, phone included.
+	sess := e.telegramLogin(2020, "Hana")
+	if m := e.me(sess.AccessToken); m.DisplayName != "Hana Tesfaye" || m.Phone == nil || *m.Phone != "+251922100020" || sess.IsNew {
+		t.Fatalf("me: %+v, new: %v", m, sess.IsNew)
+	}
+
+	// Someone who already has an account under that number (no Telegram on it) gets that account.
+	old := e.phoneLogin("0922100021")
+	if got := e.shareContact(2021, "0922100021"); got != "merged" {
+		t.Fatalf("status %q", got)
+	}
+	if m := e.me(e.telegramLogin(2021, "Liya").AccessToken); m.ID != old.User.ID {
+		t.Fatalf("signed in to %d, want %d", m.ID, old.User.ID)
+	}
+}
+
+func TestTelegramPhones(t *testing.T) {
+	e := newEnv(t)
+	const path = "/v1/internal/telegram/phones"
+	e.telegramLogin(2030, "No phone")
+	e.shareContact(2031, "0922100031")
+	var out struct {
+		WithPhone []int64 `json:"withPhone"`
+	}
+	ask := func(ids ...int64) map[string]any { return map[string]any{"telegramIds": ids} }
+	e.must(200, "POST", path, botAPISecret, ask(2030, 2031, 2032), &out)
+	if len(out.WithPhone) != 1 || out.WithPhone[0] != 2031 {
+		t.Fatalf("with phone: %v", out.WithPhone)
+	}
+	e.must(401, "POST", path, "", ask(2031), nil)
+	e.must(400, "POST", path, botAPISecret, ask(make([]int64, 501)...), nil)
 }
 
 func TestTelegramContactIsOffWithoutASecret(t *testing.T) {

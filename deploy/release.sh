@@ -61,15 +61,27 @@ echo "== Go API"
 if [ ! -e "$api/backend.env" ]; then
   sudo bash "$rel/setup-api.sh" "$env" "$url"
 else
-  sudo cp "$api/bin/laynot" "$api/bin/laynot.old"
+  dumps=/var/lib/postgresql/laynot-backups
+  sudo install -d -m 700 -o postgres -g postgres "$dumps"
+  sudo -u postgres sh -c "cd / && pg_dump -Fc laynot > $dumps/before-release.dump"
+  echo "database saved to $dumps/before-release.dump"
   sudo install -m 755 "$rel/bin/laynot" "$api/bin/laynot.new"
+  # The old program keeps running until the database is ready for the new one.
+  sudo -u laynot bash -c "cd $api && set -a && . ./backend.env && ./bin/laynot.new migrate up" ||
+    { sudo rm -f "$api/bin/laynot.new"; echo "The database update failed. The old version is still running and nothing else was changed."; exit 1; }
+  sudo cp "$api/bin/laynot" "$api/bin/laynot.old"
   sudo mv "$api/bin/laynot.new" "$api/bin/laynot"
   sudo mkdir -p "$api/www"
   sudo cp -r "$rel/www/." "$api/www/"
   sudo chmod -R a+rX "$api/www"
   sudo systemctl restart laynot-api
   sleep 3
-  sudo systemctl is-active laynot-api || { echo "The API did not start: sudo journalctl -u laynot-api -n 30. The old program is $api/bin/laynot.old"; exit 1; }
+  if ! sudo systemctl is-active laynot-api; then
+    sudo cp "$api/bin/laynot.old" "$api/bin/laynot"
+    sudo systemctl restart laynot-api || true
+    echo "The new API did not start, so the old program is back. See: sudo journalctl -u laynot-api -n 40"
+    exit 1
+  fi
 fi
 
 echo "== Node server ($name)"

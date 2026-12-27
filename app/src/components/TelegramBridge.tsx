@@ -52,7 +52,7 @@ function Bridge() {
 }
 
 /** A new player whose Telegram is in Amharic starts in Amharic. */
-function pickLanguage() {
+export function pickLanguage() {
   const { onboarded, setLanguage } = useGame.getState();
   if (!onboarded && telegramUser()?.language_code === 'am') setLanguage('am');
 }

@@ -83,42 +83,57 @@ func (s *Service) issue(ctx context.Context, q db.Querier, userID int64, family,
 
 // --- Telegram -------------------------------------------------------------------------------
 
+// TelegramPerson is who Telegram says someone is: from signed launch data, or from a message to our bot.
+type TelegramPerson struct {
+	ID           int64
+	Username     string
+	FirstName    string
+	LastName     string
+	LanguageCode string
+}
+
+// ensureTelegramUser finds the account signed in with that Telegram id and refreshes its Telegram profile,
+// or creates it. Two at once race on the identity's primary key: retry on a unique violation.
+func ensureTelegramUser(ctx context.Context, tx pgx.Tx, tg TelegramPerson) (id int64, isNew bool, err error) {
+	profile := telegramProfile(telegramProfileFields{Username: tg.Username, FirstName: tg.FirstName, LastName: tg.LastName})
+	subject := strconv.FormatInt(tg.ID, 10)
+	id, err = userIDByTelegram(ctx, tx, tg.ID)
+	if err == nil {
+		_, err = tx.Exec(ctx, `UPDATE identities SET profile = $2, updated_at = now()
+			WHERE provider = 'telegram' AND subject = $1`, subject, profile)
+		return id, false, err
+	}
+	if !errors.Is(err, errNoUser) {
+		return 0, false, err
+	}
+	lang := "en"
+	if tg.LanguageCode == "am" {
+		lang = "am"
+	}
+	name := strings.TrimSpace(tg.FirstName + " " + tg.LastName)
+	if id, err = insertUser(ctx, tx, truncate(name, 40), lang, nil); err != nil {
+		return 0, false, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO identities (user_id, provider, subject, profile)
+		VALUES ($1, 'telegram', $2, $3)`, id, subject, profile)
+	return id, true, err
+}
+
 func (s *Service) LoginTelegram(ctx context.Context, initData, ua string) (*Session, error) {
 	tg, ok := auth.VerifyInitData(initData, s.cfg.BotToken, s.now())
 	if !ok {
 		return nil, httpx.NewError(http.StatusUnauthorized, "init_data_invalid", "Telegram sign-in data is invalid or expired")
 	}
-	profile := telegramProfile(telegramProfileFields{Username: tg.Username, FirstName: tg.FirstName, LastName: tg.LastName})
-	subject := strconv.FormatInt(tg.ID, 10)
 
 	var sess *Session
 	// Two first logins at once race on the identity's primary key; the loser retries and finds it.
 	for attempt := 0; attempt < 2; attempt++ {
 		err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-			isNew := false
-			id, err := userIDByTelegram(ctx, tx, tg.ID)
-			switch {
-			case errors.Is(err, errNoUser):
-				name := strings.TrimSpace(tg.FirstName + " " + tg.LastName)
-				lang := "en"
-				if tg.LanguageCode == "am" {
-					lang = "am"
-				}
-				if id, err = insertUser(ctx, tx, truncate(name, 40), lang, nil); err != nil {
-					return err
-				}
-				if _, err = tx.Exec(ctx, `INSERT INTO identities (user_id, provider, subject, profile)
-					VALUES ($1, 'telegram', $2, $3)`, id, subject, profile); err != nil {
-					return err
-				}
-				isNew = true
-			case err != nil:
+			id, isNew, err := ensureTelegramUser(ctx, tx, TelegramPerson{
+				ID: tg.ID, Username: tg.Username, FirstName: tg.FirstName, LastName: tg.LastName, LanguageCode: tg.LanguageCode,
+			})
+			if err != nil {
 				return err
-			default:
-				if _, err = tx.Exec(ctx, `UPDATE identities SET profile = $2, updated_at = now()
-					WHERE provider = 'telegram' AND subject = $1`, subject, profile); err != nil {
-					return err
-				}
 			}
 			u, err := getUser(ctx, tx, id)
 			if err != nil {
@@ -542,20 +557,21 @@ const (
 
 // LinkTelegramContact puts a phone number that Telegram gave our bot on the account signed in with that
 // Telegram id, with the same rules as LinkPhone. The caller must have checked that the contact is the
-// sender's own. It never creates an account, and a repeated contact changes nothing.
-func (s *Service) LinkTelegramContact(ctx context.Context, telegramID int64, rawPhone string) (string, error) {
+// sender's own. Players share it in the chat before they ever open the app, so this creates the account
+// when there is none; a refused number creates nothing. A repeated contact changes nothing.
+func (s *Service) LinkTelegramContact(ctx context.Context, tg TelegramPerson, rawPhone string) (string, error) {
+	if tg.ID <= 0 {
+		return "", httpx.BadRequest("telegram_id_invalid", "telegramId is required")
+	}
 	phone, ok := auth.NormalizePhone(rawPhone)
 	if !ok {
 		return "", errBadPhone
 	}
 	var outcome string
-	// A merge finishing at the same moment moves the Telegram sign-in: look the account up again once.
+	// Look again once if the account changed meanwhile: a merge moved the sign-in, or the app created it.
 	for attempt := 0; ; attempt++ {
 		err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-			id, err := userIDByTelegram(ctx, tx, telegramID)
-			if errors.Is(err, errNoUser) {
-				return httpx.NewError(http.StatusNotFound, "account_not_found", "no account uses this Telegram sign-in")
-			}
+			id, _, err := ensureTelegramUser(ctx, tx, tg)
 			if err != nil {
 				return err
 			}
@@ -563,7 +579,7 @@ func (s *Service) LinkTelegramContact(ctx context.Context, telegramID int64, raw
 			return err
 		})
 		switch {
-		case errors.Is(err, errAccountClosed) && attempt == 0:
+		case attempt == 0 && (errors.Is(err, errAccountClosed) || isUniqueViolation(err)):
 			continue
 		case isUniqueViolation(err):
 			return "", errPhoneInUse
@@ -572,6 +588,24 @@ func (s *Service) LinkTelegramContact(ctx context.Context, telegramID int64, raw
 		}
 		return outcome, nil
 	}
+}
+
+// TelegramIDsWithPhone returns which of these Telegram ids have an account with a phone number.
+func (s *Service) TelegramIDsWithPhone(ctx context.Context, ids []int64) ([]int64, error) {
+	subjects := make([]string, len(ids))
+	for i, id := range ids {
+		subjects[i] = strconv.FormatInt(id, 10)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT i.subject::bigint FROM identities i JOIN users u ON u.id = i.user_id
+		WHERE i.provider = 'telegram' AND i.subject = ANY($1) AND u.phone IS NOT NULL`, subjects)
+	if err != nil {
+		return nil, err
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if found == nil {
+		found = []int64{}
+	}
+	return found, err
 }
 
 // attachPhone puts a phone already proven to be the user's on their account, or merges them into the

@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS users (
   streak INTEGER NOT NULL DEFAULT 0,
   best_streak INTEGER NOT NULL DEFAULT 0,
   last_reminder_day TEXT,
-  nudges INTEGER NOT NULL DEFAULT 0     -- comeback messages sent since the last play
+  nudges INTEGER NOT NULL DEFAULT 0,    -- comeback messages sent since the last play
+  phone_ok INTEGER NOT NULL DEFAULT 0   -- the Go API has their phone number
 );
 CREATE TABLE IF NOT EXISTS scores (
   user_id INTEGER NOT NULL, day TEXT NOT NULL, score INTEGER NOT NULL, correct INTEGER NOT NULL,
@@ -49,6 +50,10 @@ export class Db {
     this.sql = new DatabaseSync(file);
     if (file !== ':memory:') this.sql.exec('PRAGMA journal_mode = WAL');
     this.sql.exec(SCHEMA);
+    // A database from before phone_ok existed.
+    if (!this.sql.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'phone_ok')) {
+      this.sql.exec('ALTER TABLE users ADD COLUMN phone_ok INTEGER NOT NULL DEFAULT 0');
+    }
   }
 
   close() {
@@ -135,6 +140,13 @@ export class Db {
   }
   setStatus(id, status) {
     this.sql.prepare('UPDATE users SET status = ? WHERE id = ?').run(status, id);
+  }
+  setPhoneOk(id) {
+    this.sql.prepare('UPDATE users SET phone_ok = 1 WHERE id = ?').run(id);
+  }
+  /** Players in the chat whose phone number we don't know about. */
+  withoutPhone() {
+    return this.sql.prepare('SELECT * FROM users WHERE started = 1 AND phone_ok = 0').all();
   }
   markReminded(id, day, nudges) {
     this.sql.prepare('UPDATE users SET last_reminder_day = ?, nudges = ? WHERE id = ?').run(day, nudges, id);
