@@ -153,7 +153,7 @@ func TestSettingsMigrationDropsOnlyPreMadeDrafts(t *testing.T) {
 	exec(`INSERT INTO daily_attempts (user_id, day) SELECT id, '2099-01-03' FROM users`)
 
 	ran, err := db.Migrate(ctx, pool)
-	if err != nil || len(ran) != 1 || ran[0] != "0005_settings" {
+	if err != nil || len(ran) < 1 || ran[0] != "0005_settings" { // later migrations may follow it
 		t.Fatalf("applied %v (err %v)", ran, err)
 	}
 	rows, err := pool.Query(ctx, `SELECT day::text FROM daily_sets ORDER BY day`)

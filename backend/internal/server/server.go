@@ -10,9 +10,15 @@ import (
 
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/config"
+	"laynot/backend/internal/duel"
 	"laynot/backend/internal/httpx"
+	"laynot/backend/internal/minigame"
 	"laynot/backend/internal/play"
+	"laynot/backend/internal/prize"
 	"laynot/backend/internal/question"
+	"laynot/backend/internal/referral"
+	"laynot/backend/internal/room"
+	"laynot/backend/internal/social"
 	"laynot/backend/internal/user"
 	"laynot/backend/internal/wallet"
 )
@@ -22,17 +28,30 @@ type Deps struct {
 	Questions *question.Service
 	Wallet    *wallet.Service
 	Play      *play.Service
+	Games     *minigame.Service
+	Prizes    *prize.Service
+	Referrals *referral.Service
+	Social    *social.Service
+	Duels     *duel.Service
+	Rooms     *room.Hub
 	Tokens    *auth.Tokens
 }
 
 func NewDeps(pool *pgxpool.Pool, cfg *config.Config, sms auth.SMSSender) *Deps {
 	tokens := auth.NewTokens(cfg.JWTSecret)
 	w := wallet.NewService(pool, cfg.DailyTZ)
+	q := question.NewService(pool, cfg.DailyTZ)
 	return &Deps{
 		Users:     user.NewService(pool, cfg, tokens, sms),
-		Questions: question.NewService(pool, cfg.DailyTZ),
+		Questions: q,
 		Wallet:    w,
 		Play:      play.NewService(pool, w),
+		Games:     minigame.NewService(pool, w, cfg.DailyTZ),
+		Prizes:    prize.NewService(pool, q, cfg.DailyTZ),
+		Referrals: referral.NewService(pool, w, cfg.DailyTZ),
+		Social:    social.NewService(pool, q),
+		Duels:     duel.NewService(pool, q, w),
+		Rooms:     room.NewHub(room.NewDeps(pool, q, w)),
 		Tokens:    tokens,
 	}
 }
@@ -48,6 +67,12 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	question.NewHandlers(d.Questions).Mount(mux, requireUser, requireEditor)
 	wallet.NewHandlers(d.Wallet).Mount(mux, requireUser)
 	play.NewHandlers(d.Play).Mount(mux, requireUser, requireEditor)
+	minigame.NewHandlers(d.Games).Mount(mux, requireUser)
+	prize.NewHandlers(d.Prizes).Mount(mux, requireUser, requireEditor, requireAdmin)
+	referral.NewHandlers(d.Referrals).Mount(mux, requireUser, requireEditor, requireAdmin)
+	social.NewHandlers(d.Social).Mount(mux, requireUser, requireEditor, requireAdmin)
+	duel.NewHandlers(d.Duels).Mount(mux, requireUser, requireEditor, requireAdmin)
+	room.NewHandlers(d.Rooms, d.authenticate, cfg.CORSOrigins, pool).Mount(mux, requireUser, requireEditor, requireAdmin)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -78,5 +103,28 @@ func (d *Deps) SetClock(now func() time.Time) {
 	d.Questions.SetClock(now)
 	d.Wallet.SetClock(now)
 	d.Play.SetClock(now)
+	d.Games.SetClock(now)
+	d.Prizes.SetClock(now)
+	d.Referrals.SetClock(now)
+	d.Social.SetClock(now)
+	d.Duels.SetClock(now)
+	d.Rooms.SetClock(now)
 	d.Tokens.SetClock(now)
+}
+
+// authenticate checks the access token a live room socket sends as its first message: a valid token for an
+// active account.
+func (d *Deps) authenticate(ctx context.Context, token string) (int64, error) {
+	id, err := d.Tokens.ParseAccess(token)
+	if err != nil {
+		return 0, err
+	}
+	_, status, err := d.Users.Lookup(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if status != "active" {
+		return 0, httpx.Unauthorized("account is not active")
+	}
+	return id, nil
 }

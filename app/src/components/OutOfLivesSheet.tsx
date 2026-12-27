@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { refillSponsor, type Sponsor } from '@/data/sponsors';
-import { useAdsLeft, useLives } from '@/hooks/useEconomy';
+import { liveAdLife, liveSponsoredRefill, useAdsLeft, useLives, useRefillUsed } from '@/hooks/useEconomy';
 import { useT } from '@/i18n';
 import { dayKey, formatCountdown } from '@/lib/clock';
+import { isLive } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
 import { fixed, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -37,7 +38,7 @@ export function OutOfLivesSheet({
   const missedCount = useGame((s) => s.missed.length);
   const ad = useRewardedAd();
   const sponsor = refillSponsor();
-  const refillUsed = useGame((s) => s.sponsoredRefillDay === dayKey(now));
+  const refillUsed = useRefillUsed(now);
   const claimSponsoredRefill = useGame((s) => s.claimSponsoredRefill);
   const [refilling, setRefilling] = useState(false);
 
@@ -102,8 +103,14 @@ export function OutOfLivesSheet({
               disabled={adsLeft <= 0}
               onPress={() =>
                 ad.show(t('ad.rewardLife'), () => {
-                  gainLife();
-                  onLifeGained?.();
+                  if (!isLive()) {
+                    gainLife();
+                    onLifeGained?.();
+                    return;
+                  }
+                  liveAdLife()
+                    .then((ok) => ok && onLifeGained?.())
+                    .catch(() => {});
                 })
               }
             />
@@ -140,7 +147,13 @@ export function OutOfLivesSheet({
           sponsor={sponsor}
           onDone={() => {
             setRefilling(false);
-            if (claimSponsoredRefill()) onLifeGained?.();
+            if (!isLive()) {
+              if (claimSponsoredRefill()) onLifeGained?.();
+              return;
+            }
+            liveSponsoredRefill()
+              .then((ok) => ok && onLifeGained?.())
+              .catch(() => {});
           }}
         />
       )}

@@ -7,29 +7,38 @@ import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Button, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { useT } from '@/i18n';
 import { LEAGUE_NAME_MAX, LEAGUE_NAME_MIN } from '@/lib/league';
+import { getApi } from '@/services/api';
 import { haptic } from '@/services/haptics';
-import { useGame } from '@/store/useGameStore';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 export default function NewLeague() {
   const { colors } = useTheme();
   const { t } = useT();
-  const createLeague = useGame((s) => s.createLeague);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   // Counts failed attempts, so the field shakes again each time.
   const [fails, setFails] = useState(0);
 
-  const create = () => {
+  const create = async () => {
     const trimmed = name.trim();
     if (trimmed.length < LEAGUE_NAME_MIN || trimmed.length > LEAGUE_NAME_MAX) {
       setFails((n) => n + 1);
       return setError(t('league.nameInvalid'));
     }
-    haptic.success();
-    const league = createLeague(trimmed);
-    router.replace({ pathname: '/league/[id]', params: { id: league.id } });
+    setBusy(true);
+    try {
+      const league = await getApi().leagues.create(trimmed);
+      haptic.success();
+      router.replace({ pathname: '/league/[id]', params: { id: league.id } });
+    } catch {
+      haptic.error();
+      setFails((n) => n + 1);
+      setError(t('league.actionFailed'));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -66,7 +75,7 @@ export default function NewLeague() {
         </Shake>
       </FadeInUp>
       <FadeInUp index={3}>
-        <Button label={t('league.create')} icon="add" onPress={create} />
+        <Button label={t('league.create')} icon="add" onPress={create} loading={busy} />
       </FadeInUp>
     </Screen>
   );

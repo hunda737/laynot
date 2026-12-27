@@ -1,17 +1,17 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn, useCountUp } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
-import { PRIZE_AMOUNTS, weeklySponsor } from '@/data/prizes';
-import { useYouInput } from '@/hooks/useBoard';
+import { usePrizes } from '@/hooks/usePrizes';
 import { useNow } from '@/hooks/useNow';
 import { formatBirr, formatSpan, useT, type StringKey } from '@/i18n';
-import { dayKey, HOUR_MS, msUntilWeekEnd, parseDayKey, weekStart } from '@/lib/clock';
-import { lastWeekWinners, MIN_DAYS_FOR_PRIZE, prizeEligibility } from '@/lib/leaderboard';
-import { useGame } from '@/store/useGameStore';
+import { msUntilWeekEnd } from '@/lib/clock';
+import { MIN_DAYS_FOR_PRIZE } from '@/lib/leaderboard';
+import { ApiError, type MyPrize } from '@/services/api/contracts';
+import { claimPrize } from '@/services/api/core';
 import { useReducedMotion } from '@/theme/motion';
 import { fixed, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -22,19 +22,12 @@ export default function Prizes() {
   const { colors } = useTheme();
   const { t, lang } = useT();
   const now = useNow(30_000);
-  const today = dayKey(now);
-  const you = useYouInput();
-  const profile = useGame((s) => s.profile);
-
-  const sponsor = weeklySponsor(today);
-  const elig = prizeEligibility(profile, you.scores, today);
-  const winners = lastWeekWinners(today, you);
-  const inReview = now - parseDayKey(weekStart(today)).getTime() < 48 * HOUR_MS;
+  const { sponsor, amounts, eligibility: elig, minDays, winners, claimable, reload } = usePrizes();
 
   const checks: [boolean, string][] = [
     [elig.signedUp, t('prizes.eligSignup')],
     [elig.adult, t('prizes.eligAdult')],
-    [elig.enoughDays, t('prizes.eligDays', { min: MIN_DAYS_FOR_PRIZE, n: elig.daysPlayed })],
+    [elig.enoughDays, t('prizes.eligDays', { min: minDays ?? MIN_DAYS_FOR_PRIZE, n: elig.daysPlayed })],
   ];
 
   return (
@@ -50,7 +43,7 @@ export default function Prizes() {
             {t('prizes.fundedBy', { name: sponsor.name })}
           </Txt>
           <View style={styles.amounts}>
-            {PRIZE_AMOUNTS.map((amount, i) => (
+            {amounts.map((amount, i) => (
               <PopIn key={i} index={i} delay={160} style={{ flex: 1 }}>
                 <View style={[styles.amount, { backgroundColor: fixed.white }, i === 0 && { transform: [{ scale: 1.08 }] }]}>
                   <Txt variant="tiny" style={{ color: sponsor.color }}>
@@ -86,6 +79,10 @@ export default function Prizes() {
         </Card>
       </FadeInUp>
 
+      {claimable.map((p) => (
+        <ClaimCard key={p.id} prize={p} onClaimed={reload} />
+      ))}
+
       <FadeInUp index={2}>
         <Card style={{ borderColor: elig.eligible ? colors.success : colors.border }}>
           <View style={styles.step}>
@@ -116,21 +113,21 @@ export default function Prizes() {
         <Card>
           <Txt variant="heading">{t('prizes.lastWeek')}</Txt>
           {winners.map((w, i) => (
-            <View key={w.id} style={styles.step}>
+            <View key={w.key} style={styles.step}>
               <Avatar name={w.name} color={w.isYou ? colors.primaryStrong : undefined} />
               <View style={{ flex: 1 }}>
                 <Txt variant="bodyStrong">
                   {t(PLACES[i])} · {w.name}
                 </Txt>
                 <Txt variant="small" tone="muted">
-                  {w.score} · {formatBirr(lang, PRIZE_AMOUNTS[i])}
+                  {w.score} · {formatBirr(lang, w.amount)}
                 </Txt>
               </View>
               <View>
                 <Badge
-                  label={inReview ? t('prizes.inReview') : t('prizes.paid')}
-                  bg={inReview ? colors.goldSoft : colors.successSoft}
-                  fg={inReview ? colors.gold : colors.success}
+                  label={w.paid ? t('prizes.paid') : t('prizes.inReview')}
+                  bg={w.paid ? colors.successSoft : colors.goldSoft}
+                  fg={w.paid ? colors.success : colors.gold}
                 />
               </View>
             </View>
@@ -158,6 +155,39 @@ export default function Prizes() {
   );
 }
 
+/** A won prize that still needs a payout number. Prize money is paid by hand to the number given here. */
+function ClaimCard({ prize, onClaimed }: { prize: MyPrize; onClaimed: () => void }) {
+  const { colors } = useTheme();
+  const { t, lang } = useT();
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = () => {
+    setBusy(true);
+    setError(null);
+    claimPrize(prize.id, `+251${phone}`)
+      .then(onClaimed)
+      .catch((e) => setError(e instanceof ApiError && e.code === 'phone_invalid' ? t('signup.invalidPhone') : t('live.answerFailed')))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Card style={{ borderColor: colors.gold }}>
+      <Txt variant="heading">{t('prizes.claimTitle', { amount: formatBirr(lang, prize.amount) })}</Txt>
+      <Txt tone="muted">{t('prizes.claimBody')}</Txt>
+      <TextInput
+        value={phone}
+        onChangeText={(v) => setPhone(v.replace(/\D/g, '').slice(0, 9))}
+        placeholder="9XXXXXXXX"
+        placeholderTextColor={colors.textMuted}
+        keyboardType="phone-pad"
+        style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+      />
+      {error && <Txt tone="danger">{error}</Txt>}
+      <Button label={t('prizes.claimSend')} onPress={send} loading={busy} disabled={phone.length < 9} />
+    </Card>
+  );
+}
+
 /** A prize amount on its white tile. Counts up from zero the first time it shows. */
 function PrizeAmount({ amount }: { amount: number }) {
   const reduced = useReducedMotion();
@@ -179,5 +209,6 @@ const styles = StyleSheet.create({
   amounts: { flexDirection: 'row', gap: space.sm, alignSelf: 'stretch', marginVertical: space.sm },
   amount: { borderRadius: radius.md, paddingVertical: space.md, alignItems: 'center', gap: 2 },
   step: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  input: { minHeight: 50, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.lg, fontSize: 18 },
   num: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 });

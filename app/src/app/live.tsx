@@ -5,13 +5,15 @@ import { StyleSheet, View } from 'react-native';
 import { Field } from '@/components/Field';
 import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt, type IconName } from '@/components/ui';
-import { useT } from '@/i18n';
-import { isRoomCode, newRoomCode } from '@/lib/live';
+import { useT, type StringKey } from '@/i18n';
+import { isRoomCode } from '@/lib/live';
+import { getApi, useIsLive } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
 import { modeColors, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 export default function LiveHome() {
+  const serverMode = useIsLive();
   const { colors } = useTheme();
   const { t } = useT();
   const stats = useGame((s) => s.liveStats);
@@ -19,13 +21,48 @@ export default function LiveHome() {
   const [error, setError] = useState<string | null>(null);
   // Counts failed attempts, so the field shakes again each time.
   const [fails, setFails] = useState(0);
+  const [busy, setBusy] = useState<'host' | 'join' | null>(null);
+  const [hostError, setHostError] = useState<string | null>(null);
 
-  const join = () => {
-    if (!isRoomCode(code)) {
-      setFails((n) => n + 1);
-      return setError(t('live.badCode'));
+  const fail = (message: string) => {
+    setFails((n) => n + 1);
+    setError(message);
+  };
+
+  const host = async () => {
+    setBusy('host');
+    setHostError(null);
+    try {
+      // The server issues the code, so two rooms can never share one.
+      const room = await getApi().rooms.create();
+      router.push({ pathname: '/live/[code]', params: { code: room.code } });
+    } catch {
+      setHostError(t('live.createFailed'));
+    } finally {
+      setBusy(null);
     }
-    router.push({ pathname: '/live/[code]', params: { code, mode: 'join' } });
+  };
+
+  const join = async () => {
+    if (!isRoomCode(code)) return fail(t('live.badCode'));
+    setBusy('join');
+    try {
+      const found = await getApi().rooms.lookup(code);
+      if (!found.ok) {
+        const reasons: Record<typeof found.reason, StringKey> = {
+          not_found: 'live.err.notFound',
+          full: 'live.err.full',
+          started: 'live.err.started',
+          closed: 'live.err.closed',
+        };
+        return fail(t(reasons[found.reason]));
+      }
+      router.push({ pathname: '/live/[code]', params: { code } });
+    } catch {
+      fail(t('live.joinFailed'));
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
@@ -55,11 +92,12 @@ export default function LiveHome() {
       <FadeInUp index={1}>
         <Card>
           <CardHead icon="radio" title={t('live.host')} body={t('live.hostBody')} />
-          <Button
-            label={t('live.host')}
-            icon="radio"
-            onPress={() => router.push({ pathname: '/live/[code]', params: { code: newRoomCode(), mode: 'host' } })}
-          />
+          <Button label={busy === 'host' ? t('live.creating') : t('live.host')} icon="radio" disabled={busy !== null} onPress={host} />
+          {hostError && (
+            <Txt variant="small" tone="danger">
+              {hostError}
+            </Txt>
+          )}
         </Card>
       </FadeInUp>
 
@@ -82,15 +120,23 @@ export default function LiveHome() {
               style={{ letterSpacing: 8, textAlign: 'center', fontSize: 22 }}
             />
           </Shake>
-          <Button label={t('live.joinCta')} kind="secondary" icon="enter-outline" onPress={join} disabled={code.length !== 4} />
+          <Button
+            label={busy === 'join' ? t('live.checking') : t('live.joinCta')}
+            kind="secondary"
+            icon="enter-outline"
+            onPress={join}
+            disabled={code.length !== 4 || busy !== null}
+          />
         </Card>
       </FadeInUp>
 
-      <FadeInUp index={3}>
-        <Txt variant="small" tone="muted" center>
-          {t('live.demoNote')}
-        </Txt>
-      </FadeInUp>
+      {!serverMode && (
+        <FadeInUp index={3}>
+          <Txt variant="small" tone="muted" center>
+            {t('live.demoNote')}
+          </Txt>
+        </FadeInUp>
+      )}
     </Screen>
   );
 }

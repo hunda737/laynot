@@ -1,117 +1,128 @@
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Confetti, FadeInUp, Pop, PopIn, useCountUp } from '@/components/motion';
-import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components/quiz';
+import { ProgressDots, QuestionView, RevealPanel, TimerBar } from '@/components/quiz';
 import { CoinChip } from '@/components/status';
 import { ChoiceBars } from '@/components/StreetStats';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
-import { useNow } from '@/hooks/useNow';
-import { useT } from '@/i18n';
-import {
-  botLiveAnswer,
-  isRoomCode,
-  LIVE_TIME_MS,
-  liveCoins,
-  livePhase,
-  liveRoom,
-  liveStandings,
-  newRoomCode,
-  playersAt,
-  roomPicks,
-  type LiveAnswer,
-  type RoomMode,
-  type Standing,
-} from '@/lib/live';
-import { scoreAnswer, type AnswerMark } from '@/lib/scoring';
+import { useRoom, type RoomHandle } from '@/hooks/useRoom';
+import { useT, type StringKey } from '@/i18n';
+import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
+import { myMarks, myStanding, type GoneReason } from '@/lib/roomClient';
+import { getApi, useIsLive, type RoomPlayerView, type RoomStandingRow } from '@/services/api';
 import { haptic } from '@/services/haptics';
-import { goBack } from '@/services/nav';
 import { roomLink, shareMessage } from '@/services/share';
-import { nowTs, todayKey, useGame, type AnswerLog } from '@/store/useGameStore';
+import { type AnswerLog } from '@/store/useGameStore';
 import { fixed, medals, modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 export default function LiveRoomScreen() {
-  const { code, mode } = useLocalSearchParams<{ code: string; mode?: string }>();
+  const { code } = useLocalSearchParams<{ code: string }>();
   if (!code || !isRoomCode(code)) return <Redirect href="/live" />;
-  const roomMode: RoomMode = mode === 'join' ? 'join' : 'host';
-  return <Game key={`${code}:${roomMode}`} code={code} mode={roomMode} />;
+  return <Game key={code} code={code} />;
 }
 
-function Game({ code, mode }: { code: string; mode: RoomMode }) {
+type Dialog = { kind: 'leave' } | { kind: 'close' } | { kind: 'kick'; id: string; name: string };
+
+function Game({ code }: { code: string }) {
+  const live = useIsLive();
   const { colors } = useTheme();
   const { t, L } = useT();
-  const now = useNow(200);
-  const profile = useGame((s) => s.profile);
-  const finishLiveRoom = useGame((s) => s.finishLiveRoom);
-  const youName = profile?.name ?? t('ranks.you');
-
-  const [openedAt] = useState(nowTs);
-  const [room] = useState(() => liveRoom(code, mode, todayKey()));
-  const [hostStart, setHostStart] = useState<number | null>(null);
-  const [yours, setYours] = useState<(LiveAnswer | undefined)[]>([]);
-  const [skips, setSkips] = useState<Record<string, number>>({});
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  const room = useRoom(code);
+  const s = room.snapshot;
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  const startAt = mode === 'join' ? openedAt + (room.autoStartMs ?? 0) : hostStart;
-  const started = startAt !== null && now >= startAt;
-  const players = useMemo(
-    () => playersAt(room, (started && startAt !== null ? startAt : now) - openedAt),
-    [room, started, startAt, now, openedAt],
-  );
-  const phase = started && startAt !== null ? livePhase(room, players, startAt, yours, skips, now) : null;
-  const final = phase?.kind === 'final';
-  const standings = useMemo(
-    () => (final ? liveStandings(room, players, yours, youName, room.questions.length - 1) : null),
-    [final, room, players, yours, youName],
-  );
-  const me = standings?.find((s) => s.isYou);
+  const me = s ? myStanding(s) : null;
   // Zero until the final results appear, so the score counts up on the last screen.
   const shownScore = useCountUp(me?.score ?? 0, 900);
 
-  // Record the game once, when the final results first appear.
-  const recorded = useRef(false);
-  useEffect(() => {
-    if (!me || !standings || recorded.current) return;
-    recorded.current = true;
-    finishLiveRoom(me.score, me.correct, me.rank);
-    if (me.rank === 1) haptic.success();
-  }, [me, standings, finishLiveRoom]);
+  const inGame = s?.phase === 'question' || s?.phase === 'reveal' || s?.phase === 'standings';
+  const hostInLobby = s?.phase === 'lobby' && room.isHost;
+  const needsConfirm = inGame || hostInLobby;
+  usePreventRemove(needsConfirm && !leaving, () => setDialog({ kind: hostInLobby ? 'close' : 'leave' }));
 
-  usePreventRemove(started && !final && !leaving, () => setConfirmLeave(true));
+  const rank1 = s?.phase === 'final' && me?.rank === 1;
+  const gameId = s?.gameId;
+  useEffect(() => {
+    if (rank1) haptic.success();
+  }, [rank1, gameId]);
 
   // Navigate only after the guard above is off, or it would block the exit.
   useEffect(() => {
     if (leaving) router.dismissTo('/live');
   }, [leaving]);
 
-  const leaveDialog = (
+  const leaveNow = () => {
+    room.leave();
+    setLeaving(true);
+  };
+  const close = () => (needsConfirm ? setDialog({ kind: hostInLobby ? 'close' : 'leave' }) : leaveNow());
+
+  const dialogEl = (
     <ConfirmDialog
-      visible={confirmLeave}
-      title={t('live.leaveTitle')}
-      body={t('live.leaveBody')}
-      confirmLabel={t('live.leave')}
+      visible={dialog !== null}
+      title={dialog?.kind === 'kick' ? t('live.kickTitle', { name: dialog.name }) : dialog?.kind === 'close' ? t('live.closeTitle') : t('live.leaveTitle')}
+      body={dialog?.kind === 'kick' ? t('live.kickBody') : dialog?.kind === 'close' ? t('live.closeBody') : t('live.leaveBody')}
+      confirmLabel={dialog?.kind === 'kick' ? t('live.kick') : dialog?.kind === 'close' ? t('live.closeRoom') : t('live.leave')}
       cancelLabel={t('common.cancel')}
       destructive
-      onCancel={() => setConfirmLeave(false)}
+      onCancel={() => setDialog(null)}
       onConfirm={() => {
-        setConfirmLeave(false);
-        setLeaving(true);
+        const d = dialog;
+        setDialog(null);
+        if (d?.kind === 'kick') room.kick(d.id);
+        else leaveNow();
       }}
     />
   );
-  const close = () => (started && !final ? setConfirmLeave(true) : goBack());
 
-  // ---------- Lobby ----------
-  if (!phase) {
-    const host = room.host;
+  const banner =
+    room.status === 'reconnecting' || room.status === 'offline' ? (
+      <View style={[styles.banner, { backgroundColor: colors.dangerSoft, borderColor: colors.danger }]}>
+        <Icon name="cloud-offline" size={18} color={colors.danger} />
+        <Txt variant="small" tone="danger" style={{ flex: 1 }}>
+          {room.status === 'offline' ? t('live.offline') : t('live.reconnecting')}
+        </Txt>
+        {room.status === 'offline' && <Button small kind="secondary" label={t('live.retry')} onPress={room.retry} />}
+      </View>
+    ) : null;
+
+  // ---------- The room is gone ----------
+  if (room.gone) return <Gone reason={room.gone} />;
+
+  // ---------- Connecting ----------
+  if (!s) {
     return (
       <Screen>
         <TopBar left="close" onLeft={close} title={t('live.title')} />
+        {banner}
+        {room.status !== 'offline' && (
+          <Txt tone="muted" center>
+            {t('live.connecting')}
+          </Txt>
+        )}
+        {!live && (
+          <Txt variant="small" tone="muted" center>
+            {t('live.demoNote')}
+          </Txt>
+        )}
+      </Screen>
+    );
+  }
+
+  // ---------- Lobby ----------
+  if (s.phase === 'lobby') {
+    const host = s.players.find((p) => p.host);
+    const enough = s.players.length >= LIVE_MIN_PLAYERS;
+    return (
+      <Screen>
+        <TopBar left="close" onLeft={close} title={t('live.title')} />
+        {banner}
         <PopIn>
           <HeroCard color={modeColors.live} align="center" pattern="rings">
             <Txt variant="tiny" tone="onAccent" style={{ opacity: 0.85 }}>
@@ -120,11 +131,8 @@ function Game({ code, mode }: { code: string; mode: RoomMode }) {
             <Txt tone="onAccent" style={styles.code}>
               {code}
             </Txt>
-            {host ? (
-              <Txt tone="onAccent">{t('live.hostedBy', { name: host.name })}</Txt>
-            ) : (
-              <Button small kind="ink" icon="share-social" label={t('live.shareCode')} onPress={() => shareRoom(t('live.shareText', { code }), code)} />
-            )}
+            {!room.isHost && host ? <Txt tone="onAccent">{t('live.hostedBy', { name: host.name })}</Txt> : null}
+            <Button small kind="ink" icon="share-social" label={t('live.shareCode')} onPress={() => shareRoom(t('live.shareText', { code }), code)} />
           </HeroCard>
         </PopIn>
 
@@ -132,108 +140,119 @@ function Game({ code, mode }: { code: string; mode: RoomMode }) {
           <Txt variant="heading" style={{ flex: 1 }}>
             {t('live.lobby')}
           </Txt>
-          <Pop trigger={players.length}>
-            <Badge icon="people" label={t('live.players', { n: players.length + 1 })} bg={modeColors.live} fg={colors.onAccent} />
+          <Pop trigger={s.players.length}>
+            <Badge icon="people" label={`${t('live.players', { n: s.players.length })} / ${s.maxPlayers}`} bg={modeColors.live} fg={colors.onAccent} />
           </Pop>
         </FadeInUp>
         <View style={styles.grid}>
-          <PopIn key="you">
-            <PlayerChip name={youName} you />
-          </PopIn>
           {/* Keyed by player, so only someone who just joined pops in. */}
-          {players.map((p) => (
-            <PopIn key={p.bot.id}>
-              <PlayerChip name={p.bot.name} />
+          {s.players.map((p) => (
+            <PopIn key={p.id}>
+              <PlayerChip
+                player={p}
+                you={p.id === s.you}
+                onKick={room.isHost && !p.host ? () => setDialog({ kind: 'kick', id: p.id, name: p.name }) : undefined}
+              />
             </PopIn>
           ))}
         </View>
 
-        {host ? (
-          <Txt tone="muted" center>
-            {startAt !== null && startAt - now < 1200 ? t('live.starting') : t('live.waitingHost', { name: host.name })}
-          </Txt>
-        ) : (
+        {room.isHost ? (
           <>
             <Button
               label={t('live.start')}
               icon="play"
-              disabled={players.length === 0}
+              disabled={!enough}
               onPress={() => {
                 haptic.tap();
-                setHostStart(nowTs());
+                room.start();
               }}
             />
-            {players.length === 0 && (
+            {!enough && (
               <Txt variant="small" tone="muted" center>
                 {t('live.needPlayers')}
               </Txt>
             )}
           </>
+        ) : (
+          <Txt tone="muted" center>
+            {t('live.waitingHost', { name: host?.name ?? '' })}
+          </Txt>
         )}
-        <Txt variant="small" tone="muted" center>
-          {t('live.demoNote')}
-        </Txt>
-        {leaveDialog}
+        <Notice room={room} />
+        {!live && (
+          <Txt variant="small" tone="muted" center>
+            {t('live.demoNote')}
+          </Txt>
+        )}
+        {dialogEl}
       </Screen>
     );
   }
 
   // ---------- Final ----------
-  if (phase.kind === 'final' && standings && me) {
-    const coins = liveCoins(me.correct, me.rank);
+  if (s.phase === 'final') {
+    const rows = s.standings ?? [];
+    const coins = s.coins ?? 0;
     return (
       <Screen>
-        <TopBar left="close" onLeft={() => router.dismissTo('/live')} title={t('live.final')} />
-        <PopIn>
-          <HeroCard color={me.rank === 1 ? colors.successStrong : modeColors.live} align="center">
-            <Icon name="trophy" size={40} color={colors.onAccent} />
-            <Txt variant="title" tone="onAccent" center>
-              {t('live.place', { rank: me.rank, total: standings.length })}
-            </Txt>
-            <Txt variant="number" tone="onAccent" style={{ fontVariant: ['tabular-nums'] }}>
-              {shownScore}{' '}
-              <Txt variant="heading" tone="onAccent">
-                {t('common.pts')}
+        <TopBar left="close" onLeft={leaveNow} title={t('live.final')} />
+        {banner}
+        {me && (
+          <PopIn>
+            <HeroCard color={me.rank === 1 ? colors.successStrong : modeColors.live} align="center">
+              <Icon name="trophy" size={40} color={colors.onAccent} />
+              <Txt variant="title" tone="onAccent" center>
+                {t('live.place', { rank: me.rank, total: rows.length })}
               </Txt>
-            </Txt>
-            <PopIn delay={300} style={{ marginTop: space.xs }}>
-              <CoinChip amount={coins} prefix="+" variant="onColor" />
-            </PopIn>
-          </HeroCard>
-        </PopIn>
-        <StandingsList key="final" rows={standings} showMoves={false} />
+              <Txt variant="number" tone="onAccent" style={{ fontVariant: ['tabular-nums'] }}>
+                {shownScore}{' '}
+                <Txt variant="heading" tone="onAccent">
+                  {t('common.pts')}
+                </Txt>
+              </Txt>
+              <PopIn delay={300} style={{ marginTop: space.xs }}>
+                <CoinChip amount={coins} prefix="+" variant="onColor" />
+              </PopIn>
+            </HeroCard>
+          </PopIn>
+        )}
+        <StandingsList key="final" rows={rows} you={s.you} showMoves={false} />
         <FadeInUp delay={300} style={{ gap: space.md }}>
-          <Button
-            label={t('live.again')}
-            icon="refresh"
-            onPress={() => router.replace({ pathname: '/live/[code]', params: { code: newRoomCode(), mode: 'host' } })}
-          />
-          <Button label={t('live.leave')} kind="secondary" onPress={() => router.dismissTo('/live')} />
+          <PlayAgain onBefore={room.leave} />
+          <Button label={t('live.leave')} kind="secondary" onPress={leaveNow} />
         </FadeInUp>
-        <Confetti fire={me.rank === 1} />
+        <Confetti fire={me?.rank === 1} />
       </Screen>
     );
   }
-  if (phase.kind === 'final') return null;
 
   // ---------- Question / reveal / standings ----------
-  const i = phase.index;
-  const pq = room.questions[i];
-  const mine = yours[i];
-  const total = players.length + 1;
+  const i = s.index;
+  const pq = s.question ? playable(s.question.id, s.question.order) : null;
+  if (!pq) {
+    // The server sent a question this app does not know (an older app against a newer bank).
+    return (
+      <Screen>
+        <TopBar left="close" onLeft={leaveNow} title={t('live.title')} />
+        <Txt tone="muted" center>
+          {t('live.joinFailed')}
+        </Txt>
+        <Button label={t('live.back')} kind="secondary" onPress={leaveNow} />
+      </Screen>
+    );
+  }
+
+  const mine = s.yours[i];
   // Your answer to the current question stays hidden until the reveal.
-  const shown = phase.kind === 'question' ? i : i + 1;
-  const marks = Array.from({ length: shown }, (_, n): AnswerMark => {
-    const a = yours[n];
-    return !a || a.pick === null ? 'timeout' : a.pick === 0 ? 'correct' : 'wrong';
-  });
+  const shown = s.phase === 'question' ? i : i + 1;
   let score = 0;
-  for (let n = 0; n < shown; n++) score += yours[n]?.points ?? 0;
+  for (let n = 0; n < shown; n++) score += s.yours[n]?.points ?? 0;
   const header = (
     <TopBar
       left="close"
       onLeft={close}
-      center={<ProgressDots marks={marks} total={room.questions.length} current={i} />}
+      center={<ProgressDots marks={myMarks(s, shown)} total={s.total} current={i} />}
       right={
         <Pop trigger={score}>
           <Txt variant="bodyStrong" style={styles.score}>
@@ -245,22 +264,24 @@ function Game({ code, mode }: { code: string; mode: RoomMode }) {
   );
   const where = (
     <Txt variant="small" tone="muted">
-      {t('live.title')} · {code} · {t('quiz.question', { n: i + 1, total: room.questions.length })}
+      {t('live.title')} · {code} · {t('quiz.question', { n: i + 1, total: s.total })}
     </Txt>
   );
+  const phaseLength = (s.endsAtServer ?? s.startedAtServer) - s.startedAtServer;
 
-  if (phase.kind === 'question') {
-    const elapsed = now - phase.start;
-    const answeredBots = players.filter((p) => botLiveAnswer(room, p.bot, i).atMs <= elapsed);
-    const answeredIds = new Set(answeredBots.map((p) => p.bot.id));
+  if (s.phase === 'question') {
+    const picked = mine ? mine.pick : room.pendingPick;
+    const locked = mine !== null || room.pendingPick !== null;
+    const answeredCount = s.players.filter((p) => p.answered).length;
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']}>
         {header}
+        {banner}
         <View style={{ gap: space.sm }}>
           {where}
-          <TimerBar remaining={Math.max(0, LIVE_TIME_MS - elapsed)} limit={LIVE_TIME_MS} />
+          <TimerBar remaining={room.remaining} limit={LIVE_TIME_MS} />
         </View>
-        {mine ? (
+        {locked ? (
           <Card style={{ gap: space.md }}>
             <Txt variant="question">{L(pq.question.text)}</Txt>
             <View style={[styles.locked, { backgroundColor: colors.surfaceAlt }]}>
@@ -268,7 +289,7 @@ function Game({ code, mode }: { code: string; mode: RoomMode }) {
                 <Icon name="lock-closed" size={16} color={colors.onAccent} />
               </PopIn>
               <Txt variant="bodyStrong" style={{ flex: 1 }}>
-                {mine.pick === null ? t('quiz.timeout') : L(pq.question.choices[mine.pick])}
+                {picked === null || picked === undefined ? t('quiz.timeout') : L(pq.question.choices[picked])}
               </Txt>
             </View>
             <Txt tone="muted">{t('live.locked')}</Txt>
@@ -280,37 +301,30 @@ function Game({ code, mode }: { code: string; mode: RoomMode }) {
             revealed={null}
             onPick={(choice) => {
               haptic.tap();
-              const atMs = nowTs() - phase.start;
-              setYours((y) => {
-                const next = [...y];
-                next[i] = { pick: choice, atMs, points: scoreAnswer(choice === 0, atMs) };
-                return next;
-              });
+              room.answer(choice);
             }}
           />
         )}
+        <Notice room={room} />
         <View style={{ gap: space.sm }}>
           <Txt variant="small" tone="muted">
-            {t('live.answered', { n: answeredBots.length + (mine ? 1 : 0), total })}
+            {t('live.answered', { n: answeredCount, total: s.players.length })}
           </Txt>
           {/* Each face pops as that player answers. Scale only, so nothing around the answers moves. */}
           <View style={styles.faces}>
-            <Pop trigger={!!mine} style={{ opacity: mine ? 1 : 0.3 }}>
-              <Avatar name={youName} size={30} color={colors.primaryStrong} />
-            </Pop>
-            {players.map((p) => (
-              <Pop key={p.bot.id} trigger={answeredIds.has(p.bot.id)} style={{ opacity: answeredIds.has(p.bot.id) ? 1 : 0.3 }}>
-                <Avatar name={p.bot.name} size={30} />
+            {s.players.map((p) => (
+              <Pop key={p.id} trigger={p.answered} style={{ opacity: p.answered ? 1 : 0.3 }}>
+                <Avatar name={p.name} size={30} color={p.id === s.you ? colors.primaryStrong : undefined} />
               </Pop>
             ))}
           </View>
         </View>
-        {leaveDialog}
+        {dialogEl}
       </Screen>
     );
   }
 
-  if (phase.kind === 'reveal') {
+  if (s.phase === 'reveal') {
     const log: AnswerLog = {
       questionId: pq.question.id,
       pick: mine?.pick ?? null,
@@ -320,84 +334,168 @@ function Game({ code, mode }: { code: string; mode: RoomMode }) {
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']}>
         {header}
+        {banner}
         {where}
+        <Countdown remaining={room.remaining} length={phaseLength} />
         {/* Same key as in the question phase: after a timeout the answers stay put and only show the result. */}
         <QuestionView key="question" pq={pq} revealed={log} onPick={() => {}} />
-        <AnswerReveal
-          pq={pq}
-          revealed={log}
-          badge={log.mark === 'correct' ? `+${log.points} ${t('common.pts')}` : undefined}
-          nextLabel={t('live.next')}
-          onNext={() => setSkips((s) => ({ ...s, [`r${i}`]: nowTs() }))}
-        >
-          <ChoiceBars
-            question={pq.question}
-            order={pq.order}
-            pick={log.pick}
-            pcts={roomPicks(room, players, mine, i)}
-            title={t('live.roomAnswers')}
-            bg={colors.bg}
-          />
-        </AnswerReveal>
-        {leaveDialog}
+        <RevealPanel pq={pq} revealed={log} badge={log.mark === 'correct' ? `+${log.points} ${t('common.pts')}` : undefined}>
+          <ChoiceBars question={pq.question} order={pq.order} pick={log.pick} pcts={s.picks ?? [0, 0, 0, 0]} title={t('live.roomAnswers')} bg={colors.bg} />
+        </RevealPanel>
+        {dialogEl}
       </Screen>
     );
   }
 
   // Standings
-  const rows = liveStandings(room, players, yours, youName, i);
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
       {header}
+      {banner}
       <Txt variant="heading">{t('live.standings', { n: i + 1 })}</Txt>
+      <Countdown remaining={room.remaining} length={phaseLength} />
       {/* Keyed by question, so the rows arrive again on every standings view. */}
-      <StandingsList key={i} rows={rows} showMoves={i > 0} />
-      <Button label={t('live.next')} icon="arrow-forward" onPress={() => setSkips((s) => ({ ...s, [`s${i}`]: nowTs() }))} />
-      {leaveDialog}
+      <StandingsList key={i} rows={s.standings ?? []} you={s.you} showMoves={i > 0} />
+      {dialogEl}
     </Screen>
   );
 }
 
-function PlayerChip({ name, you }: { name: string; you?: boolean }) {
-  const { colors } = useTheme();
+/** The reveal and standings belong to the whole room, so nobody taps Next: a bar counts down to the next question. */
+function Countdown({ remaining, length }: { remaining: number; length: number }) {
+  const { t } = useT();
   return (
-    <View style={[styles.chip, { backgroundColor: you ? colors.primarySoft : colors.surface, borderColor: you ? colors.primary : colors.border }]}>
-      <Avatar name={name} size={28} color={you ? colors.primaryStrong : undefined} />
-      <Txt variant="small" numberOfLines={1} style={{ fontWeight: '700', maxWidth: 110 }}>
-        {name}
+    <View style={{ gap: space.xs }}>
+      <Txt variant="small" tone="muted">
+        {t('live.nextIn', { n: Math.ceil(remaining / 1000) })}
       </Txt>
+      <TimerBar remaining={remaining} limit={Math.max(length, 1)} stopped />
     </View>
   );
 }
 
-function StandingsList({ rows, showMoves }: { rows: Standing[]; showMoves: boolean }) {
+/** A refusal that does not end the game, such as pressing Start before anyone has joined. */
+function Notice({ room }: { room: RoomHandle }) {
+  const { t } = useT();
+  if (!room.notice) return null;
+  const text = room.notice === 'need_players' ? t('live.needPlayers') : room.notice === 'too_late' ? t('live.tooLate') : t('live.noticeGeneric');
+  return (
+    <Txt variant="small" tone="danger" center>
+      {text}
+    </Txt>
+  );
+}
+
+/** Why you can't be in this room, with a way out. */
+function Gone({ reason }: { reason: GoneReason }) {
+  const { colors } = useTheme();
+  const { t } = useT();
+  return (
+    <Screen>
+      <TopBar left="close" onLeft={() => router.dismissTo('/live')} title={t('live.title')} />
+      <PopIn>
+        <Card style={{ alignItems: 'center', gap: space.md }}>
+          <Icon name="alert-circle" size={40} color={colors.textMuted} />
+          <Txt variant="heading" center>
+            {t(`live.gone.${reason}` as StringKey)}
+          </Txt>
+          <Txt tone="muted" center>
+            {t(`live.goneBody.${reason}` as StringKey)}
+          </Txt>
+        </Card>
+      </PopIn>
+      <Button label={t('live.back')} onPress={() => router.dismissTo('/live')} />
+    </Screen>
+  );
+}
+
+/** Opens a fresh room, leaving this finished one first. */
+function PlayAgain({ onBefore }: { onBefore: () => void }) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <Button
+        label={busy ? t('live.creating') : t('live.again')}
+        icon="refresh"
+        disabled={busy}
+        onPress={async () => {
+          setBusy(true);
+          setFailed(false);
+          try {
+            const next = await getApi().rooms.create();
+            onBefore();
+            router.replace({ pathname: '/live/[code]', params: { code: next.code } });
+          } catch {
+            setFailed(true);
+            setBusy(false);
+          }
+        }}
+      />
+      {failed && (
+        <Txt variant="small" tone="danger" center>
+          {t('live.createFailed')}
+        </Txt>
+      )}
+    </>
+  );
+}
+
+function PlayerChip({ player, you, onKick }: { player: RoomPlayerView; you?: boolean; onKick?: () => void }) {
+  const { colors } = useTheme();
+  const { t } = useT();
+  return (
+    <View
+      style={[
+        styles.chip,
+        { backgroundColor: you ? colors.primarySoft : colors.surface, borderColor: you ? colors.primary : colors.border, opacity: player.connected ? 1 : 0.5 },
+      ]}
+    >
+      <Avatar name={player.name} size={28} color={you ? colors.primaryStrong : undefined} />
+      <View>
+        <Txt variant="small" numberOfLines={1} style={{ fontWeight: '700', maxWidth: 110 }}>
+          {player.name}
+        </Txt>
+        {(player.host || !player.connected) && (
+          <Txt variant="tiny" tone="muted">
+            {!player.connected ? t('live.away') : t('live.hostBadge')}
+          </Txt>
+        )}
+      </View>
+      {onKick && (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('live.kick')} hitSlop={8} onPress={onKick}>
+          <Icon name="close-circle" size={20} color={colors.textMuted} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function StandingsList({ rows, you, showMoves }: { rows: RoomStandingRow[]; you: string; showMoves: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: space.sm }}>
       {rows.map((r, index) => {
         const moved = r.prevRank - r.rank;
+        const isYou = r.id === you;
         const medal = r.rank <= medals.length ? medals[r.rank - 1] : undefined;
         return (
           <FadeInUp
             key={r.id}
             index={Math.min(index, 10)}
-            style={[
-              styles.row,
-              { backgroundColor: r.isYou ? colors.primarySoft : colors.surface, borderColor: r.isYou ? colors.primary : colors.border },
-            ]}
+            style={[styles.row, { backgroundColor: isYou ? colors.primarySoft : colors.surface, borderColor: isYou ? colors.primary : colors.border }]}
           >
             <View style={[styles.rank, medal ? { backgroundColor: medal } : null]}>
               <Txt variant="small" style={[styles.rankText, { color: medal ? fixed.ink : colors.text }]}>
                 {r.rank}
               </Txt>
             </View>
-            <Avatar name={r.name} color={r.isYou ? colors.primaryStrong : undefined} />
+            <Avatar name={r.name} color={isYou ? colors.primaryStrong : undefined} />
             <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
               {r.name}
             </Txt>
-            {showMoves && moved !== 0 && (
-              <Icon name={moved > 0 ? 'caret-up' : 'caret-down'} size={16} color={moved > 0 ? colors.success : colors.danger} />
-            )}
+            {showMoves && moved !== 0 && <Icon name={moved > 0 ? 'caret-up' : 'caret-down'} size={16} color={moved > 0 ? colors.success : colors.danger} />}
             <Txt variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>
               {r.score}
             </Txt>
@@ -417,6 +515,7 @@ const styles = StyleSheet.create({
   locked: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md },
   lockIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   faces: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, borderWidth: 1 },
   rank: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   rankText: { fontWeight: '800', fontVariant: ['tabular-nums'] },

@@ -30,6 +30,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor func(htt
 	user("POST /v1/daily/next", h.dailyNext)
 	user("POST /v1/daily/answer", h.dailyAnswer)
 	user("GET /v1/daily/leaderboard", h.dailyBoard)
+	user("GET /v1/weekly/leaderboard", h.weeklyBoard)
 
 	editor("GET /v1/admin/questions", h.adminList)
 	editor("POST /v1/admin/questions", h.adminCreate)
@@ -111,6 +112,15 @@ func (h *Handlers) dailyNext(w http.ResponseWriter, r *http.Request) error {
 
 func (h *Handlers) dailyBoard(w http.ResponseWriter, r *http.Request) error {
 	b, err := h.svc.Leaderboard(r.Context(), auth.MustPrincipal(r.Context()).UserID, r.URL.Query().Get("day"))
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, b)
+}
+
+func (h *Handlers) weeklyBoard(w http.ResponseWriter, r *http.Request) error {
+	p := auth.MustPrincipal(r.Context())
+	b, err := h.svc.WeeklyLeaderboardAs(r.Context(), p.UserID, r.URL.Query().Get("week"), p.IsEditor())
 	if err != nil {
 		return err
 	}

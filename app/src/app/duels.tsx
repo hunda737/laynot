@@ -4,13 +4,14 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
-import { opponentName, useDuels, type DuelView } from '@/hooks/useDuels';
-import { formatMinutes, formatSpan, useT, type StringKey } from '@/i18n';
-import { botReplyAt, DUEL_EXPIRY_MS, outcome, total } from '@/lib/duel';
+import { duelOutcome, opponentName, topicKey, useDuels } from '@/hooks/useDuels';
+import { formatSpan, useT, type StringKey } from '@/i18n';
+import { total } from '@/lib/duel';
+import type { ApiDuel } from '@/services/api';
 import { modeColors, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-const GROUPS: { status: DuelView['status']; title: StringKey }[] = [
+const GROUPS: { status: ApiDuel['status']; title: StringKey }[] = [
   { status: 'yourTurn', title: 'duel.yourTurn' },
   { status: 'waiting', title: 'duel.waiting' },
   { status: 'finished', title: 'duel.finished' },
@@ -22,9 +23,10 @@ const MAX_STAGGER = 10;
 export default function Duels() {
   const { colors } = useTheme();
   const { t } = useT();
-  const { views, now, fast, yourTurn } = useDuels();
+  const { duels, now, yourTurn, failed, refresh } = useDuels();
+  const list = duels ?? [];
 
-  const groups = GROUPS.map((g) => ({ ...g, list: views.filter((v) => v.status === g.status) })).filter(
+  const groups = GROUPS.map((g) => ({ ...g, list: list.filter((d) => d.status === g.status) })).filter(
     (g) => g.list.length > 0,
   );
   // Where each group's rows start in the stagger, so the whole page arrives top to bottom.
@@ -59,7 +61,17 @@ export default function Duels() {
         />
       </FadeInUp>
 
-      {views.length === 0 && (
+      {failed && !duels && (
+        <Card style={{ alignItems: 'center', gap: space.md }}>
+          <Icon name="cloud-offline-outline" size={32} color={colors.textMuted} />
+          <Txt tone="muted" center>
+            {t('duel.loadFailed')}
+          </Txt>
+          <Button small label={t('invite.retry')} kind="secondary" onPress={refresh} />
+        </Card>
+      )}
+
+      {duels && list.length === 0 && (
         <FadeInUp index={2}>
           <Card style={{ alignItems: 'center' }}>
             <Icon name="flash-outline" size={32} color={colors.textMuted} />
@@ -82,9 +94,9 @@ export default function Duels() {
               fg={status === 'yourTurn' ? colors.onAccent : colors.textMuted}
             />
           </FadeInUp>
-          {list.map((v, i) => (
-            <FadeInUp key={v.duel.id} index={Math.min(3 + starts[gi] + i, MAX_STAGGER)}>
-              <DuelRow view={v} now={now} fast={fast} />
+          {list.map((d, i) => (
+            <FadeInUp key={d.id} index={Math.min(3 + starts[gi] + i, MAX_STAGGER)}>
+              <DuelRow duel={d} now={now} />
             </FadeInUp>
           ))}
         </View>
@@ -93,12 +105,12 @@ export default function Duels() {
   );
 }
 
-function DuelRow({ view, now, fast }: { view: DuelView; now: number; fast: boolean }) {
+function DuelRow({ duel, now }: { duel: ApiDuel; now: number }) {
   const { colors, cat } = useTheme();
   const { t, lang } = useT();
-  const { duel, status, theirs } = view;
+  const { status } = duel;
   const name = opponentName(duel, lang);
-  const topic = t(duel.category === 'mixed' ? 'level.mixed' : (`cat.${duel.category}` as StringKey));
+  const topic = t(topicKey(duel.category));
   const topicTint =
     duel.category === 'mixed'
       ? { bg: colors.surfaceAlt, fg: colors.textMuted }
@@ -110,19 +122,14 @@ function DuelRow({ view, now, fast }: { view: DuelView; now: number; fast: boole
     tone = 'primary';
     line =
       duel.role === 'challenged'
-        ? `${t('duel.challengedYou', { name })} · ${t('duel.expiresIn', { time: formatSpan(lang, duel.createdAt + DUEL_EXPIRY_MS - now) })}`
+        ? `${t('duel.challengedYou', { name })} · ${t('duel.expiresIn', { time: formatSpan(lang, duel.expiresAt - now) })}`
         : t('duel.playFirst');
   } else if (status === 'waiting') {
-    line =
-      duel.opponent.kind === 'open'
-        ? t('duel.waitingCode')
-        : duel.opponent.kind === 'bot'
-          ? t('duel.replyIn', { time: formatMinutes(lang, botReplyAt(duel, fast) - now) })
-          : t('duel.waitingFor', { name });
+    line = duel.opponent.kind === 'open' ? t('duel.waitingCode') : t('duel.waitingFor', { name });
   } else {
-    const o = outcome(duel.mine!, theirs!);
+    const o = duelOutcome(duel)!;
     tone = o === 'win' ? 'success' : o === 'loss' ? 'danger' : 'muted';
-    line = `${o === 'win' ? t('duel.win') : o === 'loss' ? t('duel.loss', { name }) : t('duel.draw')} · ${total(duel.mine)}–${total(theirs)}`;
+    line = `${o === 'win' ? t('duel.win') : o === 'loss' ? t('duel.loss', { name }) : t('duel.draw')} · ${total(duel.mine)}–${total(duel.theirs)}`;
   }
 
   return (

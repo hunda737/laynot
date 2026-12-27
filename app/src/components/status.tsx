@@ -2,11 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
-import { useLives } from '@/hooks/useEconomy';
+import { useCoins, useLives } from '@/hooks/useEconomy';
 import { useT } from '@/i18n';
 import { formatCountdown } from '@/lib/clock';
 import { MAX_LIVES } from '@/lib/lives';
-import { useGame } from '@/store/useGameStore';
 import { fixed, radius, type as typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { Pop, PressableScale, Shake } from './motion';
@@ -136,7 +135,7 @@ export function CoinChip({
   size?: 'sm' | 'md';
 }) {
   const { colors } = useTheme();
-  const balance = useGame((s) => s.coins);
+  const balance = useCoins();
   const value = amount ?? balance;
   const onColor = variant === 'onColor';
   return (

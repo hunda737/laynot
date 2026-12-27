@@ -2,8 +2,11 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { OutOfLivesSheet } from '@/components/OutOfLivesSheet';
+import { isLive } from '@/services/api';
+import { ApiError } from '@/services/api/contracts';
 import { useGame } from '@/store/useGameStore';
 import { useLives } from './useEconomy';
+import { stakePractice } from './useGameActions';
 
 export type GameKind = 'blitz' | 'wordle' | 'groups' | 'player';
 
@@ -40,8 +43,18 @@ export function useOpenGame(): {
   const [pending, setPending] = useState<Open | null>(null);
 
   const start = (open: Open) => {
-    loseLife();
-    go(open, 'practice');
+    if (!isLive()) {
+      loseLife();
+      go(open, 'practice');
+      return;
+    }
+    // Live: the server takes the staked life, then the puzzle opens. Wordle has one game per language.
+    const game = open.kind === 'wordle' ? (useGame.getState().language === 'am' ? 'wordle-am' : 'wordle-en') : open.kind;
+    stakePractice(game)
+      .then(() => go(open, 'practice'))
+      .catch((e) => {
+        if (e instanceof ApiError && e.code === 'no_lives') setPending(open);
+      });
   };
 
   const practice = (kind: GameKind, opts?: { replace?: boolean }) => {

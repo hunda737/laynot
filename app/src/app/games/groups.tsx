@@ -9,6 +9,7 @@ import { CoinChip } from '@/components/status';
 import { Button, Card, Screen, TopBar, Txt } from '@/components/ui';
 import { GROUP_PUZZLES } from '@/data/games/groups';
 import { useAdsLeft } from '@/hooks/useEconomy';
+import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
 import { useT, type Localized } from '@/i18n';
 import { dailyItem, practiceItem } from '@/lib/games/common';
@@ -24,7 +25,7 @@ import {
 } from '@/lib/games/groups';
 import { seeded, shuffle } from '@/lib/rng';
 import { haptic } from '@/services/haptics';
-import { todayKey, useGame } from '@/store/useGameStore';
+import { todayKey } from '@/store/useGameStore';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -50,10 +51,9 @@ export default function Groups() {
   });
   const levelOf = (g: number) => puzzle.groups[g].level;
 
-  const stored = useGame((s) => (daily ? s.gameResults[day]?.groups : undefined));
-  const finishGameDaily = useGame((s) => s.finishGameDaily);
-  const finishGamePractice = useGame((s) => s.finishGamePractice);
-  const spendCoins = useGame((s) => s.spendCoins);
+  const actions = useGameActions('groups', day);
+  const stored = daily ? actions.stored : undefined;
+  const { spend, finishDaily, finishPractice } = actions;
   const adsLeft = useAdsLeft();
   const ad = useRewardedAd();
   const open = useOpenGame();
@@ -84,10 +84,10 @@ export default function Groups() {
     const points = groupsPoints(made, won);
     const grid = groupsGrid(played, levelOf);
     if (daily) {
-      const rec = finishGameDaily('groups', day, { points, solved: won, grid });
+      const rec = finishDaily(day, { points, solved: won, grid });
       setOutcome({ points: rec.points, solved: rec.solved, coins: rec.coins, streak: rec.streakAfter, grid: rec.grid });
     } else {
-      setOutcome({ points, solved: won, coins: finishGamePractice(won), grid });
+      setOutcome({ points, solved: won, coins: finishPractice(won), grid });
     }
     setStatus('done');
   };
@@ -133,7 +133,7 @@ export default function Groups() {
       .filter((g) => !solved.includes(g.i) && !hinted.includes(g.i))
       .sort((a, b) => a.level - b.level)[0];
     if (!next || solved.length + hinted.length >= 3) return say(t('games.noMoreHints'));
-    if (!spendCoins(GROUP_HINT_COST)) return say(t('games.notEnoughCoins'));
+    if (!spend('hint', GROUP_HINT_COST)) return say(t('games.notEnoughCoins'));
     haptic.success();
     setHinted([...hinted, next.i]);
   };

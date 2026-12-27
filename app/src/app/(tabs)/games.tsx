@@ -4,12 +4,12 @@ import { GAME_CARDS } from '@/components/games/catalog';
 import { FadeInUp } from '@/components/motion';
 import { CoinChip, Hearts } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, ProgressBar, Screen, Txt } from '@/components/ui';
+import { useTodayGames } from '@/hooks/useGameActions';
 import { useNow } from '@/hooks/useNow';
 import { useOpenGame } from '@/hooks/useOpenGame';
 import { useT } from '@/i18n';
 import { dayKey } from '@/lib/clock';
 import { gamesDayPoints, GAMES_DAILY_CAP } from '@/lib/games/common';
-import { useGame } from '@/store/useGameStore';
 import { modeColors, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -17,7 +17,7 @@ export default function Games() {
   const { colors } = useTheme();
   const { t } = useT();
   const today = dayKey(useNow());
-  const results = useGame((s) => s.gameResults[today]);
+  const results = useTodayGames(today);
   const open = useOpenGame();
   const counted = gamesDayPoints(results);
 

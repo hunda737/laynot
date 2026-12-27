@@ -91,7 +91,7 @@ export function QuestionView({
       </FadeInUp>
       <View style={{ gap: space.sm }}>
         {pq.order.map((choiceIndex, pos) => {
-          const isCorrect = choiceIndex === 0;
+          const isCorrect = choiceIndex === (pq.correct ?? 0);
           const isPicked = revealed?.pick === choiceIndex;
           const isHidden = hidden.includes(choiceIndex) && !revealed;
           let bg = colors.surface;

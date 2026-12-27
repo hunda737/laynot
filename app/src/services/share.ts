@@ -5,7 +5,14 @@ import { Share } from 'react-native';
 import { encodeStartParam, START_PARAM_MAX, type StartKind } from '@/lib/startParam';
 import { isTelegram, miniAppLink, telegramShare } from './telegram';
 
-const KIND_BY_PATH: Record<'/duel/join' | '/league/join', StartKind> = { '/duel/join': 'duel', '/league/join': 'league' };
+export type LinkPath = '/duel/join' | '/league/join' | '/invite/join' | '/friends/add';
+
+const KIND_BY_PATH: Record<LinkPath, StartKind> = {
+  '/duel/join': 'duel',
+  '/league/join': 'league',
+  '/invite/join': 'referral',
+  '/friends/add': 'friend',
+};
 
 /**
  * A link that opens the app on a screen with the code filled in.
@@ -13,7 +20,7 @@ const KIND_BY_PATH: Record<'/duel/join' | '/league/join', StartKind> = { '/duel/
  * In Expo Go this only works for phones on the dev server's network;
  * the code in the same message works everywhere.
  */
-export function appLink(path: '/duel/join' | '/league/join', code: string): string {
+export function appLink(path: LinkPath, code: string): string {
   if (isTelegram()) {
     const param = encodeStartParam({ kind: KIND_BY_PATH[path], code });
     const link = param.length <= START_PARAM_MAX ? miniAppLink(param) : miniAppLink();

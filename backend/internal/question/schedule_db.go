@@ -186,8 +186,14 @@ func (s *Service) fillDay(ctx context.Context, v *DayView, ids []string) error {
 			cands[i].LastDay = ""
 		}
 	}
-	v.Warnings = append(CheckDaily(v.Day, cands, v.Target), v.Warnings...)
+	v.Warnings = mergeWarnings(CheckDaily(v.Day, cands, v.Target), v.Warnings)
 	return nil
+}
+
+// mergeWarnings puts the day's own warnings first. The result is never nil: CheckDaily returns nil for a
+// healthy day, and a nil slice is sent as `null`, which the admin portal can't read (it uses warnings.length).
+func mergeWarnings(checks, found []Warning) []Warning {
+	return append(append([]Warning{}, checks...), found...)
 }
 
 // ScheduleRow is a day in the schedule list.

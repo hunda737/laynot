@@ -329,3 +329,327 @@ export type ContentPatch = Partial<Content>;
 export type WorkflowAction = 'submit' | 'approve' | 'reject' | 'retire' | 'reopen';
 
 export const PAGE_SIZE = 50;
+
+/** One line of the weekly leaderboard: a player's best five daily scores added together. */
+export interface WeekEntry {
+  rank: number;
+  name: string;
+  score: number;
+  correct: number;
+  /** Time taken on the days that counted. Splits ties. */
+  totalMs: number;
+  /** Finished days in the week, whether or not they counted. */
+  daysPlayed: number;
+  me?: boolean;
+  /** Meets the prize rules (a name, 18+ declared, enough finished days). Staff see it on every line. */
+  prizeEligible?: boolean;
+}
+
+export interface WeekBoard {
+  /** The Monday and the Sunday of the week, YYYY-MM-DD. */
+  weekStart: string;
+  weekEnd: string;
+  /** The week is over, so the standings won't change. */
+  final: boolean;
+  /** Players with at least one finished day, and counted. */
+  players: number;
+  top: WeekEntry[];
+  me: WeekEntry | null;
+}
+
+// --- Prizes and sponsors ---------------------------------------------------------------------
+
+export interface Sponsor {
+  id: number;
+  name: string;
+  tagline: Localized;
+  /** #RRGGBB */
+  color: string;
+  logoUrl: string;
+  linkUrl: string;
+  /** +251… */
+  phones: string[];
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Every field is optional on PATCH. On create only the name is required. */
+export interface SponsorInput {
+  name?: string;
+  tagline?: Localized;
+  color?: string;
+  logoUrl?: string;
+  linkUrl?: string;
+  phones?: string[];
+  active?: boolean;
+}
+
+export type PrizeStatus = 'awarded' | 'claimed' | 'paid';
+
+export interface Prize {
+  id: number;
+  weekStart: string;
+  place: number;
+  userId: number;
+  /** The winner's name when the week settled. */
+  name: string;
+  /** Birr */
+  amount: number;
+  sponsorId: number | null;
+  rank: number;
+  score: number;
+  correct: number;
+  totalMs: number;
+  daysPlayed: number;
+  status: PrizeStatus;
+  /** The winner has given a number to be paid on. */
+  claimed: boolean;
+  /** Admins only; null for editors and until claimed. */
+  claimPhone: string | null;
+  paidBy: number | null;
+  paidByName: string | null;
+  paidAt: string | null;
+  paidNote: string;
+}
+
+export type SkipReason = 'no_name' | 'not_adult' | 'too_few_days';
+
+/** A player ranked above the last winner who wasn't eligible. */
+export interface SkippedPlayer {
+  userId: number;
+  name: string;
+  rank: number;
+  score: number;
+  daysPlayed: number;
+  reasons: SkipReason[];
+}
+
+export type PrizeAction = 'assigned' | 'settled' | 'resettled' | 'claimed' | 'claim_updated' | 'paid';
+
+export interface PrizeEvent {
+  id: number;
+  prizeId: number | null;
+  action: PrizeAction;
+  /** null: the system did it. */
+  actorId: number | null;
+  actorName: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface PrizeWeek {
+  weekStart: string;
+  weekEnd: string;
+  /** The week is over, so it can be settled. */
+  final: boolean;
+  settled: boolean;
+  settledAt: string | null;
+  settledBy: number | null;
+  /** The frozen sponsor once settled, otherwise what rotation would pick now. */
+  sponsor: Sponsor | null;
+  /** The sponsor or amounts were set by hand. */
+  assigned: boolean;
+  /** Birr for first, second and third place. */
+  amounts: number[];
+  winners: Prize[];
+  skipped: SkippedPlayer[];
+  events: PrizeEvent[];
+}
+
+export interface PrizeWeekSummary {
+  weekStart: string;
+  weekEnd: string;
+  final: boolean;
+  settled: boolean;
+  settledAt: string | null;
+  sponsorName: string | null;
+  winners: number;
+  /** Claimed or paid. */
+  claimed: number;
+  paid: number;
+  totalAmount: number;
+}
+
+/** PUT body: replaces the week's assignment. */
+export interface AssignWeekBody {
+  /** null or missing: let rotation choose. */
+  sponsorId?: number | null;
+  /** Missing: the default amounts. */
+  amounts?: number[];
+}
+
+// --- Referrals -------------------------------------------------------------------------------
+// Not served by the backend yet. The shapes are the contract in docs/social-api-contract.md.
+
+export interface ReferralSettings {
+  enabled: boolean;
+  /** Coins the inviter earns when their friend qualifies. */
+  referrerCoins: number;
+  /** Coins the invited friend earns when they qualify. */
+  refereeCoins: number;
+  dailyCap: number;
+  lifetimeCap: number;
+  /** Largest values the server accepts, so the form can validate before saving. */
+  limits: { maxCoins: number; maxDailyCap: number; maxLifetimeCap: number };
+}
+
+/** PUT body: every field except `limits`. */
+export type ReferralSettingsInput = Omit<ReferralSettings, 'limits'>;
+
+export type ReferralStatus = 'pending' | 'qualified' | 'rewarded' | 'revoked';
+
+export interface AdminReferral {
+  id: number;
+  referrerId: number;
+  /** Null when the player has no name yet. */
+  referrerName: string | null;
+  refereeId: number;
+  refereeName: string | null;
+  status: ReferralStatus;
+  /** Set by the server's fraud checks, or by staff. */
+  flagged: boolean;
+  flagReason: string | null;
+  /** Coins paid to the inviter for this friend. */
+  coinsPaid: number;
+  createdAt: string;
+  rewardedAt: string | null;
+}
+
+export interface ReferralStats {
+  invited: number;
+  qualified: number;
+  rewarded: number;
+  flagged: number;
+  coinsPaid: number;
+}
+
+export interface ReferralList {
+  referrals: AdminReferral[];
+  /** Whole-program totals, not just this page. */
+  stats: ReferralStats;
+}
+
+// --- Leagues ---------------------------------------------------------------------------------
+// Not served by the backend yet. The shapes are the contract in docs/social-api-contract.md.
+
+export type LeagueStatus = 'open' | 'closed';
+
+export interface AdminLeague {
+  id: string;
+  name: string;
+  ownerId: number;
+  /** Null when the owner has no name yet. */
+  ownerName: string | null;
+  /** Members including the owner. */
+  memberCount: number;
+  status: LeagueStatus;
+  createdAt: string;
+  closedAt: string | null;
+}
+
+export interface AdminLeagueMember {
+  userId: number;
+  name: string | null;
+  role: 'owner' | 'member';
+  joinedAt: string;
+}
+
+export interface AdminLeagueDetail {
+  league: AdminLeague;
+  members: AdminLeagueMember[];
+}
+
+export interface AdminLeagueList {
+  leagues: AdminLeague[];
+}
+
+// --- Duels -----------------------------------------------------------------------------------
+// Not served by the backend yet. The shapes are the contract in docs/social-api-contract.md.
+
+/** open: nobody has accepted yet. waiting: a turn is still to be played. voided: cancelled by an admin. */
+export type DuelStatus = 'open' | 'waiting' | 'finished' | 'expired' | 'voided';
+
+export interface AdminDuel {
+  id: string;
+  category: string;
+  level: string;
+  status: DuelStatus;
+  challengerId: number;
+  challengerName: string | null;
+  /** Null while the challenge is open. */
+  opponentId: number | null;
+  opponentName: string | null;
+  /** Null until that player has played. */
+  challengerScore: number | null;
+  opponentScore: number | null;
+  /** The winner's user id. Null for a draw, or while unfinished. */
+  winnerId: number | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface DuelAnswerRow {
+  mark: 'correct' | 'wrong' | 'timeout';
+  points: number;
+}
+
+export interface AdminDuelDetail {
+  duel: AdminDuel;
+  /** Ids from the shared question bank, in play order. */
+  questions: string[];
+  /** Null until that player has played. */
+  challengerAnswers: DuelAnswerRow[] | null;
+  opponentAnswers: DuelAnswerRow[] | null;
+  /** Why an admin voided it. Set only when status is voided. */
+  voidNote: string | null;
+}
+
+export interface AdminDuelList {
+  duels: AdminDuel[];
+}
+
+// --- Live rooms ------------------------------------------------------------------------------
+// Not served by the backend yet. The shapes are the contract in docs/social-api-contract.md §4.
+
+/** The room's stage, as the players see it. */
+export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
+
+/** An open Live Room. `id` is unique per game: room codes are reused after a room closes, so never key on `code`. */
+export interface AdminRoom {
+  id: string;
+  /** The 4-digit code players type to join. */
+  code: string;
+  hostId: number;
+  hostName: string | null;
+  phase: RoomPhase;
+  /** The question in progress, 0-based. -1 in the lobby. */
+  index: number;
+  total: number;
+  /** Players in the room, the host included. */
+  players: number;
+  maxPlayers: number;
+  createdAt: string;
+  /** Null while it is still in the lobby. */
+  startedAt: string | null;
+}
+
+export interface AdminRoomPlayer {
+  userId: number;
+  name: string | null;
+  host: boolean;
+  /** False while a player's connection is down. They keep their place and can resume. */
+  connected: boolean;
+  /** Null until the game starts. */
+  score: number | null;
+  correct: number | null;
+}
+
+export interface AdminRoomDetail {
+  room: AdminRoom;
+  players: AdminRoomPlayer[];
+}
+
+export interface AdminRoomList {
+  rooms: AdminRoom[];
+}

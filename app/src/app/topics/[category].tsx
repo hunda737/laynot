@@ -2,6 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { LiveTopicRound } from '@/components/LiveTopicRound';
 import { OutOfLivesSheet } from '@/components/OutOfLivesSheet';
 import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components/quiz';
 import { AdBanner, useQuizAd } from '@/components/AdBanner';
@@ -20,6 +21,7 @@ import { fiftyFifty, HINT_COST } from '@/lib/economy';
 import { settleLives } from '@/lib/lives';
 import { QUESTION_TIME_MS, type AnswerMark } from '@/lib/scoring';
 import { topicRound } from '@/lib/topics';
+import { useIsLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { goBack } from '@/services/nav';
 import { nowTs, refillMsOf, todayKey, useGame, type AnswerLog } from '@/store/useGameStore';
@@ -34,7 +36,10 @@ const currentLives = () => {
 export default function TopicScreen() {
   const { category } = useLocalSearchParams<{ category: string }>();
   const [roundNo, setRoundNo] = useState(0);
+  const live = useIsLive();
   if (!CATEGORIES.some((c) => c.id === category)) return <Redirect href="/topics" />;
+  // Live: the server picks the questions and pays the coins and lives. Demo: this phone does.
+  if (live) return <LiveTopicRound key={roundNo} category={category as CategoryId} onAgain={() => setRoundNo((n) => n + 1)} />;
   return <TopicRound key={roundNo} category={category as CategoryId} onAgain={() => setRoundNo((n) => n + 1)} />;
 }
 

@@ -6,17 +6,24 @@ import { useQuizAd } from '@/components/AdBanner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Pop } from '@/components/motion';
 import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components/quiz';
+import { LiveDailyPlay } from '@/components/LiveDailyPlay';
 import { Screen, TopBar, Txt } from '@/components/ui';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
 import { useT } from '@/i18n';
 import { dailyQuestions } from '@/lib/daily';
 import { QUESTION_TIME_MS, scoreAnswer } from '@/lib/scoring';
+import { useIsLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { useTelegramCloseGuard } from '@/services/telegram';
 import { todayKey, useGame, type AnswerLog } from '@/store/useGameStore';
 import { space } from '@/theme/tokens';
 
-export default function DailyPlay() {
+export default function DailyPlayScreen() {
+  // Live: the server serves, times and scores the questions. Demo: this phone does.
+  return useIsLive() ? <LiveDailyPlay /> : <DemoDailyPlay />;
+}
+
+function DemoDailyPlay() {
   const { t } = useT();
   // Fixed for the whole attempt, so passing midnight mid-round does not switch questions.
   const [day] = useState(todayKey);

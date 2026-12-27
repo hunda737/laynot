@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SPONSORS, type Sponsor } from '@/data/sponsors';
 import { useT } from '@/i18n';
+import { isLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { useGame } from '@/store/useGameStore';
 import { radius, space } from '@/theme/tokens';
@@ -42,7 +43,8 @@ export function useRewardedAd() {
       reward={pending.reward}
       onClose={() => setPending(null)}
       onClaim={() => {
-        const ok = useGame.getState().consumeAd();
+        // Live: the server counts the ad when the reward is claimed, so there is nothing to count here.
+        const ok = isLive() ? true : useGame.getState().consumeAd();
         setPending(null);
         if (ok) {
           haptic.success();

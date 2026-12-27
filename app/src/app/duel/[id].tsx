@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
@@ -8,47 +8,72 @@ import { Confetti, FadeInUp, Pop, PopIn, useCountUp } from '@/components/motion'
 import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components/quiz';
 import { CoinChip } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
-import { opponentName, topicKey, useDuels, type DuelView } from '@/hooks/useDuels';
-import { formatMinutes, useT } from '@/i18n';
+import { opponentName, topicKey, useDuels } from '@/hooks/useDuels';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
-import {
-  botReplyAt,
-  DUEL_COINS,
-  duelQuestions,
-  encodeDuel,
-  outcome,
-  total,
-  type Duel,
-  type DuelAnswer,
-} from '@/lib/duel';
+import { useT } from '@/i18n';
+import { DUEL_COINS, duelQuestions, outcome, total, type DuelAnswer } from '@/lib/duel';
 import { QUESTION_TIME_MS, scoreAnswer } from '@/lib/scoring';
+import { getApi, useIsLive, type ApiDuel } from '@/services/api';
+import { useWallet } from '@/store/useWalletStore';
 import { haptic } from '@/services/haptics';
 import { goBack } from '@/services/nav';
 import { appLink, copyText, shareMessage } from '@/services/share';
+import { useProfile } from '@/hooks/useProfile';
 import { useGame, type AnswerLog } from '@/store/useGameStore';
 import { useReducedMotion } from '@/theme/motion';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 export default function DuelScreen() {
+  const { colors } = useTheme();
+  const { t } = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { views, now, fast } = useDuels(2000);
-  const view = views.find((v) => v.duel.id === id);
-  if (!view) return <Redirect href="/duels" />;
-  if (!view.duel.mine) return <DuelTurn key={view.duel.id} duel={view.duel} theirs={view.theirs} />;
-  return <DuelResult view={view} now={now} fast={fast} />;
+  const { duels, failed, refresh } = useDuels(2000);
+  // The duel as it was saved a moment ago, until the list catches up with it.
+  const [saved, setSaved] = useState<ApiDuel | null>(null);
+  const listed = duels?.find((d) => d.id === id);
+  const duel = listed?.mine ? listed : saved?.id === id ? saved : listed;
+
+  if (!duels && !saved) {
+    return (
+      <Screen>
+        <TopBar title={t('duel.title')} />
+        {failed ? (
+          <Card style={{ alignItems: 'center', gap: space.md }}>
+            <Icon name="cloud-offline-outline" size={32} color={colors.textMuted} />
+            <Txt tone="muted" center>
+              {t('duel.loadFailed')}
+            </Txt>
+            <Button small label={t('invite.retry')} kind="secondary" onPress={refresh} />
+          </Card>
+        ) : (
+          <Txt tone="muted" center>
+            …
+          </Txt>
+        )}
+      </Screen>
+    );
+  }
+  if (!duel) return <Redirect href="/duels" />;
+  if (!duel.mine) return <DuelTurn key={duel.id} duel={duel} onSaved={setSaved} />;
+  return <DuelResult duel={duel} refresh={refresh} />;
 }
 
-/** Your 5 questions. The opponent's result shows after each answer when they have already played. */
-function DuelTurn({ duel, theirs }: { duel: Duel; theirs?: DuelAnswer[] }) {
+/** An answer as played, with the time it took, which is what the server scores. */
+type Played = DuelAnswer & { ms: number };
+
+/** Your 5 questions. The server scores them when you finish, and shows the opponent's result only then. */
+function DuelTurn({ duel, onSaved }: { duel: ApiDuel; onSaved: (saved: ApiDuel) => void }) {
   const { t, lang } = useT();
-  const finishDuelTurn = useGame((s) => s.finishDuelTurn);
-  const questions = useMemo(() => duelQuestions(duel), [duel]);
+  const recordMissed = useGame((s) => s.recordMissed);
+  const [questions] = useState(() => duelQuestions(duel));
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<DuelAnswer[]>([]);
+  const [answers, setAnswers] = useState<Played[]>([]);
   const [revealed, setRevealed] = useState<AnswerLog | null>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [sending, setSending] = useState<'sending' | 'failed'>('sending');
+  const [pending, setPending] = useState<Played[]>([]);
 
   const pq = questions[index];
   const isLast = index >= questions.length - 1;
@@ -65,7 +90,7 @@ function DuelTurn({ duel, theirs }: { duel: Duel; theirs?: DuelAnswer[] }) {
         mark: pick === null ? 'timeout' : correct ? 'correct' : 'wrong',
         points: scoreAnswer(correct, elapsedMs),
       };
-      setAnswers((a) => [...a, { mark: log.mark, points: log.points, pick }]);
+      setAnswers((a) => [...a, { mark: log.mark, points: log.points, pick, ms: elapsedMs }]);
       setRevealed(log);
       if (correct) haptic.success();
       else haptic.error();
@@ -77,13 +102,25 @@ function DuelTurn({ duel, theirs }: { duel: Duel; theirs?: DuelAnswer[] }) {
     answer(null, QUESTION_TIME_MS),
   );
 
-  const finish = (all: DuelAnswer[]) => {
+  /** Send the turn. The points shown while playing are only a preview; the server's answer is what counts. */
+  const send = async (all: Played[]) => {
     setFinished(true);
-    finishDuelTurn(duel, all);
+    setPending(all);
+    setSending('sending');
+    try {
+      const result = await getApi().duels.submitTurn(
+        duel.id,
+        all.map((a) => ({ pick: a.pick ?? null, ms: a.ms })),
+      );
+      recordMissed(all.flatMap((a, i) => (a.mark === 'correct' ? [] : [duel.questions[i]])));
+      onSaved(result);
+    } catch {
+      setSending('failed');
+    }
   };
 
   const next = () => {
-    if (isLast) return finish(answers);
+    if (isLast) return void send(answers);
     setRevealed(null);
     setIndex((i) => i + 1);
   };
@@ -91,19 +128,20 @@ function DuelTurn({ duel, theirs }: { duel: Duel; theirs?: DuelAnswer[] }) {
   const midTurn = answers.length > 0 && !finished;
   usePreventRemove(midTurn, () => setConfirmQuit(true));
 
-  const their = theirs?.[index];
-  const theirLine =
-    revealed && their
-      ? t('duel.them', {
-          name,
-          result:
-            their.mark === 'correct'
-              ? t('duel.right', { n: their.points })
-              : their.mark === 'wrong'
-                ? t('duel.wrongShort')
-                : t('duel.timeoutShort'),
-        })
-      : null;
+  if (finished) {
+    return (
+      <Screen>
+        <TopBar title={t('duel.title')} />
+        <Card style={{ alignItems: 'center', gap: space.md }}>
+          <Icon name={sending === 'failed' ? 'cloud-offline-outline' : 'flash'} size={32} color={modeColors.duel} />
+          <Txt tone="muted" center>
+            {sending === 'failed' ? t('duel.sendFailed') : t('duel.sending')}
+          </Txt>
+          {sending === 'failed' && <Button small label={t('invite.retry')} kind="secondary" onPress={() => void send(pending)} />}
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
@@ -142,16 +180,7 @@ function DuelTurn({ duel, theirs }: { duel: Duel; theirs?: DuelAnswer[] }) {
           badge={revealed.mark === 'correct' ? `+${revealed.points} ${t('common.pts')}` : undefined}
           nextLabel={isLast ? t('quiz.finish') : t('quiz.next')}
           onNext={next}
-        >
-          {theirLine && (
-            <View style={styles.them}>
-              <Avatar name={name} size={24} />
-              <Txt variant="small" style={{ fontWeight: '700', flex: 1 }}>
-                {theirLine}
-              </Txt>
-            </View>
-          )}
-        </AnswerReveal>
+        />
       )}
 
       <ConfirmDialog
@@ -165,45 +194,55 @@ function DuelTurn({ duel, theirs }: { duel: Duel; theirs?: DuelAnswer[] }) {
         onConfirm={() => {
           setConfirmQuit(false);
           // Unanswered questions count as timeouts, as in the Daily Challenge.
-          const rest: DuelAnswer[] = questions.slice(answers.length).map(() => ({ mark: 'timeout', points: 0, pick: null }));
-          finish([...answers, ...rest]);
+          const rest: Played[] = questions.slice(answers.length).map(() => ({ mark: 'timeout', points: 0, pick: null, ms: QUESTION_TIME_MS }));
+          void send([...answers, ...rest]);
         }}
       />
     </Screen>
   );
 }
 
-function DuelResult({ view, now, fast }: { view: DuelView; now: number; fast: boolean }) {
+function DuelResult({ duel, refresh }: { duel: ApiDuel; refresh: () => void }) {
+  const live = useIsLive();
   const { colors, cat } = useTheme();
   const { t, L, lang } = useT();
-  const { duel, status, theirs } = view;
-  const profile = useGame((s) => s.profile);
-  const claimDuel = useGame((s) => s.claimDuel);
+  const profile = useProfile();
   const [copied, setCopied] = useState(false);
   const mine = duel.mine!;
+  const theirs = duel.theirs;
   const name = opponentName(duel, lang);
   const questions = useMemo(() => duelQuestions(duel), [duel]);
   const result = theirs ? outcome(mine, theirs) : null;
-  const coins = result ? DUEL_COINS[result] : 0;
+  const claiming = useRef(false);
 
-  // Pay out once, the first time the finished duel is seen.
+  // Ask the server to pay out. It pays once however often this runs, so a failed try is simply retried on the next refresh.
   useEffect(() => {
-    if (!theirs || !result || duel.claimed) return;
-    claimDuel(duel.id, theirs, DUEL_COINS[result]);
-    if (result === 'win') haptic.success();
-  }, [theirs, result, duel.claimed, duel.id, claimDuel]);
+    if (!theirs || !result || duel.claimed || claiming.current) return;
+    claiming.current = true;
+    getApi()
+      .duels.claim(duel.id)
+      .then(() => {
+        if (result === 'win') haptic.success();
+        // Live: the server paid into the wallet; read it back.
+        if (live) void useWallet.getState().refresh();
+        refresh();
+      })
+      .catch(() => {
+        claiming.current = false;
+      });
+  }, [duel, theirs, result, refresh, live]);
 
-  // On this phone a guest is "You"; in the code a friend receives, "Your friend".
+  // On this phone a guest is "You"; in what a friend receives, "Someone".
   const myName = profile?.name ?? t('ranks.you');
-  const codeName = profile?.name ?? t('duel.someone');
-  const canReply = duel.role === 'challenged' && duel.opponent.kind === 'code';
-  const code = encodeDuel(duel, mine, codeName, canReply ? 'reply' : 'challenge');
+  const shareName = profile?.name ?? t('duel.someone');
+  const share = duel.share;
+  const canReply = share?.kind === 'reply';
+  const canShareChallenge = share?.kind === 'challenge';
   const topic = t(topicKey(duel.category));
   const topicTint =
     duel.category === 'mixed'
       ? { bg: colors.surfaceAlt, fg: colors.textMuted }
       : { bg: cat[duel.category].soft, fg: cat[duel.category].fg };
-  const canShareChallenge = duel.role === 'challenger' && duel.opponent.kind !== 'bot';
 
   let title: string;
   if (result === 'win') title = t('duel.win');
@@ -247,20 +286,15 @@ function DuelResult({ view, now, fast }: { view: DuelView; now: number; fast: bo
             </Txt>
             <Side name={duel.opponent.kind === 'open' ? '?' : name} score={theirs ? total(theirs) : null} />
           </View>
-          {status === 'waiting' && duel.opponent.kind === 'bot' && (
-            <Txt variant="small" tone="onAccent" center style={{ opacity: 0.9 }}>
-              {t('duel.replyIn', { time: formatMinutes(lang, botReplyAt(duel, fast) - now) })}
-            </Txt>
-          )}
           {result && duel.claimed && (
             <PopIn delay={300} style={{ marginTop: space.xs }}>
-              <CoinChip amount={coins} prefix="+" variant="onColor" />
+              <CoinChip amount={duel.coins || DUEL_COINS[result]} prefix="+" variant="onColor" />
             </PopIn>
           )}
         </HeroCard>
       </PopIn>
 
-      {(canShareChallenge || canReply) && (
+      {share && (
         <FadeInUp index={1}>
           <Card>
             <Button
@@ -269,18 +303,18 @@ function DuelResult({ view, now, fast }: { view: DuelView; now: number; fast: bo
               onPress={() =>
                 shareMessage(
                   t(canReply ? 'duel.replyText' : 'duel.shareText', {
-                    name: codeName,
+                    name: shareName,
                     topic,
                     score: total(mine),
-                    link: appLink('/duel/join', code),
-                    code,
+                    link: appLink('/duel/join', share.code),
+                    code: share.code,
                   }),
                 )
               }
             />
             <View style={[styles.code, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
               <Txt selectable variant="small" style={{ fontFamily: 'monospace' }}>
-                {code}
+                {share.code}
               </Txt>
             </View>
             <View style={{ flexDirection: 'row', gap: space.sm }}>
@@ -290,15 +324,17 @@ function DuelResult({ view, now, fast }: { view: DuelView; now: number; fast: bo
                 icon={copied ? 'checkmark' : 'copy-outline'}
                 label={copied ? t('duel.copied') : t('duel.copy')}
                 style={{ flex: 1 }}
-                onPress={async () => setCopied(await copyText(code))}
+                onPress={async () => setCopied(await copyText(share.code))}
               />
-              {canShareChallenge && status === 'waiting' && (
+              {canShareChallenge && duel.status === 'waiting' && !live && (
                 <Button small kind="secondary" icon="enter-outline" label={t('duel.haveReply')} style={{ flex: 1 }} onPress={() => router.push('/duel/join')} />
               )}
             </View>
-            <Txt variant="small" tone="muted">
-              {t('duel.demoNote')}
-            </Txt>
+            {!live && (
+              <Txt variant="small" tone="muted">
+                {t('duel.demoNote')}
+              </Txt>
+            )}
           </Card>
         </FadeInUp>
       )}
@@ -345,7 +381,7 @@ function DuelResult({ view, now, fast }: { view: DuelView; now: number; fast: bo
               router.replace({
                 pathname: '/duel/new',
                 params: {
-                  bot: duel.opponent.kind === 'bot' ? duel.opponent.botId : 'anyone',
+                  friend: duel.opponent.kind === 'friend' ? duel.opponent.id : 'anyone',
                   category: duel.category,
                   level: duel.level,
                 },
@@ -420,7 +456,6 @@ function Mark({ label, answer }: { label: string; answer?: DuelAnswer }) {
 
 const styles = StyleSheet.create({
   score: { minWidth: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  them: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   versus: { flexDirection: 'row', alignItems: 'center', gap: space.md, alignSelf: 'stretch', marginTop: space.xs },
   side: { alignItems: 'center', gap: 4, flex: 1 },
   ring: { borderWidth: 2, borderRadius: radius.pill, padding: 2 },

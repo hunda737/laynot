@@ -9,6 +9,8 @@ export interface PlayableQuestion {
   question: Question;
   /** Display order as indexes into `question.choices`. Index 0 is the correct choice. */
   order: number[];
+  /** Live mode only: the index of the right choice, known once the server has answered. Absent means index 0. */
+  correct?: number;
 }
 
 /**

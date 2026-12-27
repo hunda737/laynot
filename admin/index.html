@@ -6,6 +6,14 @@
     <title>Laynot Admin</title>
   </head>
   <body>
+    <script>
+      // Apply the saved (or system) theme before first paint, so a dark page doesn't flash white.
+      try {
+        var t = localStorage.getItem('laynot-admin-theme');
+        var dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

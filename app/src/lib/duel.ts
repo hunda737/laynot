@@ -220,12 +220,12 @@ export function theirAnswers(duel: Duel, now: number, fast: boolean): DuelAnswer
  * Challenges from demo friends for a day: 0 to 2, chosen from the date, each
  * arriving at a set hour. They come with the friend's answers already played.
  */
-export function incomingDuels(day: DayKey): Duel[] {
+export function incomingDuels(day: DayKey, pool: readonly Bot[] = FRIEND_BOTS): Duel[] {
   const rand = seeded(`incoming:${day}`);
-  const count = Math.floor(rand() * 3);
+  const count = Math.min(Math.floor(rand() * 3), pool.length);
   const start = parseDayKey(day).getTime();
   const out: Duel[] = [];
-  const friends = shuffle(FRIEND_BOTS, rand);
+  const friends = shuffle(pool, rand);
   for (let i = 0; i < count; i++) {
     const bot = friends[i];
     const category = CAT_CODES[Math.floor(rand() * CAT_CODES.length)];
@@ -244,9 +244,9 @@ export function incomingDuels(day: DayKey): Duel[] {
 }
 
 /** Incoming demo challenges that have arrived by `now` and have not expired. */
-export function incomingNow(today: DayKey, now: number): Duel[] {
+export function incomingNow(today: DayKey, now: number, pool: readonly Bot[] = FRIEND_BOTS): Duel[] {
   return [addDays(today, -1), today]
-    .flatMap(incomingDuels)
+    .flatMap((day) => incomingDuels(day, pool))
     .filter((d) => d.createdAt <= now && now - d.createdAt < DUEL_EXPIRY_MS);
 }
 

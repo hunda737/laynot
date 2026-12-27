@@ -12,3 +12,57 @@ body { @apply bg-slate-50 text-slate-900 antialiased; }
 :lang(am) { font-family: 'Noto Sans Ethiopic', 'Inter Variable', system-ui, sans-serif; line-height: 1.6; }
 
 :focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+
+/* ---- Dark mode ----------------------------------------------------------------------------
+   Screens use Tailwind's slate and tint colours directly, so dark mode swaps those colours rather than
+   restyling each screen: a .dark class on <html> remaps the slate scale (the greys), and the blocks below
+   remap the tinted backgrounds, text and borders. Solid brand colours (buttons, focus ring) are kept. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+  --surface: #111827;
+  --color-slate-50: #0b1120;   /* page */
+  --color-slate-100: #1e293b;  /* hover and quiet fills */
+  --color-slate-200: #273449;  /* borders */
+  --color-slate-300: #3b4a61;  /* input borders */
+  --color-slate-400: #7b8aa0;  /* placeholders and hints */
+  --color-slate-500: #94a3b8;  /* secondary text */
+  --color-slate-600: #a9b6c9;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;  /* primary text */
+  /* Borders, rings and dividers in the tints. */
+  --color-red-100: rgb(248 113 113 / 0.25);
+  --color-red-200: rgb(248 113 113 / 0.4);
+  --color-green-300: rgb(74 222 128 / 0.4);
+  --color-green-200: rgb(74 222 128 / 0.35);
+  --color-amber-200: rgb(251 191 36 / 0.4);
+  --color-blue-200: rgb(96 165 250 / 0.4);
+  --color-indigo-200: rgb(129 140 248 / 0.45);
+  --color-purple-200: rgb(192 132 252 / 0.4);
+}
+.dark .bg-white { background-color: var(--surface); }
+.dark .border-red-300 { border-color: rgb(248 113 113 / 0.5); }
+.dark :focus-visible { outline-color: #818cf8; }
+
+/* Tinted backgrounds become faint washes of the same colour. */
+.dark .bg-red-50 { background-color: rgb(239 68 68 / 0.14); }
+.dark .bg-green-50 { background-color: rgb(34 197 94 / 0.14); }
+.dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.14); }
+.dark .bg-blue-50 { background-color: rgb(59 130 246 / 0.16); }
+.dark .bg-indigo-50 { background-color: rgb(99 102 241 / 0.2); }
+.dark .bg-purple-50 { background-color: rgb(168 85 247 / 0.16); }
+
+/* Tinted text becomes the light end of its colour. */
+.dark .text-red-600 { color: #f87171; }
+.dark .text-red-700, .dark .text-red-800 { color: #fca5a5; }
+.dark .text-red-900 { color: #fecaca; }
+.dark .text-green-700, .dark .text-green-800 { color: #86efac; }
+.dark .text-green-900 { color: #bbf7d0; }
+.dark .text-amber-800 { color: #fcd34d; }
+.dark .text-amber-900 { color: #fde68a; }
+.dark .text-blue-800 { color: #93c5fd; }
+.dark .text-indigo-600, .dark .text-indigo-700 { color: #a5b4fc; }
+.dark .text-indigo-800, .dark .text-indigo-900 { color: #c7d2fe; }
+.dark .text-purple-800 { color: #d8b4fe; }

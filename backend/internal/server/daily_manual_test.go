@@ -1,7 +1,9 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -419,6 +421,13 @@ func TestDailyAutofillKeepsPicksAndStillNeedsApproval(t *testing.T) {
 	e.must(409, "POST", "/v1/daily/next", p.AccessToken, nil, nil)
 	e.must(200, "POST", "/v1/admin/daily/"+today+"/approve", ed, nil, &v)
 	e.must(200, "POST", "/v1/daily/next", p.AccessToken, nil, nil)
+
+	// A healthy day has no warnings. They must go out as [], never null: the portal reads data.warnings.length.
+	var raw json.RawMessage
+	e.must(200, "GET", "/v1/admin/daily/"+today, ed, nil, &raw)
+	if bytes.Contains(raw, []byte(`"warnings":null`)) {
+		t.Fatalf("a day with no warnings was sent with \"warnings\": null: %s", raw)
+	}
 
 	// An approved day is not touched.
 	e.must(409, "POST", "/v1/admin/daily/"+today+"/autofill", ed, nil, nil)

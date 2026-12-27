@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 )
 
 // Error is an API error with a stable machine-readable code. Handlers return it and
@@ -114,3 +115,25 @@ func Decode(r *http.Request, v any) error {
 	}
 	return nil
 }
+
+// PathInt64 reads a positive integer path value. what names the thing for the 404 ("referral not found"),
+// because a malformed id and a missing one look the same to the caller.
+func PathInt64(r *http.Request, name, what string) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil || id < 1 {
+		return 0, NotFound(what + " not found")
+	}
+	return id, nil
+}
+
+// Page reads ?page= (1-based). Anything missing or malformed is page 1.
+func Page(r *http.Request) int {
+	n, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil || n < 1 {
+		return 1
+	}
+	return n
+}
+
+// PageSize is how many rows a staff list returns.
+const PageSize = 50

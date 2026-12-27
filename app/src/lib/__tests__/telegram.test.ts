@@ -47,6 +47,15 @@ describe('Telegram start param', () => {
     expect(decodeStartParam('r_4821')).toEqual({ kind: 'room', code: '4821' });
   });
 
+  it('passes referral and friend codes as they are', () => {
+    expect(encodeStartParam({ kind: 'referral', code: 'k3j9x2ab' })).toBe('f_k3j9x2ab');
+    expect(decodeStartParam('f_k3j9x2ab')).toEqual({ kind: 'referral', code: 'k3j9x2ab' });
+    expect(encodeStartParam({ kind: 'friend', code: 'q7w1e4rt' })).toBe('u_q7w1e4rt');
+    expect(decodeStartParam('u_q7w1e4rt')).toEqual({ kind: 'friend', code: 'q7w1e4rt' });
+    expect(decodeStartParam('f_ab')).toBeNull();
+    expect(decodeStartParam('u_ABCDEFGH')).toBeNull();
+  });
+
   it('ignores plain launches and broken links', () => {
     expect(decodeStartParam(undefined)).toBeNull();
     expect(decodeStartParam('')).toBeNull();

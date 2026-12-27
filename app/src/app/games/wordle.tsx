@@ -9,6 +9,7 @@ import { CoinChip } from '@/components/status';
 import { Button, Card, Icon, Screen, Segmented, TopBar, Txt } from '@/components/ui';
 import { AM_ANSWERS, EN_ANSWERS, EN_GUESSES } from '@/data/games/wordle';
 import { useAdsLeft } from '@/hooks/useEconomy';
+import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
 import { useT, type StringKey } from '@/i18n';
 import { dailyItem, practiceItem } from '@/lib/games/common';
@@ -26,7 +27,7 @@ import {
   type WordleLang,
 } from '@/lib/games/wordle';
 import { haptic } from '@/services/haptics';
-import { todayKey, useGame } from '@/store/useGameStore';
+import { todayKey } from '@/store/useGameStore';
 import { fixed, modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -72,10 +73,9 @@ function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: 
   const length = WORD_LENGTH[lang];
   const game = lang === 'en' ? 'wordle-en' : 'wordle-am';
 
-  const stored = useGame((s) => (daily ? s.gameResults[day]?.[game] : undefined));
-  const finishGameDaily = useGame((s) => s.finishGameDaily);
-  const finishGamePractice = useGame((s) => s.finishGamePractice);
-  const spendCoins = useGame((s) => s.spendCoins);
+  const actions = useGameActions(game, day);
+  const stored = daily ? actions.stored : undefined;
+  const { spend, finishDaily, finishPractice } = actions;
   const adsLeft = useAdsLeft();
   const ad = useRewardedAd();
   const open = useOpenGame();
@@ -102,10 +102,10 @@ function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: 
     const points = solved ? wordlePoints(used.length) : 0;
     const grid = wordleGrid(used);
     if (daily) {
-      const rec = finishGameDaily(game, day, { points, solved, grid });
+      const rec = finishDaily(day, { points, solved, grid });
       setOutcome({ points: rec.points, coins: rec.coins, streak: rec.streakAfter, grid: rec.grid });
     } else {
-      setOutcome({ points, coins: finishGamePractice(solved), grid });
+      setOutcome({ points, coins: finishPractice(solved), grid });
     }
     setWon(solved);
     setStatus('done');
@@ -148,7 +148,7 @@ function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: 
     // Never give away the last unknown tile.
     const unknown = answer.map((_, i) => i).filter((i) => !hints.includes(i) && !marks.some((row) => row[i] === 'hit'));
     if (unknown.length <= 1) return say(t('games.noMoreHints'));
-    if (!spendCoins(WORDLE_HINT_COST)) return say(t('games.notEnoughCoins'));
+    if (!spend('hint', WORDLE_HINT_COST)) return say(t('games.notEnoughCoins'));
     haptic.success();
     setHints([...hints, unknown[0]]);
   };

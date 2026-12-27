@@ -1,98 +1,126 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FadeInUp, PopIn } from '@/components/motion';
 import { Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
-import { useYouInput } from '@/hooks/useBoard';
+import { useLeagueDetail } from '@/hooks/useSocialData';
 import { formatDay, useT } from '@/i18n';
-import { encodeLeague, FRIENDS_LEAGUE_ID, leagueMembers } from '@/lib/league';
+import { dayKey } from '@/lib/clock';
+import { FRIENDS_LEAGUE_ID } from '@/lib/league';
+import { getApi, useIsLive, type LeagueMember } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { appLink, copyText, shareMessage } from '@/services/share';
-import { useGame } from '@/store/useGameStore';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 export default function LeaguePage() {
+  const live = useIsLive();
   const { colors } = useTheme();
   const { t, lang } = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const league = useGame((s) => s.leagues.find((l) => l.id === id));
-  const leaveLeague = useGame((s) => s.leaveLeague);
-  const you = useYouInput();
+  const { data, loading, failed, refresh } = useLeagueDetail(id);
   const [copied, setCopied] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [removing, setRemoving] = useState<LeagueMember | null>(null);
+  const [actionFailed, setActionFailed] = useState(false);
 
-  const isFriends = id === FRIENDS_LEAGUE_ID;
-  const members = useMemo(() => leagueMembers(id ?? '', league?.extra), [id, league?.extra]);
-  if (!isFriends && !league) return <Redirect href="/ranks" />;
+  // The Friends league is managed from the Friends screen.
+  if (id === FRIENDS_LEAGUE_ID) return <Redirect href="/friends" />;
+  if (data && 'missing' in data) return <Redirect href="/ranks" />;
 
-  const name = league ? league.name : t('ranks.friends');
-  const code = league ? encodeLeague(league) : '';
-  const seeBoard = () => router.dismissTo({ pathname: '/ranks', params: { league: id } });
+  if (!data) {
+    return (
+      <Screen>
+        <TopBar title={t('league.membersTitle')} />
+        {failed ? (
+          <Card style={{ alignItems: 'center', gap: space.md }}>
+            <Icon name="cloud-offline-outline" size={32} color={colors.textMuted} />
+            <Txt tone="muted" center>
+              {t('league.loadFailed')}
+            </Txt>
+            <Button small label={t('invite.retry')} kind="secondary" onPress={refresh} />
+          </Card>
+        ) : (
+          loading && (
+            <Txt tone="muted" center>
+              …
+            </Txt>
+          )
+        )}
+      </Screen>
+    );
+  }
+
+  const { league, members } = data;
+  const link = appLink('/league/join', league.invite);
+  const seeBoard = () => router.dismissTo({ pathname: '/ranks', params: { league: league.id } });
+
+  const run = async (action: () => Promise<void>) => {
+    setActionFailed(false);
+    try {
+      await action();
+      return true;
+    } catch {
+      setActionFailed(true);
+      return false;
+    }
+  };
 
   return (
     <Screen>
-      <TopBar title={name} />
+      <TopBar title={league.name} />
 
       <PopIn>
         <HeroCard color={modeColors.duel} align="center" pattern="rings">
           <View style={styles.heroIcon}>
-            <Icon name={isFriends ? 'people' : 'shield'} size={30} color={colors.onAccent} />
+            <Icon name="shield" size={30} color={colors.onAccent} />
           </View>
           <Txt variant="title" tone="onAccent" center>
-            {name}
+            {league.name}
           </Txt>
           <Txt variant="small" tone="onAccent" center style={{ opacity: 0.9 }}>
             {[
-              t('league.members', { n: members.length + 1 }),
-              league && (league.mine ? t('league.yours') : t('league.joinedOn', { date: formatDay(lang, league.joinedDay) })),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+              t('league.members', { n: league.memberCount }),
+              league.owner ? t('league.yours') : t('league.joinedOn', { date: formatDay(lang, dayKey(league.joinedAt)) }),
+            ].join(' · ')}
           </Txt>
         </HeroCard>
       </PopIn>
 
-      {isFriends ? (
-        <FadeInUp index={1}>
-          <Txt tone="muted">{t('ranks.friendsNote')}</Txt>
-        </FadeInUp>
-      ) : (
-        <FadeInUp index={1}>
-          <Card>
-            <Txt variant="heading">{t('league.inviteTitle')}</Txt>
-            <Txt variant="small" tone="muted">
-              {t('league.inviteBody')}
+      <FadeInUp index={1}>
+        <Card>
+          <Txt variant="heading">{t('league.inviteTitle')}</Txt>
+          <Txt variant="small" tone="muted">
+            {t('league.inviteBody')}
+          </Txt>
+          <View style={[styles.code, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+            <Txt selectable variant="bodyStrong" style={{ fontFamily: 'monospace' }}>
+              {league.invite}
             </Txt>
-            <View style={[styles.code, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-              <Txt selectable variant="bodyStrong" style={{ fontFamily: 'monospace' }}>
-                {code}
-              </Txt>
-            </View>
-            <View style={{ gap: space.sm }}>
-              <Button
-                label={t('league.share')}
-                icon="share-social"
-                onPress={() => shareMessage(t('league.shareText', { name, link: appLink('/league/join', code), code }))}
-              />
-              <Button
-                label={copied ? t('league.copied') : t('league.copy')}
-                kind="secondary"
-                icon={copied ? 'checkmark' : 'copy-outline'}
-                onPress={async () => {
-                  if (await copyText(code)) {
-                    haptic.tap();
-                    setCopied(true);
-                  }
-                }}
-              />
-            </View>
-          </Card>
-        </FadeInUp>
-      )}
+          </View>
+          <View style={{ gap: space.sm }}>
+            <Button
+              label={t('league.share')}
+              icon="share-social"
+              onPress={() => shareMessage(t('league.shareText', { name: league.name, link, code: league.invite }))}
+            />
+            <Button
+              label={copied ? t('league.copied') : t('league.copy')}
+              kind="secondary"
+              icon={copied ? 'checkmark' : 'copy-outline'}
+              onPress={async () => {
+                if (await copyText(league.invite)) {
+                  haptic.tap();
+                  setCopied(true);
+                }
+              }}
+            />
+          </View>
+        </Card>
+      </FadeInUp>
 
       <FadeInUp index={2}>
         <Button label={t('league.seeBoard')} kind="secondary" icon="podium" onPress={seeBoard} />
@@ -102,17 +130,27 @@ export default function LeaguePage() {
         <SectionHeader title={t('league.membersTitle')} />
       </FadeInUp>
       <Card style={{ gap: space.sm }}>
-        <FadeInUp index={4}>
-          <MemberRow name={you.name} sub={t('ranks.you')} highlight />
-        </FadeInUp>
         {members.map((m, i) => (
-          <FadeInUp key={m.id} index={Math.min(5 + i, 10)}>
-            <MemberRow name={m.name} sub={m.city} />
+          <FadeInUp key={m.id} index={Math.min(4 + i, 10)}>
+            <View style={styles.member}>
+              <Avatar name={m.name} color={m.you ? colors.primaryStrong : undefined} />
+              <View style={{ flex: 1 }}>
+                <Txt variant="bodyStrong" numberOfLines={1}>
+                  {m.you ? t('ranks.you') : m.name}
+                </Txt>
+                <Txt variant="small" tone="muted">
+                  {m.you ? (m.owner ? t('league.ownerTag') : t('ranks.you')) : m.city}
+                </Txt>
+              </View>
+              {league.owner && !m.you && (
+                <Button small kind="ghost" icon="person-remove-outline" label={t('league.removeMember')} onPress={() => setRemoving(m)} />
+              )}
+            </View>
           </FadeInUp>
         ))}
       </Card>
 
-      {!isFriends && (
+      {!live && (
         <View style={[styles.note, { backgroundColor: colors.goldSoft }]}>
           <Icon name="information-circle" color={colors.gold} />
           <Txt variant="small" style={{ flex: 1 }}>
@@ -121,40 +159,42 @@ export default function LeaguePage() {
         </View>
       )}
 
-      {league && <Button label={t('league.leave')} kind="ghost" icon="exit-outline" onPress={() => setConfirmLeave(true)} />}
+      {actionFailed && (
+        <Txt variant="small" tone="danger" center>
+          {t('league.actionFailed')}
+        </Txt>
+      )}
+
+      <Button label={t('league.leave')} kind="ghost" icon="exit-outline" onPress={() => setConfirmLeave(true)} />
 
       <ConfirmDialog
         visible={confirmLeave}
-        title={t('league.leaveTitle', { name })}
+        title={t('league.leaveTitle', { name: league.name })}
         body={t('league.leaveBody')}
         confirmLabel={t('league.leaveConfirm')}
         cancelLabel={t('common.cancel')}
         destructive
         onCancel={() => setConfirmLeave(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
           setConfirmLeave(false);
-          if (league) leaveLeague(league.id);
-          router.dismissTo('/ranks');
+          if (await run(() => getApi().leagues.leave(league.id))) router.dismissTo('/ranks');
+        }}
+      />
+      <ConfirmDialog
+        visible={!!removing}
+        title={t('league.removeTitle', { name: removing?.name ?? '' })}
+        body={t('league.removeBody')}
+        confirmLabel={t('league.removeConfirm')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onCancel={() => setRemoving(null)}
+        onConfirm={async () => {
+          const target = removing;
+          setRemoving(null);
+          if (target) await run(() => getApi().leagues.removeMember(league.id, target.id));
         }}
       />
     </Screen>
-  );
-}
-
-function MemberRow({ name, sub, highlight }: { name: string; sub: string; highlight?: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.member}>
-      <Avatar name={name} color={highlight ? colors.primaryStrong : undefined} />
-      <View style={{ flex: 1 }}>
-        <Txt variant="bodyStrong" numberOfLines={1}>
-          {name}
-        </Txt>
-        <Txt variant="small" tone="muted">
-          {sub}
-        </Txt>
-      </View>
-    </View>
   );
 }
 

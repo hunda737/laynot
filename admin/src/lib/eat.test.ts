@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, isValidDay, todayEAT } from './eat';
-import { formatDate, formatDateFull, userLabel } from './format';
+import { addDays, isValidDay, mondayOf, todayEAT } from './eat';
+import { formatDate, formatDateFull, formatDuration, userLabel } from './format';
 
 describe('todayEAT', () => {
   it('uses the Addis Ababa calendar day (UTC+3), which rolls over at 21:00 UTC', () => {
@@ -20,6 +20,19 @@ describe('addDays', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(addDays('2028-03-01', -1)).toBe('2028-02-29'); // leap year
+  });
+});
+
+describe('mondayOf', () => {
+  it('finds the Monday of a Monday-to-Sunday week', () => {
+    expect(mondayOf('2026-11-23')).toBe('2026-11-23'); // a Monday
+    expect(mondayOf('2026-11-26')).toBe('2026-11-23'); // a Thursday
+    expect(mondayOf('2026-11-29')).toBe('2026-11-23'); // a Sunday belongs to the week before it
+    expect(mondayOf('2026-11-30')).toBe('2026-11-30');
+  });
+
+  it('goes back across a year end', () => {
+    expect(mondayOf('2026-01-01')).toBe('2025-12-29');
   });
 });
 
@@ -43,6 +56,14 @@ describe('format', () => {
   it('shows a dash for a missing or invalid date', () => {
     expect(formatDate(null)).toBe('—');
     expect(formatDate('not a date')).toBe('—');
+  });
+
+  it('shows how long a player took, in the largest units that matter', () => {
+    expect(formatDuration(0)).toBe('0s');
+    expect(formatDuration(45_000)).toBe('45s');
+    expect(formatDuration(92_000)).toBe('1m 32s');
+    expect(formatDuration(3_725_000)).toBe('1h 02m');
+    expect(formatDuration(-5)).toBe('0s');
   });
 
   it('labels users by id, because the API gives nothing else', () => {

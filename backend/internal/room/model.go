@@ -1,0 +1,160 @@
+// Package room runs the Live Room: real multiplayer where up to 20 players answer the same questions at
+// the same time over a WebSocket. The server is the referee: it issues the room code, picks the
+// questions, runs the phase clock, scores every answer, hides other players' picks until the reveal,
+// decides the ranks and pays. Rooms live in memory; nothing about a game survives a restart.
+package room
+
+import "time"
+
+// Rules (app/src/lib/live.ts is the reference).
+const (
+	Total       = 7
+	QuestionMs  = 15000
+	RevealMs    = 4000
+	StandingsMs = 3500
+
+	MaxPlayers = 20
+	MinPlayers = 2
+
+	// MaxHosting is how many open rooms one player can host at a time.
+	MaxHosting = 3
+
+	// FinalLinger is how long a finished room stays open, so players can read the result.
+	FinalLinger = 2 * time.Minute
+	// LobbyIdle is how long a lobby may sit with nothing happening.
+	LobbyIdle = 30 * time.Minute
+	// ClosedMemory is how long a closed room's code remembers why it closed.
+	ClosedMemory = 10 * time.Minute
+
+	// LatencyAllowance is how much network delay a phone may claim on an answer.
+	LatencyAllowanceMs = 1000
+
+	CoinsPerCorrect = 5
+	WinBonus        = 25
+
+	// PingEvery is how often the server pings an idle socket, to notice a silently dead one.
+	PingEvery = 20 * time.Second
+
+	maxNameRunes = 24
+
+	kindCoins = "room"
+)
+
+// Phases.
+const (
+	PhaseLobby     = "lobby"
+	PhaseQuestion  = "question"
+	PhaseReveal    = "reveal"
+	PhaseStandings = "standings"
+	PhaseFinal     = "final"
+)
+
+// Why a room closed.
+const (
+	CloseHostLeft = "host_left"
+	CloseAdmin    = "admin"
+	CloseExpired  = "expired"
+)
+
+// Refusal codes. The first five end the connection; the rest leave the game going.
+const (
+	ErrNotFound        = "room_not_found"
+	ErrFull            = "room_full"
+	ErrStarted         = "room_started"
+	ErrKicked          = "kicked"
+	ErrUnauthorized    = "unauthorized"
+	ErrNotHost         = "not_host"
+	ErrNeedPlayers     = "need_players"
+	ErrBadAnswer       = "bad_answer"
+	ErrAlreadyAnswered = "already_answered"
+	ErrTooLate         = "too_late"
+	ErrBadMessage      = "bad_message"
+)
+
+// Question is a bank question and the order its choices are shown in.
+type Question struct {
+	ID    string `json:"id"`
+	Order []int  `json:"order"`
+}
+
+type PlayerView struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Host      bool   `json:"host"`
+	Connected bool   `json:"connected"`
+	Answered  bool   `json:"answered"`
+}
+
+type YourAnswer struct {
+	Pick   *int `json:"pick"`
+	Points *int `json:"points"`
+}
+
+type Standing struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Score    int    `json:"score"`
+	Correct  int    `json:"correct"`
+	Rank     int    `json:"rank"`
+	PrevRank int    `json:"prevRank"`
+}
+
+// Snapshot is the whole room as one player sees it. Snapshots are whole, never deltas.
+type Snapshot struct {
+	Type            string        `json:"type"`
+	Code            string        `json:"code"`
+	GameID          string        `json:"gameId"`
+	You             string        `json:"you"`
+	HostID          string        `json:"hostId"`
+	MaxPlayers      int           `json:"maxPlayers"`
+	Phase           string        `json:"phase"`
+	Index           int           `json:"index"`
+	Total           int           `json:"total"`
+	Question        *Question     `json:"question"`
+	StartedAtServer int64         `json:"startedAtServer"`
+	EndsAtServer    *int64        `json:"endsAtServer"`
+	ServerNow       int64         `json:"serverNow"`
+	Players         []PlayerView  `json:"players"`
+	Yours           []*YourAnswer `json:"yours"`
+	Standings       []Standing    `json:"standings"`
+	Picks           []int         `json:"picks"`
+	Coins           *int          `json:"coins"`
+}
+
+type Info struct {
+	Code       string `json:"code"`
+	HostName   string `json:"hostName"`
+	Players    int    `json:"players"`
+	MaxPlayers int    `json:"maxPlayers"`
+	Phase      string `json:"phase"`
+}
+
+// --- Staff -----------------------------------------------------------------------------------
+
+type AdminRoom struct {
+	ID         string     `json:"id"`
+	Code       string     `json:"code"`
+	HostID     int64      `json:"hostId"`
+	HostName   *string    `json:"hostName"`
+	Phase      string     `json:"phase"`
+	Index      int        `json:"index"`
+	Total      int        `json:"total"`
+	Players    int        `json:"players"`
+	MaxPlayers int        `json:"maxPlayers"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	StartedAt  *time.Time `json:"startedAt"`
+}
+
+type AdminPlayer struct {
+	UserID    int64   `json:"userId"`
+	Name      *string `json:"name"`
+	Host      bool    `json:"host"`
+	Connected bool    `json:"connected"`
+	Score     *int    `json:"score"`
+	Correct   *int    `json:"correct"`
+}
+
+type AdminDetail struct {
+	Room    AdminRoom     `json:"room"`
+	Players []AdminPlayer `json:"players"`
+}

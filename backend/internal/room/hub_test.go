@@ -1,0 +1,978 @@
+package room
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+)
+
+// --- test kit --------------------------------------------------------------------------------
+
+type fakeConn struct {
+	mu     sync.Mutex
+	msgs   [][]byte
+	closed bool
+}
+
+func (c *fakeConn) Send(b []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.closed {
+		c.msgs = append(c.msgs, b)
+	}
+}
+
+func (c *fakeConn) Close() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.closed = true
+}
+
+func (c *fakeConn) isClosed() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closed
+}
+
+func (c *fakeConn) all() []map[string]any {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []map[string]any
+	for _, b := range c.msgs {
+		var m map[string]any
+		_ = json.Unmarshal(b, &m)
+		out = append(out, m)
+	}
+	return out
+}
+
+// last is the most recent message of a type ("" for any).
+func (c *fakeConn) last(typ string) map[string]any {
+	all := c.all()
+	for i := len(all) - 1; i >= 0; i-- {
+		if typ == "" || all[i]["type"] == typ {
+			return all[i]
+		}
+	}
+	return nil
+}
+
+func (c *fakeConn) state(t *testing.T) Snapshot {
+	t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := len(c.msgs) - 1; i >= 0; i-- {
+		var s Snapshot
+		if json.Unmarshal(c.msgs[i], &s) == nil && s.Type == "state" {
+			return s
+		}
+	}
+	t.Fatal("no snapshot received")
+	return Snapshot{}
+}
+
+// errorCode is the code of the last message if it was an error, or "".
+func (c *fakeConn) errorCode() string {
+	if m := c.last(""); m != nil && m["type"] == "error" {
+		return m["code"].(string)
+	}
+	return ""
+}
+
+func (c *fakeConn) clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.msgs = nil
+}
+
+type kit struct {
+	t       *testing.T
+	h       *Hub
+	clock   time.Time
+	paid    []Payout
+	payFail bool
+}
+
+func newKit(t *testing.T) *kit {
+	k := &kit{t: t, clock: time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)}
+	k.h = NewHub(Deps{
+		Identity: func(_ context.Context, id int64) (Identity, error) {
+			return Identity{UserID: id, Code: "p" + strconv.FormatInt(id, 10), Name: fmt.Sprintf("User %d", id), Named: true}, nil
+		},
+		Questions: func(context.Context) ([]Question, error) {
+			qs := make([]Question, Total)
+			for i := range qs {
+				qs[i] = Question{ID: fmt.Sprintf("q%d", i+1), Order: []int{0, 1, 2, 3}}
+			}
+			return qs, nil
+		},
+		Pay: func(_ context.Context, p Payout) error {
+			if k.payFail {
+				return errors.New("db down")
+			}
+			k.paid = append(k.paid, p)
+			return nil
+		},
+	})
+	k.h.SetClock(func() time.Time { return k.clock })
+	return k
+}
+
+func (k *kit) advance(d time.Duration) {
+	k.clock = k.clock.Add(d)
+	k.h.Tick(context.Background())
+}
+
+func (k *kit) create(host int64) (code string, conn *fakeConn) {
+	k.t.Helper()
+	info, err := k.h.Create(context.Background(), host)
+	if err != nil {
+		k.t.Fatal(err)
+	}
+	return info.Code, k.join(info.Code, host)
+}
+
+func (k *kit) identity(id int64) Identity {
+	i, _ := k.h.deps.Identity(context.Background(), id)
+	return i
+}
+
+func (k *kit) tryJoin(code string, id int64) (*fakeConn, bool) {
+	c := &fakeConn{}
+	return c, k.h.Attach(code, k.identity(id), c)
+}
+
+func (k *kit) join(code string, id int64) *fakeConn {
+	k.t.Helper()
+	c, ok := k.tryJoin(code, id)
+	if !ok {
+		k.t.Fatalf("player %d refused: %v", id, c.last(""))
+	}
+	return c
+}
+
+func (k *kit) send(code string, id int64, c *fakeConn, m ClientMessage) { k.h.Handle(code, id, c, m) }
+
+func (k *kit) answer(code string, id int64, c *fakeConn, index, pick, clientMs int) {
+	k.send(code, id, c, ClientMessage{Type: "answer", Index: &index, Pick: &pick, ClientMs: float64(clientMs)})
+}
+
+// game is a started room: host 1 and players 2..n, all connected.
+type game struct {
+	k     *kit
+	code  string
+	conns map[int64]*fakeConn
+}
+
+func (k *kit) startGame(n int) *game {
+	k.t.Helper()
+	code, host := k.create(1)
+	g := &game{k: k, code: code, conns: map[int64]*fakeConn{1: host}}
+	for id := int64(2); id <= int64(n); id++ {
+		g.conns[id] = k.join(code, id)
+	}
+	k.send(code, 1, host, ClientMessage{Type: "start"})
+	return g
+}
+
+func (g *game) snap(id int64) Snapshot { return g.conns[id].state(g.k.t) }
+
+func (g *game) answer(id int64, index, pick, clientMs int) {
+	g.k.answer(g.code, id, g.conns[id], index, pick, clientMs)
+}
+
+func (k *kit) hostConn(code string) *fakeConn { return k.h.rooms[code].players[1].conn.(*fakeConn) }
+
+// --- creating and joining --------------------------------------------------------------------
+
+func TestCreateIssuesUniqueFourDigitCodesAndGameIDs(t *testing.T) {
+	k := newKit(t)
+	codes, games := map[string]bool{}, map[string]bool{}
+	for host := int64(1); host <= 60; host++ {
+		info, err := k.h.Create(context.Background(), host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, _ := strconv.Atoi(info.Code)
+		if len(info.Code) != 4 || n < 1000 || n > 9999 || codes[info.Code] {
+			t.Fatalf("bad or duplicate code %q", info.Code)
+		}
+		codes[info.Code] = true
+		if info.Players != 1 || info.MaxPlayers != 20 || info.Phase != "lobby" || info.HostName != fmt.Sprintf("User %d", host) {
+			t.Fatalf("info: %+v", info)
+		}
+	}
+	for _, r := range k.h.List() {
+		if games[r.ID] {
+			t.Fatalf("duplicate game id %s", r.ID)
+		}
+		games[r.ID] = true
+	}
+}
+
+func TestACodeIsReusedAfterClosingButIsANewGame(t *testing.T) {
+	k := newKit(t)
+	first, _ := k.h.Create(context.Background(), 1)
+	id1 := k.h.List()[0].ID
+	k.h.Close(id1)
+	// Fill every other code, so the only free one is the one that closed.
+	for c := 1000; c <= 9999; c++ {
+		if s := strconv.Itoa(c); s != first.Code {
+			k.h.rooms[s] = &room{code: s}
+		}
+	}
+	k.clock = k.clock.Add(time.Second)
+	again, err := k.h.Create(context.Background(), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Code != first.Code {
+		t.Fatalf("expected the freed code %s, got %s", first.Code, again.Code)
+	}
+	if k.h.rooms[again.Code].id == id1 {
+		t.Fatal("a reused code must be a new game id")
+	}
+}
+
+func TestHostingLimit(t *testing.T) {
+	k := newKit(t)
+	for range MaxHosting {
+		if _, err := k.h.Create(context.Background(), 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := k.h.Create(context.Background(), 1); !errors.Is(err, ErrRoomLimit) {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestLookupRefusals(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	if _, r := k.h.Lookup("0001", 2); r != ErrNotFound {
+		t.Fatalf("unknown: %q", r)
+	}
+	if info, r := k.h.Lookup(code, 2); r != "" || info.Players != 1 || info.Phase != "lobby" {
+		t.Fatalf("open lobby: %+v %q", info, r)
+	}
+	for id := int64(2); id <= 20; id++ {
+		k.join(code, id)
+	}
+	if _, r := k.h.Lookup(code, 21); r != ErrFull {
+		t.Fatalf("full: %q", r)
+	}
+	if _, r := k.h.Lookup(code, 7); r != "" { // already in: a dropped player can reopen it
+		t.Fatalf("a member of a full room: %q", r)
+	}
+	k.send(code, 1, host, ClientMessage{Type: "start"})
+	if _, r := k.h.Lookup(code, 21); r != ErrStarted {
+		t.Fatalf("started: %q", r)
+	}
+	if _, r := k.h.Lookup(code, 7); r != "" {
+		t.Fatalf("a member of a started room: %q", r)
+	}
+	k.h.Close(k.h.List()[0].ID)
+	if _, r := k.h.Lookup(code, 2); r != "closed" {
+		t.Fatalf("closed: %q", r)
+	}
+	k.advance(ClosedMemory + time.Second)
+	if _, r := k.h.Lookup(code, 2); r != ErrNotFound {
+		t.Fatalf("forgotten: %q", r)
+	}
+}
+
+func TestJoinRefusalsSendTheRightError(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	if c, ok := k.tryJoin("4242", 2); ok || c.errorCode() != ErrNotFound {
+		t.Fatalf("unknown room: %v", c.last(""))
+	}
+	for id := int64(2); id <= 20; id++ {
+		k.join(code, id)
+	}
+	if c, ok := k.tryJoin(code, 21); ok || c.errorCode() != ErrFull {
+		t.Fatalf("21st player: %v", c.last(""))
+	}
+	k.send(code, 1, host, ClientMessage{Type: "start"})
+	if c, ok := k.tryJoin(code, 21); ok || c.errorCode() != ErrStarted {
+		t.Fatalf("after the start: %v", c.last(""))
+	}
+	k.h.Close(k.h.List()[0].ID)
+	if c, ok := k.tryJoin(code, 5); ok || c.last("closed")["reason"] != "admin" {
+		t.Fatalf("a closed room says why: %v", c.last(""))
+	}
+}
+
+func TestLobbySnapshot(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	guest := k.join(code, 2)
+	s := guest.state(t)
+	if s.Phase != "lobby" || s.Index != -1 || s.Total != 7 || s.Question != nil || s.EndsAtServer != nil || s.You != "p2" || s.HostID != "p1" ||
+		len(s.Players) != 2 || !s.Players[0].Host || s.Players[1].Host || !s.Players[1].Connected || s.GameID == "" || s.Code != code ||
+		s.Standings != nil || s.Picks != nil || s.Coins != nil || len(s.Yours) != 0 || s.MaxPlayers != 20 {
+		t.Fatalf("lobby snapshot: %+v", s)
+	}
+	if host.state(t).Players[1].Name != "User 2" {
+		t.Fatal("the host is told when someone joins")
+	}
+}
+
+// --- starting --------------------------------------------------------------------------------
+
+func TestStartRules(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	k.send(code, 1, host, ClientMessage{Type: "start"})
+	if host.errorCode() != ErrNeedPlayers {
+		t.Fatalf("alone: %q", host.errorCode())
+	}
+	guest := k.join(code, 2)
+	k.send(code, 2, guest, ClientMessage{Type: "start"})
+	if guest.errorCode() != ErrNotHost {
+		t.Fatalf("a guest starting: %q", guest.errorCode())
+	}
+	k.send(code, 1, host, ClientMessage{Type: "start"})
+	s := host.state(t)
+	if s.Phase != "question" || s.Index != 0 || s.Question == nil || s.Question.ID != "q1" || s.EndsAtServer == nil ||
+		*s.EndsAtServer-s.StartedAtServer != 15000 || s.ServerNow != s.StartedAtServer {
+		t.Fatalf("started: %+v", s)
+	}
+	if g := guest.state(t); g.Phase != "question" || g.You != "p2" {
+		t.Fatalf("guest: %+v", g)
+	}
+	k.clock = k.clock.Add(time.Second)
+	k.send(code, 1, host, ClientMessage{Type: "start"}) // a second start changes nothing
+	if again := host.state(t); again.Index != 0 || again.StartedAtServer != s.StartedAtServer {
+		t.Fatal("a second start must not restart the game")
+	}
+}
+
+func TestUnknownMessageIsAnError(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	k.send(code, 1, host, ClientMessage{Type: "dance"})
+	if host.errorCode() != ErrBadMessage {
+		t.Fatalf("%q", host.errorCode())
+	}
+}
+
+// --- the clock -------------------------------------------------------------------------------
+
+func TestPhaseClockRunsTheWholeGame(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	start := k.clock
+	type step struct {
+		at    time.Duration
+		phase string
+		index int
+	}
+	var steps []step
+	round := time.Duration(QuestionMs+RevealMs+StandingsMs) * time.Millisecond
+	for q := 0; q < Total; q++ {
+		base := time.Duration(q) * round
+		steps = append(steps,
+			step{base, "question", q},
+			step{base + QuestionMs*time.Millisecond - time.Millisecond, "question", q},
+			step{base + QuestionMs*time.Millisecond, "reveal", q},
+			step{base + (QuestionMs+RevealMs)*time.Millisecond, "standings", q},
+		)
+	}
+	steps = append(steps, step{time.Duration(Total) * round, "final", Total - 1})
+	for _, s := range steps {
+		k.clock = start.Add(s.at)
+		k.h.Tick(context.Background())
+		got := g.snap(1)
+		if got.Phase != s.phase || got.Index != s.index {
+			t.Fatalf("at +%v: %s %d, want %s %d", s.at, got.Phase, got.Index, s.phase, s.index)
+		}
+		if s.phase == "final" {
+			if got.EndsAtServer != nil || got.Question != nil || got.StartedAtServer != start.Add(s.at).UnixMilli() {
+				t.Fatalf("final: %+v", got)
+			}
+		} else if got.Question == nil || got.EndsAtServer == nil || *got.EndsAtServer <= got.ServerNow {
+			t.Fatalf("a running phase has a question and an end in the future: %+v", got)
+		}
+	}
+}
+
+func TestALateTickDoesNotStretchTheGame(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	begin := k.clock
+	// The server stalls for 40 s, then ticks. Question 0 ends at 15, reveal at 19, standings at 22.5,
+	// question 1 runs to 37.5, so 40 s is in question 1's reveal, which began at 37.5 and not at 40.
+	k.advance(40 * time.Second)
+	s := g.snap(1)
+	if s.Phase != "reveal" || s.Index != 1 {
+		t.Fatalf("%s %d", s.Phase, s.Index)
+	}
+	if want := begin.Add(37500 * time.Millisecond).UnixMilli(); s.StartedAtServer != want {
+		t.Fatalf("a phase starts when the last one was due to end: %d vs %d", s.StartedAtServer, want)
+	}
+}
+
+func TestQuestionEndsAtOnceWhenEveryoneHasAnswered(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	k.clock = k.clock.Add(2 * time.Second)
+	g.answer(1, 0, 0, 2000)
+	g.answer(2, 0, 1, 2000)
+	if g.snap(1).Phase != "question" {
+		t.Fatal("one player is still thinking")
+	}
+	k.clock = k.clock.Add(time.Second)
+	g.answer(3, 0, 0, 3000)
+	s := g.snap(1)
+	if s.Phase != "reveal" || s.StartedAtServer != k.clock.UnixMilli() || *s.EndsAtServer-s.StartedAtServer != 4000 {
+		t.Fatalf("early end: %+v", s)
+	}
+	k.advance((RevealMs + StandingsMs) * time.Millisecond)
+	if s := g.snap(1); s.Phase != "question" || s.Index != 1 || s.StartedAtServer != k.clock.UnixMilli() {
+		t.Fatalf("next question: %+v", s)
+	}
+}
+
+func TestADroppedPlayerHoldsTheQuestionOpenUntilTheyAnswerOrTimeRunsOut(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	k.h.Detach(g.code, 3, g.conns[3]) // player 3's phone drops
+	if s := g.snap(1); s.Players[2].Connected {
+		t.Fatal("a dropped player is shown as away")
+	}
+	g.answer(1, 0, 0, 1000)
+	g.answer(2, 0, 0, 1000)
+	if g.snap(1).Phase != "question" {
+		t.Fatal("a dropped player counts as not answered, so the question runs on")
+	}
+	k.advance(QuestionMs * time.Millisecond)
+	if g.snap(1).Phase != "reveal" {
+		t.Fatal("and ends when time runs out")
+	}
+	back := k.join(g.code, 3)
+	if s := back.state(t); s.Phase != "reveal" || s.You != "p3" || !s.Players[2].Connected || s.Yours[0] != nil {
+		t.Fatalf("resumed: %+v", s)
+	}
+}
+
+// --- answering -------------------------------------------------------------------------------
+
+func TestAnswerRefusals(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	c := g.conns[1]
+	idx := func(n int) *int { return &n }
+	for name, m := range map[string]ClientMessage{
+		"no index":      {Type: "answer", Pick: idx(0)},
+		"no pick":       {Type: "answer", Index: idx(0)},
+		"negative":      {Type: "answer", Index: idx(-1), Pick: idx(0)},
+		"past the end":  {Type: "answer", Index: idx(7), Pick: idx(0)},
+		"pick too high": {Type: "answer", Index: idx(0), Pick: idx(4)},
+		"pick negative": {Type: "answer", Index: idx(0), Pick: idx(-1)},
+	} {
+		c.clear()
+		k.send(g.code, 1, c, m)
+		if c.errorCode() != ErrBadAnswer {
+			t.Errorf("%s: %q", name, c.errorCode())
+		}
+	}
+	c.clear()
+	g.answer(1, 1, 0, 100) // a question that isn't the current one
+	if c.errorCode() != ErrTooLate {
+		t.Fatalf("wrong question: %q", c.errorCode())
+	}
+	g.answer(1, 0, 2, 3000)
+	g.answer(1, 0, 0, 100)
+	if c.errorCode() != ErrAlreadyAnswered {
+		t.Fatalf("second answer: %q", c.errorCode())
+	}
+	if p := g.snap(1).Yours[0]; p == nil || *p.Pick != 2 {
+		t.Fatalf("the first answer stands: %+v", p)
+	}
+	k.advance(QuestionMs * time.Millisecond)
+	g.conns[1].clear()
+	g.conns[2].clear()
+	g.answer(2, 0, 0, 100)
+	if g.conns[2].errorCode() != ErrTooLate {
+		t.Fatalf("after time: %q", g.conns[2].errorCode())
+	}
+	if g.conns[1].last("error") != nil {
+		t.Fatal("a refusal goes only to the sender")
+	}
+}
+
+func TestScoringUsesTheServersClockNotThePhones(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(4)
+	k.clock = k.clock.Add(5 * time.Second)
+	g.answer(1, 0, 0, 5000) // honest: 5000 ms
+	g.answer(2, 0, 0, 0)    // claims to be instant: no earlier than 1 s before the server saw it, so 4000 ms
+	g.answer(3, 0, 0, 9000) // claims to be slower than the server saw: 5000 ms
+	g.answer(4, 0, 3, 100)  // wrong
+	k.advance(10 * time.Second)
+	pts := func(id int64) int { return *g.snap(id).Yours[0].Points }
+	// 100 + round(50 * (15000 - ms) / 15000): 5000 ms is 133, 4000 ms is 137.
+	if pts(1) != 133 || pts(2) != 137 || pts(3) != 133 || pts(4) != 0 {
+		t.Fatalf("points: %d %d %d %d", pts(1), pts(2), pts(3), pts(4))
+	}
+}
+
+func TestNobodyAnsweringIsATimeoutWorthNothing(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	k.advance(QuestionMs * time.Millisecond)
+	s := g.snap(1)
+	if s.Phase != "reveal" || s.Yours[0] != nil || s.Players[0].Answered {
+		t.Fatalf("%+v", s)
+	}
+	k.advance(RevealMs * time.Millisecond)
+	st := g.snap(1).Standings
+	if len(st) != 2 || st[0].Score != 0 || st[0].Rank != 1 || st[1].Rank != 1 {
+		t.Fatalf("a question nobody answered scores nothing: %+v", st)
+	}
+}
+
+func TestOthersPicksAreHiddenUntilTheReveal(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	k.clock = k.clock.Add(2 * time.Second)
+	g.answer(1, 0, 0, 2000)
+	g.answer(2, 0, 1, 2000)
+
+	q := g.snap(3) // player 3 hasn't answered and watches
+	if !q.Players[0].Answered || !q.Players[1].Answered || q.Players[2].Answered {
+		t.Fatalf("who has answered: %+v", q.Players)
+	}
+	if q.Picks != nil || q.Standings != nil || q.Coins != nil || len(q.Yours) != 1 || q.Yours[0] != nil {
+		t.Fatalf("nothing but 'answered' leaks during a question: %+v", q)
+	}
+	mine := g.snap(1) // a player's own pick is theirs to see, but not the points yet
+	if mine.Yours[0] == nil || *mine.Yours[0].Pick != 0 || mine.Yours[0].Points != nil {
+		t.Fatalf("own answer during the question: %+v", mine.Yours[0])
+	}
+
+	k.advance(13 * time.Second) // question over
+	r := g.snap(1)
+	if r.Phase != "reveal" || r.Yours[0].Points == nil || !slices.Equal(r.Picks, []int{33, 33, 0, 0}) {
+		t.Fatalf("reveal: %+v picks %v", r.Yours[0], r.Picks)
+	}
+	if r.Standings != nil {
+		t.Fatal("standings are not part of the reveal")
+	}
+}
+
+// --- standings and coins ---------------------------------------------------------------------
+
+func TestStandingsRanksAndPrevRank(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	// Question 0: players 1 and 2 right after a second (147 each), 3 wrong. Question 1: only player 3 right.
+	k.clock = k.clock.Add(time.Second)
+	g.answer(1, 0, 0, 1000)
+	g.answer(2, 0, 0, 1000)
+	g.answer(3, 0, 2, 1000)
+	k.advance(RevealMs * time.Millisecond)
+	s := g.snap(1)
+	if s.Phase != "standings" || s.Index != 0 {
+		t.Fatalf("%s %d", s.Phase, s.Index)
+	}
+	st := s.Standings
+	if len(st) != 3 || st[0].Rank != 1 || st[1].Rank != 1 || st[2].Rank != 3 || st[2].Name != "User 3" || st[0].PrevRank != 1 || st[2].Score != 0 {
+		t.Fatalf("after question 0 (a tie for first shares rank 1): %+v", st)
+	}
+
+	k.advance(StandingsMs * time.Millisecond) // question 1: only player 3 is right, and fast (150 against 147)
+	g.answer(1, 1, 1, 1000)
+	g.answer(2, 1, 1, 1000)
+	g.answer(3, 1, 0, 100)
+	k.advance(RevealMs * time.Millisecond)
+	if s := g.snap(1); s.Phase != "standings" || s.Index != 1 {
+		t.Fatalf("%s %d", s.Phase, s.Index)
+	}
+	for _, r := range g.snap(1).Standings {
+		switch r.Name {
+		case "User 3": // up from last to first
+			if r.Rank != 1 || r.PrevRank != 3 || r.Correct != 1 {
+				t.Fatalf("player 3: %+v", r)
+			}
+		default: // still level with each other, one place down
+			if r.Rank != 2 || r.PrevRank != 1 || r.Correct != 1 {
+				t.Fatalf("players 1 and 2: %+v", r)
+			}
+		}
+	}
+}
+
+func playOut(k *kit, g *game, answerOf func(q int, id int64) (pick int, ok bool)) {
+	for q := 0; q < Total; q++ {
+		for id := range g.conns {
+			if pick, ok := answerOf(q, id); ok {
+				g.answer(id, q, pick, 1000)
+			}
+		}
+		if g.snap(1).Phase == "question" { // someone didn't answer: let the time run out
+			k.advance(QuestionMs * time.Millisecond)
+		}
+		k.advance((RevealMs + StandingsMs) * time.Millisecond)
+	}
+}
+
+func TestFinalPaysFiveACorrectAnswerPlusTwentyFiveForFirst(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	// Player 1 gets all 7 right, player 2 gets 3 right, player 3 answers nothing.
+	playOut(k, g, func(q int, id int64) (int, bool) {
+		switch id {
+		case 1:
+			return 0, true
+		case 2:
+			if q < 3 {
+				return 0, true
+			}
+			return 1, true
+		}
+		return 0, false
+	})
+	for id, want := range map[int64]int{1: 7*5 + 25, 2: 15, 3: 0} {
+		s := g.snap(id)
+		if s.Phase != "final" || s.Coins == nil || *s.Coins != want || s.Index != 6 || len(s.Yours) != 7 {
+			t.Fatalf("player %d final: phase %s coins %v", id, s.Phase, s.Coins)
+		}
+	}
+	if st := g.snap(1).Standings; st[0].Name != "User 1" || st[0].Rank != 1 || st[1].Rank != 2 || st[2].Rank != 3 {
+		t.Fatalf("final standings: %+v", st)
+	}
+	k.advance(0)
+	if k.h.Owed() != 0 {
+		t.Fatalf("%d payouts still owed", k.h.Owed())
+	}
+	got := map[int64]int{}
+	for _, p := range k.paid {
+		got[p.UserID] += p.Coins
+		if p.GameID != g.snap(1).GameID {
+			t.Fatalf("paid under the wrong game id: %+v", p)
+		}
+	}
+	if len(k.paid) != 2 || got[1] != 60 || got[2] != 15 {
+		t.Fatalf("payouts: %+v", k.paid)
+	}
+	k.advance(10 * time.Second)
+	if len(k.paid) != 2 {
+		t.Fatalf("paid again: %+v", k.paid)
+	}
+}
+
+func TestATieForFirstPaysTheBonusToEach(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	playOut(k, g, func(int, int64) (int, bool) { return 0, true }) // identical answers, identical time
+	for id := int64(1); id <= 2; id++ {
+		if c := g.snap(id).Coins; c == nil || *c != 60 {
+			t.Fatalf("player %d: %v", id, c)
+		}
+	}
+}
+
+func TestAFailedPaymentIsTriedAgain(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	k.payFail = true
+	playOut(k, g, func(int, int64) (int, bool) { return 0, true })
+	if k.h.Owed() != 2 || len(k.paid) != 0 {
+		t.Fatalf("owed %d paid %d", k.h.Owed(), len(k.paid))
+	}
+	k.payFail = false
+	k.advance(time.Second)
+	if k.h.Owed() != 0 || len(k.paid) != 2 {
+		t.Fatalf("owed %d paid %d", k.h.Owed(), len(k.paid))
+	}
+}
+
+func TestPlayersWhoLeftMidGameAreNotPaid(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	k.send(g.code, 3, g.conns[3], ClientMessage{Type: "leave"})
+	if !g.conns[3].isClosed() {
+		t.Fatal("leaving hangs up")
+	}
+	delete(g.conns, 3)
+	playOut(k, g, func(int, int64) (int, bool) { return 0, true })
+	k.advance(0)
+	for _, p := range k.paid {
+		if p.UserID == 3 {
+			t.Fatalf("a player who left was paid: %+v", p)
+		}
+	}
+	if st := g.snap(1).Standings; len(st) != 2 {
+		t.Fatalf("the standings leave them out: %+v", st)
+	}
+}
+
+// --- leaving, kicking, closing ---------------------------------------------------------------
+
+func TestHostLeavingTheLobbyClosesTheRoomForEveryone(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	a, b := k.join(code, 2), k.join(code, 3)
+	k.send(code, 1, host, ClientMessage{Type: "leave"})
+	for name, c := range map[string]*fakeConn{"host": host, "a": a, "b": b} {
+		if m := c.last("closed"); m == nil || m["reason"] != "host_left" || !c.isClosed() {
+			t.Fatalf("%s: %v closed=%v", name, c.last(""), c.isClosed())
+		}
+	}
+	if _, r := k.h.Lookup(code, 2); r != "closed" {
+		t.Fatalf("%q", r)
+	}
+	if len(k.h.List()) != 0 {
+		t.Fatal("the room should be gone")
+	}
+}
+
+func TestAGuestLeavingTheLobbyJustLeaves(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	a := k.join(code, 2)
+	k.send(code, 2, a, ClientMessage{Type: "leave"})
+	if s := host.state(t); len(s.Players) != 1 {
+		t.Fatalf("%+v", s.Players)
+	}
+	k.join(code, 2) // and may come back while it is still a lobby
+}
+
+func TestKick(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	a, b := k.join(code, 2), k.join(code, 3)
+
+	k.send(code, 2, a, ClientMessage{Type: "kick", PlayerID: "p3"})
+	if a.errorCode() != ErrNotHost {
+		t.Fatalf("a guest kicking: %q", a.errorCode())
+	}
+	k.send(code, 1, host, ClientMessage{Type: "kick", PlayerID: "p1"}) // the host can't remove themselves
+	k.send(code, 1, host, ClientMessage{Type: "kick", PlayerID: "nobody"})
+	if len(host.state(t).Players) != 3 {
+		t.Fatal("nothing should have changed")
+	}
+	k.send(code, 1, host, ClientMessage{Type: "kick", PlayerID: "p3"})
+	if m := b.last("kicked"); m == nil || m["by"] != "host" || !b.isClosed() {
+		t.Fatalf("the kicked player is told and hung up on: %v", b.last(""))
+	}
+	if s := host.state(t); len(s.Players) != 2 {
+		t.Fatalf("%+v", s.Players)
+	}
+	if c, ok := k.tryJoin(code, 3); ok || c.errorCode() != ErrKicked {
+		t.Fatalf("rejoining: %v", c.last(""))
+	}
+	if _, r := k.h.Lookup(code, 3); r != ErrKicked {
+		t.Fatalf("lookup: %q", r)
+	}
+	k.send(code, 1, host, ClientMessage{Type: "start"}) // once started the host can't remove anyone
+	k.send(code, 1, host, ClientMessage{Type: "kick", PlayerID: "p2"})
+	if len(host.state(t).Players) != 2 {
+		t.Fatal("kick is lobby only")
+	}
+}
+
+func TestLeavingMidGameLetsTheOthersMoveOn(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	g.answer(1, 0, 0, 1000)
+	g.answer(2, 0, 0, 1000)
+	if g.snap(1).Phase != "question" {
+		t.Fatal("player 3 hasn't answered")
+	}
+	k.send(g.code, 3, g.conns[3], ClientMessage{Type: "leave"})
+	if s := g.snap(1); s.Phase != "reveal" || len(s.Players) != 2 {
+		t.Fatalf("a player who left counts as answered: %s, %d players", s.Phase, len(s.Players))
+	}
+}
+
+func TestEveryoneLeavingClosesTheRoom(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	k.send(g.code, 2, g.conns[2], ClientMessage{Type: "leave"})
+	k.send(g.code, 1, g.conns[1], ClientMessage{Type: "leave"})
+	if len(k.h.List()) != 0 {
+		t.Fatal("a room with nobody left should close")
+	}
+}
+
+func TestLeavingAfterTheFinalIsOnlyADisconnect(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	playOut(k, g, func(int, int64) (int, bool) { return 0, true })
+	k.send(g.code, 2, g.conns[2], ClientMessage{Type: "leave"})
+	if !g.conns[2].isClosed() {
+		t.Fatal("hung up")
+	}
+	if s := g.snap(1); len(s.Players) != 2 || s.Players[1].Connected {
+		t.Fatalf("they are still in the results, shown as away: %+v", s.Players)
+	}
+	k.join(g.code, 2) // and can come back to read the result
+}
+
+func TestReconnectingReplacesTheOldConnection(t *testing.T) {
+	k := newKit(t)
+	code, _ := k.create(1)
+	old := k.join(code, 2)
+	fresh := k.join(code, 2)
+	if !old.isClosed() {
+		t.Fatal("the first connection should be closed")
+	}
+	k.send(code, 2, old, ClientMessage{Type: "leave"}) // a stale connection can no longer act
+	if s := fresh.state(t); len(s.Players) != 2 {
+		t.Fatalf("%+v", s.Players)
+	}
+	k.h.Detach(code, 2, old) // and detaching the stale one doesn't mark them away
+	if !fresh.state(t).Players[1].Connected {
+		t.Fatal("a stale detach must not drop the live connection")
+	}
+}
+
+func TestResumeMidGameGetsTheCurrentPhase(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	g.answer(2, 0, 0, 1000)
+	k.h.Detach(g.code, 2, g.conns[2])
+	k.advance(30 * time.Second) // well into question 1
+	back := k.join(g.code, 2)
+	s := back.state(t)
+	if s.Phase == "lobby" || s.Index < 1 || s.Yours[0] == nil || s.Yours[0].Pick == nil || *s.Yours[0].Pick != 0 {
+		t.Fatalf("resumed: %+v", s)
+	}
+}
+
+func TestIdleLobbyAndFinishedRoomsExpire(t *testing.T) {
+	k := newKit(t)
+	code, host := k.create(1)
+	k.advance(LobbyIdle - time.Minute)
+	if len(k.h.List()) != 1 {
+		t.Fatal("still open")
+	}
+	k.join(code, 2) // activity resets the idle clock
+	k.advance(LobbyIdle - time.Minute)
+	if len(k.h.List()) != 1 {
+		t.Fatal("activity should have kept it open")
+	}
+	k.advance(2 * time.Minute)
+	if len(k.h.List()) != 0 {
+		t.Fatal("an idle lobby closes after 30 minutes")
+	}
+	if m := host.last("closed"); m == nil || m["reason"] != "expired" {
+		t.Fatalf("%v", host.last(""))
+	}
+
+	g := k.startGame(2)
+	playOut(k, g, func(int, int64) (int, bool) { return 0, true })
+	k.advance(FinalLinger - time.Second)
+	if len(k.h.List()) != 1 {
+		t.Fatal("a finished room stays for two minutes")
+	}
+	k.advance(2 * time.Second)
+	if len(k.h.List()) != 0 {
+		t.Fatal("then closes")
+	}
+}
+
+func TestAdminCloseEndsTheGameAndPaysNothing(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	g.answer(1, 0, 0, 1000)
+	id := k.h.List()[0].ID
+	if !k.h.Close(id) {
+		t.Fatal("close")
+	}
+	for _, c := range g.conns {
+		if m := c.last("closed"); m == nil || m["reason"] != "admin" || !c.isClosed() {
+			t.Fatalf("%v", c.last(""))
+		}
+	}
+	k.advance(10 * time.Minute)
+	if k.h.Owed() != 0 || len(k.paid) != 0 {
+		t.Fatal("a room closed by staff pays nothing")
+	}
+	if k.h.Close(id) {
+		t.Fatal("closing twice")
+	}
+	if _, ok := k.h.Detail(id); ok {
+		t.Fatal("a closed room has no detail")
+	}
+}
+
+func TestCloseAllHangsUpOnEveryone(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	k.h.CloseAll()
+	for _, c := range g.conns {
+		if !c.isClosed() {
+			t.Fatal("shutdown must hang up: the HTTP server doesn't close hijacked connections")
+		}
+	}
+}
+
+// --- staff -----------------------------------------------------------------------------------
+
+func TestAdminListDetailAndKick(t *testing.T) {
+	k := newKit(t)
+	code, _ := k.create(1)
+	k.clock = k.clock.Add(time.Minute)
+	other, _ := k.h.Create(context.Background(), 9)
+	list := k.h.List()
+	if len(list) != 2 || list[0].Code != other.Code || list[1].Code != code {
+		t.Fatalf("newest first: %+v", list)
+	}
+	if list[0].HostID != 9 || list[0].HostName == nil || *list[0].HostName != "User 9" || list[0].Players != 1 || list[0].Phase != "lobby" ||
+		list[0].Index != -1 || list[0].Total != 7 || list[0].StartedAt != nil || list[0].MaxPlayers != 20 {
+		t.Fatalf("row: %+v", list[0])
+	}
+
+	conns := map[int64]*fakeConn{}
+	for id := int64(2); id <= 3; id++ {
+		conns[id] = k.join(code, id)
+	}
+	id := list[1].ID
+	d, ok := k.h.Detail(id)
+	if !ok || len(d.Players) != 3 || !d.Players[0].Host || d.Players[0].Score != nil || d.Players[0].Correct != nil || d.Room.Players != 3 {
+		t.Fatalf("lobby detail: %+v", d)
+	}
+	k.send(code, 1, k.hostConn(code), ClientMessage{Type: "start"})
+	k.clock = k.clock.Add(time.Second)
+	for uid, c := range conns {
+		k.answer(code, uid, c, 0, 0, 1000)
+	}
+	k.answer(code, 1, k.hostConn(code), 0, 0, 1000)
+	d, _ = k.h.Detail(id)
+	if d.Room.Phase != "reveal" || d.Room.StartedAt == nil || *d.Players[0].Score <= 0 || *d.Players[0].Correct != 1 {
+		t.Fatalf("detail in game: %+v", d)
+	}
+
+	got, found, err := k.h.Kick(id, 2)
+	if err != nil || !found || got == nil || len(got.Players) != 2 {
+		t.Fatalf("kick: %+v %v %v", got, found, err)
+	}
+	if m := conns[2].last("kicked"); m == nil || m["by"] != "admin" || !conns[2].isClosed() {
+		t.Fatalf("%v", conns[2].last(""))
+	}
+	if _, r := k.h.Lookup(code, 2); r != ErrKicked {
+		t.Fatalf("barred: %q", r)
+	}
+	if _, found, _ := k.h.Kick(id, 2); found {
+		t.Fatal("already gone")
+	}
+	if _, found, _ := k.h.Kick(id, 77); found {
+		t.Fatal("never there")
+	}
+	if _, found, err := k.h.Kick(id, 1); !found || !errors.Is(err, ErrHostKick) {
+		t.Fatalf("the host can't be removed: %v %v", found, err)
+	}
+	if _, found, _ := k.h.Kick("nope", 2); found {
+		t.Fatal("no such room")
+	}
+}

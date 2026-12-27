@@ -2,11 +2,22 @@ import { Navigate, createBrowserRouter } from 'react-router';
 import { LoginPage } from '@/auth/LoginPage';
 import { RequireRole } from '@/auth/RequireRole';
 import { DailyPage } from '@/features/daily/DailyPage';
+import { LeaderboardPage } from '@/features/leaderboard/LeaderboardPage';
+import { DuelDetailPage } from '@/features/duels/DuelDetailPage';
+import { DuelsPage } from '@/features/duels/DuelsPage';
+import { LivePage } from '@/features/live/LivePage';
+import { LiveRoomPage } from '@/features/live/LiveRoomPage';
+import { LeagueDetailPage } from '@/features/leagues/LeagueDetailPage';
+import { LeaguesPage } from '@/features/leagues/LeaguesPage';
 import { PoolPage } from '@/features/pool/PoolPage';
+import { PrizesPage } from '@/features/prizes/PrizesPage';
+import { PrizeWeekPage } from '@/features/prizes/PrizeWeekPage';
 import { QuestionEditPage, QuestionEditor } from '@/features/questions/QuestionEditor';
 import { QuestionPage } from '@/features/questions/QuestionPage';
 import { QuestionsPage } from '@/features/questions/QuestionsPage';
+import { ReferralsPage } from '@/features/referrals/ReferralsPage';
 import { ReportsPage } from '@/features/reports/ReportsPage';
+import { SponsorsPage } from '@/features/sponsors/SponsorsPage';
 import { UsersPage } from '@/features/users/UsersPage';
 import { Layout } from './Layout';
 
@@ -28,6 +39,17 @@ export const routes = [
       { path: '/reports', element: <ReportsPage /> },
       { path: '/daily', element: <DailyPage /> },
       { path: '/pool', element: <PoolPage /> },
+      { path: '/leaderboard', element: <LeaderboardPage /> },
+      { path: '/prizes', element: <PrizesPage /> },
+      { path: '/prizes/:week', element: <PrizeWeekPage /> },
+      { path: '/sponsors', element: <SponsorsPage /> },
+      { path: '/referrals', element: <ReferralsPage /> },
+      { path: '/leagues', element: <LeaguesPage /> },
+      { path: '/leagues/:id', element: <LeagueDetailPage /> },
+      { path: '/duels', element: <DuelsPage /> },
+      { path: '/duels/:id', element: <DuelDetailPage /> },
+      { path: '/live', element: <LivePage /> },
+      { path: '/live/:id', element: <LiveRoomPage /> },
       {
         path: '/users',
         element: (

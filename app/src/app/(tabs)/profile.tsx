@@ -7,11 +7,16 @@ import { FadeInUp, useCountUp } from '@/components/motion';
 import { Button, Card, Icon, ProgressBar, Screen, SectionHeader, StatTile, Txt, type IconName } from '@/components/ui';
 import { CATEGORIES } from '@/data/questions';
 import { STREET_EPISODES } from '@/data/street';
+import { useCoins } from '@/hooks/useEconomy';
+import { useTopicStats } from '@/hooks/useTopicStats';
 import { useToday } from '@/hooks/useNow';
 import { formatDay, useT, type StringKey } from '@/i18n';
-import { outcome } from '@/lib/duel';
-import { effectiveStreak } from '@/lib/streak';
+import { duelOutcome, useDuels } from '@/hooks/useDuels';import { effectiveStreak } from '@/lib/streak';
+import { useBoard } from '@/hooks/useBoard';
+import { useProfile } from '@/hooks/useProfile';
+import { useIsLive } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
+import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { useReducedMotion } from '@/theme/motion';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -28,21 +33,34 @@ export default function Profile() {
   const { colors, cat } = useTheme();
   const { t, lang } = useT();
   const today = useToday();
-  const profile = useGame((s) => s.profile);
+  const profile = useProfile();
   const streak = useGame((s) => s.streak);
-  const coins = useGame((s) => s.coins);
-  const history = useGame((s) => s.dailyHistory);
-  const topicStats = useGame((s) => s.topicStats);
+  const coins = useCoins();
+  const localHistory = useGame((s) => s.dailyHistory);
+  // Live: the server keeps no streak or lifetime totals, so show what it does have: today's
+  // result and this week's points. Demo: everything from this phone.
+  const serverMode = useIsLive();
+  const liveRecord = useLiveDaily((s) => s.result?.record);
+  const refreshLive = useLiveDaily((s) => s.refresh);
+  useEffect(() => {
+    if (serverMode) void refreshLive();
+  }, [serverMode, today, refreshLive]);
+  const weekly = useBoard([], 'week');
+  const history = useMemo(
+    () => (serverMode ? (liveRecord ? { [liveRecord.day]: liveRecord } : {}) : localHistory),
+    [serverMode, liveRecord, localHistory],
+  );
+  const { stats: topicStats } = useTopicStats();
   const streetResults = useGame((s) => s.streetResults);
   const missedCount = useGame((s) => s.missed.length);
   const flash = useGame((s) => s.flashStats);
-  const duels = useGame((s) => s.duels);
+  const { duels } = useDuels(30_000);
   const live = useGame((s) => s.liveStats);
   const record = useMemo(() => {
     const r = { w: 0, l: 0, d: 0 };
-    for (const d of duels) {
-      if (!d.mine || !d.theirs || !d.claimed) continue;
-      const o = outcome(d.mine, d.theirs);
+    for (const d of duels ?? []) {
+      const o = d.claimed ? duelOutcome(d) : null;
+      if (!o) continue;
       if (o === 'win') r.w++;
       else if (o === 'loss') r.l++;
       else r.d++;
@@ -51,7 +69,10 @@ export default function Profile() {
   }, [duels]);
 
   const days = Object.values(history).sort((a, b) => b.day.localeCompare(a.day));
-  const totalPoints = useMemo(() => Object.values(history).reduce((sum, r) => sum + r.score, 0), [history]);
+  const totalPoints = useMemo(
+    () => (serverMode ? (weekly.board.find((e) => e.isYou)?.score ?? 0) : Object.values(history).reduce((sum, r) => sum + r.score, 0)),
+    [serverMode, weekly.board, history],
+  );
   const playedTopics = CATEGORIES.filter((c) => topicStats[c.id]);
   const episodesPlayed = Object.keys(streetResults).length;
 
@@ -63,6 +84,13 @@ export default function Profile() {
       body: t('profile.episodes', { n: episodesPlayed, total: STREET_EPISODES.length }),
       tint: { bg: cat.entertainment.soft, fg: cat.entertainment.fg },
       onPress: () => router.push('/street'),
+    },
+    {
+      icon: 'gift',
+      title: t('profile.invite'),
+      body: t('profile.inviteBody'),
+      tint: { bg: colors.primarySoft, fg: colors.primary },
+      onPress: () => router.push('/invite'),
     },
     {
       icon: 'flash',
@@ -147,30 +175,34 @@ export default function Profile() {
           iconColor={cat.geography.fg}
           iconBg={cat.geography.soft}
           value={totalPoints}
-          label={t('profile.totalPoints')}
+          label={serverMode ? t('ranks.week') : t('profile.totalPoints')}
           style={styles.wide}
         />
-        <CountTile
-          icon="flame"
-          iconColor={colors.primary}
-          iconBg={colors.primarySoft}
-          value={effectiveStreak(streak, today)}
-          label={t('profile.streak')}
-        />
-        <CountTile
-          icon="ribbon"
-          iconColor={cat.movies.fg}
-          iconBg={cat.movies.soft}
-          value={streak.best}
-          label={t('profile.best')}
-        />
-        <CountTile
-          icon="calendar"
-          iconColor={colors.success}
-          iconBg={colors.successSoft}
-          value={days.length}
-          label={t('profile.played')}
-        />
+        {!serverMode && (
+          <>
+            <CountTile
+              icon="flame"
+              iconColor={colors.primary}
+              iconBg={colors.primarySoft}
+              value={effectiveStreak(streak, today)}
+              label={t('profile.streak')}
+            />
+            <CountTile
+              icon="ribbon"
+              iconColor={cat.movies.fg}
+              iconBg={cat.movies.soft}
+              value={streak.best}
+              label={t('profile.best')}
+            />
+            <CountTile
+              icon="calendar"
+              iconColor={colors.success}
+              iconBg={colors.successSoft}
+              value={days.length}
+              label={t('profile.played')}
+            />
+          </>
+        )}
         <CountTile icon="ellipse" iconColor={colors.gold} iconBg={colors.goldSoft} value={coins} label={t('profile.coins')} />
       </FadeInUp>
 

@@ -9,13 +9,14 @@ import { CoinChip } from '@/components/status';
 import { Button, Card, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { ALL_NAMES, FOOTBALL_PLAYERS, type FootballPlayer } from '@/data/games/players';
 import { useAdsLeft } from '@/hooks/useEconomy';
+import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
 import { useT, type Localized } from '@/i18n';
 import { dailyItem, practiceItem } from '@/lib/games/common';
 import { blurForStep, CHOICES_COST, PLAYER_STEPS, playerGrid, playerPoints, searchNames, zoomForStep } from '@/lib/games/player';
 import { seeded, shuffle } from '@/lib/rng';
 import { haptic } from '@/services/haptics';
-import { todayKey, useGame } from '@/store/useGameStore';
+import { todayKey } from '@/store/useGameStore';
 import { modeColors, radius, space, type as typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -33,10 +34,9 @@ export default function PlayerGame() {
     return daily ? today : practiceItem(FOOTBALL_PLAYERS, Math.random, today);
   });
 
-  const stored = useGame((s) => (daily ? s.gameResults[day]?.player : undefined));
-  const finishGameDaily = useGame((s) => s.finishGameDaily);
-  const finishGamePractice = useGame((s) => s.finishGamePractice);
-  const spendCoins = useGame((s) => s.spendCoins);
+  const actions = useGameActions('player', day);
+  const stored = daily ? actions.stored : undefined;
+  const { spend, finishDaily, finishPractice } = actions;
   const adsLeft = useAdsLeft();
   const ad = useRewardedAd();
   const open = useOpenGame();
@@ -58,10 +58,10 @@ export default function PlayerGame() {
     const points = won ? playerPoints(at) : 0;
     const grid = playerGrid(at + 1, won);
     if (daily) {
-      const rec = finishGameDaily('player', day, { points, solved: won, grid });
+      const rec = finishDaily(day, { points, solved: won, grid });
       setOutcome({ points: rec.points, solved: rec.solved, coins: rec.coins, streak: rec.streakAfter, grid: rec.grid });
     } else {
-      setOutcome({ points, solved: won, coins: finishGamePractice(won), grid });
+      setOutcome({ points, solved: won, coins: finishPractice(won), grid });
     }
     setStatus('done');
   };
@@ -89,7 +89,7 @@ export default function PlayerGame() {
   };
 
   const showChoices = () => {
-    if (!spendCoins(CHOICES_COST)) return haptic.warning();
+    if (!spend('choices', CHOICES_COST)) return haptic.warning();
     haptic.success();
     const decoys = shuffle(
       ALL_NAMES.filter((n) => n.en !== player.name.en && !wrong.includes(n.en)),

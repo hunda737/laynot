@@ -7,22 +7,9 @@ import { DAY_MS, dayKey, type DayKey } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
 import { correctCoins, type LevelChoice } from '@/lib/difficulty';
 import { FLASH_ROUND_COINS } from '@/lib/flash';
-import {
-  applyDuelCode,
-  botDuelAnswers,
-  FRIEND_BOTS,
-  newDuel,
-  normalizeAnswers,
-  type CodeResult,
-  type DecodedDuel,
-  type Duel,
-  type DuelAnswer,
-  type DuelCategory,
-  type Opponent,
-} from '@/lib/duel';
+import { normalizeAnswers, type Duel, type DuelAnswer } from '@/lib/duel';
 import { newLeagueId, nextJoiner, type League } from '@/lib/league';
-import { liveCoins } from '@/lib/live';
-import { AD_DAILY_CAP, mergeMissed, STARTING_COINS } from '@/lib/economy';
+import { AD_DAILY_CAP, applyReward, mergeMissed, STARTING_COINS } from '@/lib/economy';
 import {
   DAILY_SOLVE_COINS,
   gamesDayPoints,
@@ -37,9 +24,13 @@ import { samplePlayer } from '@/lib/sample';
 import { countCorrect, dailyCoins, type AnswerMark } from '@/lib/scoring';
 import { applyDailyPlay, EMPTY_STREAK, type Streak } from '@/lib/streak';
 import type { DesignId } from '@/designs/types';
+import { API_URL } from '@/services/api/http';
 import { gameStorage } from '@/services/storage';
+import { useSocial } from './useSocialStore';
 
 export type ThemePref = 'system' | 'light' | 'dark';
+/** Demo plays on this phone with made-up rivals. Live talks to the server. */
+export type DataSource = 'demo' | 'live';
 export type { DesignId };
 
 export interface Profile {
@@ -92,6 +83,8 @@ interface PersistedState {
   themePref: ThemePref;
   /** Which look the app has (see `designs/`). Separate from light/dark. */
   designPref: DesignId;
+  /** Where data comes from. Live needs a server address at build time; without one the app is always Demo. */
+  dataSource: DataSource;
   onboarded: boolean;
   profile: Profile | null;
   signupPromptDismissed: boolean;
@@ -99,6 +92,8 @@ interface PersistedState {
   dailyProgress: DailyProgress | null;
   streak: Streak;
   coins: number;
+  /** Keys of social rewards already paid (referrals, duels, rooms), newest first. */
+  rewardsPaid: string[];
   lives: number;
   livesAnchor: number;
   ads: { day: DayKey; count: number };
@@ -137,6 +132,7 @@ interface Actions {
   setLanguage: (language: Language) => void;
   setThemePref: (pref: ThemePref) => void;
   setDesignPref: (pref: DesignId) => void;
+  setDataSource: (source: DataSource) => void;
   setTopicLevel: (level: LevelChoice) => void;
   markOnboarded: () => void;
   recordDailyAnswer: (day: DayKey, answer: AnswerLog) => void;
@@ -149,23 +145,21 @@ interface Actions {
   consumeAd: () => boolean;
   spendCoins: (amount: number) => boolean;
   addCoins: (amount: number) => void;
+  /** Pay a social reward once per key (see applyReward). Returns the coins added, zero on a repeat. */
+  grantReward: (key: string, amount: number) => number;
   finishTopicRound: (category: CategoryId, answers: AnswerLog[], coins: number) => void;
   /** Returns the coins earned (zero on a replay). */
   finishStreet: (episodeId: string, answers: AnswerLog[]) => number;
   resolveMissed: (questionId: string) => void;
   /** Record a Flash Cards round. Only a round played to the end pays the flat reward. */
   finishFlashRound: (seen: number, knownFirstTry: number, completed: boolean) => number;
-  startDuel: (opts: { category: DuelCategory; level: LevelChoice; opponent: Opponent }) => Duel;
-  /** Save your turn. Works for a stored duel or an incoming one not saved yet. */
+  /** Save your turn in the on-phone duels fake. Works for a stored duel or an incoming one not saved yet. */
   finishDuelTurn: (duel: Duel, answers: DuelAnswer[]) => Duel;
-  /** Handle a pasted or linked duel code. */
-  enterDuelCode: (code: DecodedDuel) => { result: CodeResult; id: string };
-  /** Pay the coins for a finished duel once, and keep the opponent's answers. */
-  claimDuel: (id: string, theirs: DuelAnswer[], coins: number) => void;
-  demoIncomingDuel: () => string;
+  /** Add questions the player got wrong to the review list (no repeats). */
+  recordMissed: (questionIds: string[]) => void;
   demoSetFastFriends: (on: boolean) => void;
-  /** Record a finished Live Room game and pay its coins. */
-  finishLiveRoom: (score: number, correct: number, rank: number) => number;
+  /** Record a finished Live Room game in the stats. Its coins are paid separately through `grantReward`, keyed by the game. */
+  finishLiveRoom: (score: number, rank: number) => void;
   /**
    * Record a game's daily puzzle. The first result of the day counts; a second call returns it unchanged.
    * Keeps the shared streak alive and pays coins for a solve.
@@ -179,6 +173,8 @@ interface Actions {
   /** Join from an invite. Returns the league, and whether it was already on this phone. */
   joinLeague: (invite: { id: string; name: string }) => { league: League; already: boolean };
   leaveLeague: (id: string) => void;
+  /** Owner only: drop a demo member from one of your leagues. */
+  removeLeagueMember: (id: string, memberId: string) => void;
   /** Demo: the next demo player joins a league. Returns their name. */
   demoLeagueJoin: (id: string) => string | null;
   demoEmptyLives: () => void;
@@ -198,6 +194,7 @@ const initialState = (): PersistedState => ({
   language: 'en',
   themePref: 'system',
   designPref: 'sketch',
+  dataSource: API_URL ? 'live' : 'demo',
   onboarded: false,
   profile: null,
   signupPromptDismissed: false,
@@ -205,6 +202,7 @@ const initialState = (): PersistedState => ({
   dailyProgress: null,
   streak: EMPTY_STREAK,
   coins: STARTING_COINS,
+  rewardsPaid: [],
   lives: MAX_LIVES,
   livesAnchor: 0,
   ads: { day: '', count: 0 },
@@ -237,6 +235,7 @@ export const useGame = create<GameState>()(
       setLanguage: (language) => set({ language }),
       setThemePref: (themePref) => set({ themePref }),
       setDesignPref: (designPref) => set({ designPref }),
+      setDataSource: (dataSource) => set({ dataSource: dataSource === 'live' && !API_URL ? 'demo' : dataSource }),
       setTopicLevel: (topicLevel) => set({ topicLevel }),
       markOnboarded: () => set({ onboarded: true }),
 
@@ -314,6 +313,11 @@ export const useGame = create<GameState>()(
         return true;
       },
       addCoins: (amount) => set((s) => ({ coins: s.coins + amount })),
+      grantReward: (key, amount) => {
+        const { paid, coins } = applyReward(get().rewardsPaid, key, amount);
+        if (coins > 0) set((s) => ({ rewardsPaid: paid, coins: s.coins + coins }));
+        return coins;
+      },
 
       finishTopicRound: (category, answers, coins) => {
         const { topicStats, missed } = get();
@@ -364,11 +368,6 @@ export const useGame = create<GameState>()(
         return earned;
       },
 
-      startDuel: ({ category, level, opponent }) => {
-        const duel = newDuel({ category, level, opponent, today: todayKey(), now: nowTs() });
-        set((s) => ({ duels: [duel, ...s.duels] }));
-        return duel;
-      },
       finishDuelTurn: (duel, answers) => {
         const done: Duel = { ...duel, mine: normalizeAnswers(answers), mineAt: nowTs() };
         const wrong = answers.flatMap((a, i) => (a.mark === 'correct' ? [] : [duel.questions[i]]));
@@ -378,37 +377,13 @@ export const useGame = create<GameState>()(
         }));
         return done;
       },
-      enterDuelCode: (code) => {
-        const { duels, result, id } = applyDuelCode(get().duels, code, nowTs());
-        set({ duels });
-        return { result, id };
-      },
-      claimDuel: (id, theirs, coins) => {
-        const duel = get().duels.find((d) => d.id === id);
-        if (!duel || duel.claimed) return;
-        set((s) => ({
-          duels: s.duels.map((d) => (d.id === id ? { ...d, theirs, claimed: true } : d)),
-          coins: s.coins + coins,
-        }));
-      },
-      demoIncomingDuel: () => {
-        const taken = new Set(get().duels.filter((d) => d.role === 'challenged' && !d.mine).map((d) => (d.opponent.kind === 'bot' ? d.opponent.botId : '')));
-        const bot = FRIEND_BOTS.find((b) => !taken.has(b.id)) ?? FRIEND_BOTS[0];
-        const base = newDuel({ category: 'mixed', level: 'mixed', opponent: { kind: 'bot', botId: bot.id }, today: todayKey(), now: nowTs() });
-        const duel: Duel = { ...base, role: 'challenged', theirs: botDuelAnswers(base, bot) };
-        set((s) => ({ duels: [duel, ...s.duels] }));
-        return bot.name;
-      },
+      recordMissed: (ids) => set((s) => ({ missed: mergeMissed(s.missed, ids) })),
       demoSetFastFriends: (fastFriends) => set({ fastFriends }),
 
-      finishLiveRoom: (score, correct, rank) => {
-        const coins = liveCoins(correct, rank);
+      finishLiveRoom: (score, rank) =>
         set((s) => ({
           liveStats: { played: s.liveStats.played + 1, wins: s.liveStats.wins + (rank === 1 ? 1 : 0), best: Math.max(s.liveStats.best, score) },
-          coins: s.coins + coins,
-        }));
-        return coins;
-      },
+        })),
 
       finishGameDaily: (game, day, result) => {
         const { gameResults, streak, coins, gamesPoints } = get();
@@ -456,6 +431,10 @@ export const useGame = create<GameState>()(
         return { league, already: false };
       },
       leaveLeague: (id) => set((s) => ({ leagues: s.leagues.filter((l) => l.id !== id) })),
+      removeLeagueMember: (id, memberId) =>
+        set((s) => ({
+          leagues: s.leagues.map((l) => (l.id === id && l.mine ? { ...l, removed: [...(l.removed ?? []), memberId] } : l)),
+        })),
       demoLeagueJoin: (id) => {
         const league = get().leagues.find((l) => l.id === id);
         if (!league) return null;
@@ -468,12 +447,13 @@ export const useGame = create<GameState>()(
       demoEmptyLives: () => set({ lives: 0, livesAnchor: nowTs() }),
       demoResetAds: () => set({ ads: { day: '', count: 0 } }),
       demoLoadSample: () => {
-        const { language, themePref, designPref, dayOffset, fastRefill, fastFriends, showBanners } = get();
+        const { language, themePref, designPref, dataSource, dayOffset, fastRefill, fastFriends, showBanners } = get();
         set({
           ...initialState(),
           language,
           themePref,
           designPref,
+          dataSource,
           dayOffset,
           fastRefill,
           fastFriends,
@@ -499,8 +479,9 @@ export const useGame = create<GameState>()(
       demoResetClock: () => set({ dayOffset: 0 }),
 
       resetAll: () => {
-        const { language, themePref, designPref } = get();
-        set({ ...initialState(), language, themePref, designPref });
+        const { language, themePref, designPref, dataSource } = get();
+        set({ ...initialState(), language, themePref, designPref, dataSource });
+        useSocial.getState().reset();
       },
     }),
     {

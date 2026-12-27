@@ -10,7 +10,7 @@ Things the admin portal would like from the API but can't get today. `backend/` 
 | **No dashboard endpoint.** No counts by category or difficulty and no daily play numbers over time. (Per-question answer stats now come with the question detail, and **Pool health** shows what is running out.) | No dashboard screen. |
 | **No list of flagged Daily Challenge attempts.** The server records `daily_attempts.flagged` but no endpoint returns it. | No review screen for flagged attempts. |
 | **No bulk status changes and no question deletion.** | Submit, approve and retire work on one question at a time. Retiring a question is how you remove it. New questions can be added in bulk with **Import CSV** (drafts only). |
-| **No sponsors, prizes or weekly leaderboard.** The daily leaderboard exists (`GET /v1/daily/leaderboard`); the weekly board and prizes are later backend phases. | The portal has no leaderboard screen. |
+| **No daily leaderboard screen.** Prizes and sponsors now exist (see the **Prizes** and **Sponsors** screens), and the weekly board shows who is prize-eligible. The daily board (`GET /v1/daily/leaderboard`) is player-facing and has no portal screen. | The portal's **Leaderboard** screen shows the weekly board only. |
 
 ## Found while building
 
@@ -26,3 +26,12 @@ Things the admin portal would like from the API but can't get today. `backend/` 
 | **The detail endpoint returns open reports only.** | Question detail page | Resolved and dismissed reports for a question are visible only in the Reports page with the status filter and `?question=` set. |
 | **No per-day participation numbers.** The schedule list shows how many started a played day, but not completions or average score. | Daily Challenge | Shows "N players have started it" only. |
 
+## Endpoints the portal expects
+
+All of them are served: Referrals (`/referrals`), Leagues (`/leagues`), Duels (`/duels`) and Live rooms (`/live`). The screens are written against [../docs/social-api-contract.md](../docs/social-api-contract.md); a server older than these endpoints still gets "isn't available on this server yet" in place of data.
+
+The duel detail page shows question **ids** only: the admin API has no way to fetch a question by the shared-bank id a duel uses. There is also no repeated-pairing or abuse view for duels (the same kind of gap as the missing list of flagged Daily attempts).
+
+The live room monitor shows only rooms that are open now. Rooms live in memory, so there is no history of finished rooms and no per-game result; only staff closes and removals are kept (`room_events`). Adding history is a backend decision, and a server restart ends every open game. The monitor polls (5 s for the list, 3 s for a room) instead of using the players' WebSocket, which keeps staff on plain REST and needs no extra auth path.
+
+**Not built: host-curated scheduled sessions.** An editor picking a set of questions and a start time for a public session (reusing the Daily schedule's `PickDialog`) needs endpoints that do not exist (`/v1/admin/sessions`), a question-set model on the backend, and an app screen to find and join a session. It is recorded in the contract (§4, "Future") and left for a later phase.

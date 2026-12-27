@@ -6,18 +6,23 @@ import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn, PressableScale, useCountUp } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, Segmented, Txt, type IconName } from '@/components/ui';
 import { BOTS } from '@/data/players';
-import { PRIZE_AMOUNTS, weeklySponsor } from '@/data/prizes';
 import { useBoard } from '@/hooks/useBoard';
+import { usePrizes } from '@/hooks/usePrizes';
+import { useFriends, useLeagueBoard, useLeagues } from '@/hooks/useSocialData';
 import { formatBirr, formatSpan, useT } from '@/i18n';
 import { msUntilWeekEnd } from '@/lib/clock';
-import { lastWeekBoard, type BoardEntry, type Period } from '@/lib/leaderboard';
-import { FRIENDS_LEAGUE_ID, leagueMembers } from '@/lib/league';
+import { type BoardEntry, type Period } from '@/lib/leaderboard';
+import { FRIENDS_LEAGUE_ID } from '@/lib/league';
+import type { League } from '@/services/api';
+import { useProfile } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
 import { duration, NATIVE_DRIVER, useReducedMotion } from '@/theme/motion';
 import { fixed, medals, modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 type Tab = 'global' | 'private';
+
+const NO_LEAGUES: League[] = [];
 
 /** Rows after this one all arrive together, so a long board never keeps the player waiting. */
 const MAX_STAGGER = 10;
@@ -31,7 +36,8 @@ export default function Ranks() {
   const { colors } = useTheme();
   const { t, lang } = useT();
   const params = useLocalSearchParams<{ league?: string }>();
-  const leagues = useGame((s) => s.leagues);
+  const leagues = useLeagues().data ?? NO_LEAGUES;
+  const friendCount = useFriends().data?.friends.length ?? 0;
 
   // A `league` param (from a league page) opens that league; a later tap overrides it.
   const [pick, setPick] = useState<{ from?: string; tab: Tab; league: string } | null>(null);
@@ -45,24 +51,24 @@ export default function Ranks() {
     setPick({ from: fromParam, tab: next.tab ?? tab, league: next.league ?? leagueId });
 
   const [period, setPeriod] = useState<Period>('week');
-  const members = useMemo(
-    () => (tab === 'global' ? BOTS : leagueMembers(leagueId, league?.extra)),
-    [tab, leagueId, league?.extra],
-  );
-  const { board, today, now, you } = useBoard(members, period);
-  const profile = useGame((s) => s.profile);
+  const global = useBoard(BOTS, period);
+  const { today, now } = global;
+  const isPrivate = tab === 'private';
+  const priv = useLeagueBoard(leagueId, period, isPrivate);
+  const lastWeek = useLeagueBoard(leagueId, 'lastWeek', isPrivate);
+  const profile = useProfile();
   const playedToday = useGame((s) => !!s.dailyHistory[today]);
 
-  const crownId = useMemo(
-    () => (tab === 'private' ? lastWeekBoard(members, today, you)[0]?.id : undefined),
-    [tab, members, today, you],
-  );
+  const board = useMemo(() => (isPrivate ? (priv.board ?? []) : global.board), [isPrivate, priv.board, global.board]);
+  const boardLoading = isPrivate && priv.board === null && !priv.failed;
+  const crownId = isPrivate ? lastWeek.board?.[0]?.id : undefined;
 
-  const sponsor = weeklySponsor(today);
+  const { sponsor, amounts: prizeAmounts } = usePrizes();
   const me = board.find((e) => e.isYou);
   const podium = board.slice(0, 3);
   const rest = board.slice(3);
   const leagueName = league ? league.name : t('ranks.friends');
+  const memberCount = league ? league.memberCount : friendCount + 1;
   // A new board or period is a new list: the podium and the rows play their entrance again.
   const boardKey = `${tab}:${leagueId}:${period}`;
 
@@ -116,7 +122,7 @@ export default function Ranks() {
                   {t('ranks.prizeBanner').toUpperCase()}
                 </Txt>
                 <Txt variant="heading" tone="onAccent">
-                  {t('ranks.prizeTop', { amount: formatBirr(lang, PRIZE_AMOUNTS[0]) })}
+                  {t('ranks.prizeTop', { amount: formatBirr(lang, prizeAmounts[0]) })}
                 </Txt>
                 <Txt variant="small" tone="onAccent" style={{ opacity: 0.9 }}>
                   {t('ranks.fundedEnds', { name: sponsor.name, time: formatSpan(lang, msUntilWeekEnd(now)) })}
@@ -151,7 +157,7 @@ export default function Ranks() {
                 {leagueName}
               </Txt>
               <Txt variant="small" tone="muted">
-                {t('league.members', { n: members.length + 1 })}
+                {t('league.members', { n: memberCount })}
               </Txt>
             </View>
             <Button
@@ -159,7 +165,7 @@ export default function Ranks() {
               kind={league ? 'primary' : 'secondary'}
               icon={league ? 'person-add' : 'people'}
               label={league ? t('league.invite') : t('league.manage')}
-              onPress={() => router.push({ pathname: '/league/[id]', params: { id: leagueId } })}
+              onPress={() => (league ? router.push({ pathname: '/league/[id]', params: { id: leagueId } }) : router.push('/friends'))}
             />
           </Card>
         </FadeInUp>
@@ -179,7 +185,15 @@ export default function Ranks() {
         </Txt>
       </FadeInUp>
 
-      {board.length === 0 ? (
+      {isPrivate && priv.failed ? (
+        <Card style={{ alignItems: 'center', gap: space.md }}>
+          <Icon name="cloud-offline-outline" size={32} color={colors.textMuted} />
+          <Txt tone="muted" center>
+            {t('league.loadFailed')}
+          </Txt>
+          <Button small label={t('invite.retry')} kind="secondary" onPress={priv.refresh} />
+        </Card>
+      ) : boardLoading ? null : board.length === 0 ? (
         <FadeInUp key={boardKey} style={styles.empty}>
           <Icon name="podium-outline" size={32} color={colors.textMuted} />
           <Txt tone="muted" center>

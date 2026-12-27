@@ -8,7 +8,7 @@ import { FadeInUp, PressableScale } from '@/components/motion';
 import { CoinChip, Hearts } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
 import { WeekStreak } from '@/components/WeekStreak';
-import { FEATURED, PLAYABLE, QUESTION_COUNT, useHomeData } from '@/hooks/useHomeData';
+import { FEATURED, QUESTION_COUNT, useHomeData } from '@/hooks/useHomeData';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
@@ -25,7 +25,7 @@ export function ClassicHome() {
   const { width } = useWindowDimensions();
   const pointsSize = Math.min(44, Math.max(28, Math.round(width * 0.09)));
   const scoreSize = Math.min(40, Math.max(26, Math.round(width * 0.082)));
-  const { now, today, profile, record, shownPoints, days, atRisk, streakShown, answered, topicStats, streetResults, games, yourTurn, topic } =
+  const { now, today, profile, record, shownPoints, days, atRisk, streakShown, answered, topicStats, playableCategories, streetResults, games, yourTurn, topic } =
     useHomeData();
 
   return (
@@ -149,7 +149,7 @@ export function ClassicHome() {
           style={styles.bleed}
           contentContainerStyle={styles.tiles}
         >
-          {PLAYABLE.map((c) => {
+          {playableCategories.map((c) => {
             const best = topicStats[c.id]?.best;
             return (
               <CategoryTile

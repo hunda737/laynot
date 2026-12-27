@@ -7,11 +7,12 @@ import { DifficultyPicker } from '@/components/difficulty';
 import { FadeInUp, Pop, PressableScale } from '@/components/motion';
 import { Button, Card, Icon, Screen, TopBar, Txt, type IconName } from '@/components/ui';
 import { CATEGORIES } from '@/data/questions';
+import { useFriends } from '@/hooks/useSocialData';
 import { useT, type StringKey } from '@/i18n';
 import { LEVEL_CHOICES, type LevelChoice } from '@/lib/difficulty';
-import { FRIEND_BOTS, type DuelCategory, type Opponent } from '@/lib/duel';
+import type { DuelCategory } from '@/lib/duel';
+import { getApi } from '@/services/api';
 import { haptic } from '@/services/haptics';
-import { useGame } from '@/store/useGameStore';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -19,12 +20,12 @@ const TOPICS: DuelCategory[] = ['mixed', ...CATEGORIES.map((c) => c.id)];
 const TOPIC_ICONS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) as Record<string, string>;
 const ANYONE = 'anyone';
 
-/** Pick a topic, a level and an opponent. `?bot=&category=&level=` pre-fills a rematch. */
+/** Pick a topic, a level and an opponent. `?friend=&category=&level=` pre-fills a rematch. */
 export default function NewDuel() {
   const { colors, cat } = useTheme();
   const { t } = useT();
-  const params = useLocalSearchParams<{ bot?: string; category?: string; level?: string }>();
-  const startDuel = useGame((s) => s.startDuel);
+  const params = useLocalSearchParams<{ friend?: string; category?: string; level?: string }>();
+  const friends = useFriends().data?.friends ?? [];
 
   const [category, setCategory] = useState<DuelCategory>(() =>
     TOPICS.includes(params.category as DuelCategory) ? (params.category as DuelCategory) : 'mixed',
@@ -32,15 +33,25 @@ export default function NewDuel() {
   const [level, setLevel] = useState<LevelChoice>(() =>
     LEVEL_CHOICES.includes(params.level as LevelChoice) ? (params.level as LevelChoice) : 'mixed',
   );
-  const [who, setWho] = useState<string>(() =>
-    FRIEND_BOTS.some((b) => b.id === params.bot) || params.bot === ANYONE ? (params.bot as string) : (FRIEND_BOTS[0]?.id ?? ANYONE),
-  );
+  // null: nothing picked yet, so the first friend (or "Anyone", with no friends) is used.
+  const [picked, setPicked] = useState<string | null>(() => params.friend ?? null);
+  const who = picked && (picked === ANYONE || friends.some((f) => f.id === picked)) ? picked : (friends[0]?.id ?? ANYONE);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
 
-  const start = () => {
-    const opponent: Opponent = who === ANYONE ? { kind: 'open' } : { kind: 'bot', botId: who };
-    const duel = startDuel({ category, level, opponent });
-    haptic.tap();
-    router.replace({ pathname: '/duel/[id]', params: { id: duel.id } });
+  const start = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      const duel = await getApi().duels.create({ category, level, opponent: who === ANYONE ? { open: true } : { friendId: who } });
+      haptic.tap();
+      router.replace({ pathname: '/duel/[id]', params: { id: duel.id } });
+    } catch {
+      haptic.error();
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -89,15 +100,15 @@ export default function NewDuel() {
         <Txt variant="heading">{t('duel.opponent')}</Txt>
       </FadeInUp>
       <Card style={{ gap: space.xs, padding: space.sm }}>
-        {FRIEND_BOTS.map((b, i) => (
-          <FadeInUp key={b.id} index={Math.min(3 + i, 10)}>
-            <Choice selected={who === b.id} onPress={() => setWho(b.id)} title={b.name} body={t('duel.friendBody')}>
-              <Avatar name={b.name} />
+        {friends.map((f, i) => (
+          <FadeInUp key={f.id} index={Math.min(3 + i, 10)}>
+            <Choice selected={who === f.id} onPress={() => setPicked(f.id)} title={f.name} body={t('duel.friendBody')}>
+              <Avatar name={f.name} />
             </Choice>
           </FadeInUp>
         ))}
-        <FadeInUp index={Math.min(3 + FRIEND_BOTS.length, 10)}>
-          <Choice selected={who === ANYONE} onPress={() => setWho(ANYONE)} title={t('duel.anyone')} body={t('duel.anyoneBody')}>
+        <FadeInUp index={Math.min(3 + friends.length, 10)}>
+          <Choice selected={who === ANYONE} onPress={() => setPicked(ANYONE)} title={t('duel.anyone')} body={t('duel.anyoneBody')}>
             <View style={[styles.anyone, { backgroundColor: modeColors.duel }]}>
               <Icon name="share-social" size={18} color={colors.onAccent} />
             </View>
@@ -105,8 +116,19 @@ export default function NewDuel() {
         </FadeInUp>
       </Card>
 
-      <FadeInUp index={Math.min(4 + FRIEND_BOTS.length, 10)} style={{ gap: space.md }}>
-        <Button label={t('duel.start')} icon="play" onPress={start} />
+      {friends.length === 0 && (
+        <FadeInUp index={Math.min(4 + friends.length, 10)}>
+          <Button small kind="secondary" icon="person-add" label={t('duel.addFriends')} onPress={() => router.push('/friends')} />
+        </FadeInUp>
+      )}
+
+      <FadeInUp index={Math.min(5 + friends.length, 10)} style={{ gap: space.md }}>
+        <Button label={t('duel.start')} icon="play" onPress={start} loading={busy} />
+        {error && (
+          <Txt variant="small" tone="danger" center>
+            {t('league.actionFailed')}
+          </Txt>
+        )}
         <Txt variant="small" tone="muted" center>
           {t('lives.noLivesNeeded')}
         </Txt>

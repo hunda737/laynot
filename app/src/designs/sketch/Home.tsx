@@ -8,7 +8,7 @@ import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PressableScale } from '@/components/motion';
 import { Hearts } from '@/components/status';
 import { Badge, Button, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
-import { FEATURED, PLAYABLE, QUESTION_COUNT, useHomeData } from '@/hooks/useHomeData';
+import { FEATURED, QUESTION_COUNT, useHomeData } from '@/hooks/useHomeData';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
@@ -166,6 +166,7 @@ export function SketchHome() {
     streakShown,
     answered,
     topicStats,
+    playableCategories,
     streetResults,
     games,
     yourTurn,
@@ -301,7 +302,7 @@ export function SketchHome() {
           style={styles.bleed}
           contentContainerStyle={styles.tiles}
         >
-          {PLAYABLE.map((c) => {
+          {playableCategories.map((c) => {
             const best = topicStats[c.id]?.best;
             return (
               <CategoryTile

@@ -6,8 +6,12 @@ import { FadeInUp, PressableScale, Shake } from '@/components/motion';
 import { Button, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { useT } from '@/i18n';
 import { haptic } from '@/services/haptics';
+import { useWantsLive } from '@/services/api';
+import { requestOtp, updateMe, verifyOtp } from '@/services/api/auth';
+import { ApiError } from '@/services/api/contracts';
 import { telegramDisplayName } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
+import { useSession } from '@/store/useSessionStore';
 import { radius, space, type as typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -21,6 +25,10 @@ export default function Signup() {
   const { colors } = useTheme();
   const { t } = useT();
   const signUp = useGame((s) => s.signUp);
+  const setDataSource = useGame((s) => s.setDataSource);
+  const live = useWantsLive();
+  const acceptSession = useSession((s) => s.accept);
+  const codeLength = live ? 6 : 4;
 
   const [step, setStep] = useState<'details' | 'code'>('details');
   // Inside Telegram, start from the player's Telegram name.
@@ -48,6 +56,13 @@ export default function Signup() {
     setError(null);
     setBad(null);
     setSending(true);
+    if (live) {
+      requestOtp(phone)
+        .then(() => setStep('code'))
+        .catch((e) => refuse('phone', apiMessage(e, 'signup.sendFailed')))
+        .finally(() => setSending(false));
+      return;
+    }
     // Pretend to call an SMS service.
     setTimeout(() => {
       setSending(false);
@@ -55,7 +70,42 @@ export default function Signup() {
     }, 700);
   };
 
+  /** A friendly line for a failed call: too many tries, no connection, or a general failure. */
+  const apiMessage = (e: unknown, fallback: 'signup.sendFailed' | 'signup.liveWrongCode'): string => {
+    if (e instanceof ApiError) {
+      if (e.code === 'rate_limited') return t('signup.rateLimited');
+      if (e.status === 0) return t('signup.serverDown');
+      if (e.code === 'phone_invalid') return t('signup.invalidPhone');
+    }
+    return t(fallback);
+  };
+
+  const verifyLive = async () => {
+    setSending(true);
+    try {
+      const session = await verifyOtp(phone, code);
+      const clean = name.trim();
+      // A brand-new account takes the name and age box from this form. An existing one keeps its own.
+      let user = session.user;
+      if (session.isNew || !user.displayName) user = await updateMe({ displayName: clean, ...(adult ? { adult: true } : {}) });
+      else if (adult && !user.adult) user = await updateMe({ adult: true });
+      acceptSession({ ...session, user });
+      haptic.success();
+      signUp({ name: user.displayName || clean, phone, adult: adult || user.adult });
+      close();
+    } catch (e) {
+      haptic.error();
+      refuse('code', apiMessage(e, 'signup.liveWrongCode'));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const verify = () => {
+    if (live) {
+      void verifyLive();
+      return;
+    }
     if (code !== DEMO_CODE) {
       haptic.error();
       return refuse('code', t('signup.wrongCode'));
@@ -140,14 +190,24 @@ export default function Signup() {
           </PressableScale>
           {error && <Txt tone="danger">{error}</Txt>}
           <Button label={t('signup.sendCode')} onPress={sendCode} loading={sending} />
+          {live && (
+            <Button
+              label={t('live.useDemo')}
+              kind="secondary"
+              onPress={() => {
+                setDataSource('demo');
+                close();
+              }}
+            />
+          )}
         </FadeInUp>
       ) : (
         <FadeInUp key="code" style={styles.step}>
-          <Txt tone="muted">{t('signup.codeBody', { phone: `+251 ${phone}` })}</Txt>
+          <Txt tone="muted">{t(live ? 'signup.liveCodeBody' : 'signup.codeBody', { phone: `+251 ${phone}` })}</Txt>
           <Shake trigger={refused.code}>
             <TextInput
               value={code}
-              onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 4))}
+              onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, codeLength))}
               keyboardType="number-pad"
               placeholder="••••"
               placeholderTextColor={colors.textMuted}
@@ -155,14 +215,16 @@ export default function Signup() {
               autoFocus
             />
           </Shake>
-          <View style={[styles.demoNote, { backgroundColor: colors.surfaceAlt }]}>
-            <Icon name="information-circle" color={colors.textMuted} />
-            <Txt variant="small" style={{ fontWeight: '700', flex: 1 }}>
-              {t('signup.demoCode')}
-            </Txt>
-          </View>
+          {!live && (
+            <View style={[styles.demoNote, { backgroundColor: colors.surfaceAlt }]}>
+              <Icon name="information-circle" color={colors.textMuted} />
+              <Txt variant="small" style={{ fontWeight: '700', flex: 1 }}>
+                {t('signup.demoCode')}
+              </Txt>
+            </View>
+          )}
           {error && <Txt tone="danger">{error}</Txt>}
-          <Button label={t('signup.verify')} onPress={verify} disabled={code.length < 4} />
+          <Button label={t('signup.verify')} onPress={verify} loading={sending} disabled={code.length < codeLength} />
         </FadeInUp>
       )}
     </Screen>

@@ -153,6 +153,7 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 
 	deps := server.NewDeps(pool, cfg, sms)
 	go runJobs(ctx, deps)
+	go deps.Rooms.Run(ctx) // the Live Room clock; it hangs up every room when ctx ends
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -190,7 +191,24 @@ func runJobs(ctx context.Context, deps *server.Deps) {
 			slog.Info("recalibrated question levels", "changed", n)
 		}
 	}
+	// settle locks in last week's prize winners once the week is over (reading the prizes does the same).
+	settle := func() {
+		switch settled, err := deps.Prizes.SettleDue(ctx); {
+		case err != nil && ctx.Err() == nil:
+			slog.Error("settling last week's prizes", "err", err)
+		case settled:
+			slog.Info("settled last week's prizes")
+		}
+	}
+	// referrals notices friends who qualified and pays inviters whose cap has opened since.
+	referrals := func() {
+		if err := deps.Referrals.Sweep(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("sweeping referrals", "err", err)
+		}
+	}
 	calibrate()
+	settle()
+	referrals()
 
 	daily := time.NewTicker(24 * time.Hour)
 	defer daily.Stop()
@@ -200,6 +218,8 @@ func runJobs(ctx context.Context, deps *server.Deps) {
 			return
 		case <-daily.C:
 			calibrate()
+			settle()
+			referrals()
 		}
 	}
 }

@@ -1,5 +1,5 @@
 import { BOTS, type Bot } from '@/data/players';
-import { QUESTIONS } from '@/data/questions';
+import { QUESTION_BY_ID, QUESTIONS } from '@/data/questions';
 import type { DayKey } from './clock';
 import { dailyIds, type PlayableQuestion } from './daily';
 import { rampedPick, scaleRamp } from './difficulty';
@@ -7,8 +7,10 @@ import { pickN, seeded, shuffle } from './rng';
 import { QUESTION_TIME_MS, scoreAnswer } from './scoring';
 
 /**
- * Live Room is simulated: everything (who joins, the questions, when and how each
- * demo player answers) comes from the room code. Real rooms between phones need a server.
+ * The Live Room rules, as pure functions. The room server is the referee: it picks the
+ * questions, runs the phase clock, scores answers and ranks the room. Today the server is an
+ * in-process fake (services/api/local/roomServer.ts) that uses these helpers as its engine, so
+ * the rules live in one place. A real server must reproduce them (docs/social-api-contract.md §4).
  */
 export const LIVE_SIZE = 7;
 export const LIVE_TIME_MS = QUESTION_TIME_MS;
@@ -16,6 +18,17 @@ export const REVEAL_MS = 4000;
 export const STANDINGS_MS = 3500;
 export const LIVE_COINS_PER_CORRECT = 5;
 export const LIVE_WIN_BONUS = 25;
+
+/** Most players in one room, the host included. */
+export const LIVE_MAX_PLAYERS = 20;
+/** Players needed before the host can start. */
+export const LIVE_MIN_PLAYERS = 2;
+/** How long a finished room stays open, so a dropped player can still reconnect and see the result. */
+export const FINAL_LINGER_MS = 120_000;
+/** A lobby nobody starts closes after this long. */
+export const LOBBY_IDLE_MS = 30 * 60_000;
+/** How much earlier than the server saw it a phone may claim to have answered (network delay). */
+export const LATENCY_ALLOWANCE_MS = 1000;
 
 export type RoomMode = 'host' | 'join';
 
@@ -25,6 +38,7 @@ export interface RoomPlayer {
   joinAtMs: number;
 }
 
+/** The demo room a code stands for: who joins, the questions, when a bot host starts. */
 export interface LiveRoom {
   code: string;
   mode: RoomMode;
@@ -34,10 +48,6 @@ export interface LiveRoom {
   /** When a demo host starts the game on its own, after the lobby opens. */
   autoStartMs: number | null;
   questions: PlayableQuestion[];
-}
-
-export function newRoomCode(rand: () => number = Math.random): string {
-  return String(1000 + Math.floor(rand() * 9000));
 }
 
 export function isRoomCode(code: string): boolean {
@@ -70,10 +80,19 @@ export function liveRoom(code: string, mode: RoomMode, today: DayKey): LiveRoom 
   };
 }
 
+/** A question from the shared bank with the display order the server chose, as sent in a snapshot. */
+export function playable(questionId: string, order: readonly number[]): PlayableQuestion | null {
+  const question = QUESTION_BY_ID[questionId];
+  return question ? { question, order: [...order] } : null;
+}
+
 export interface LiveAnswer {
   /** Index into the question's choices (0 is right), or null on timeout. */
   pick: number | null;
-  /** Milliseconds after the question appeared. */
+  /**
+   * Milliseconds after the question appeared that the server received the answer. This is what
+   * ends a question early. The speed bonus is scored from `answerMs`, which may be a bit earlier.
+   */
   atMs: number;
   points: number;
 }
@@ -97,40 +116,51 @@ export function playersAt(room: LiveRoom, msSinceLobby: number): RoomPlayer[] {
   return room.players.filter((p) => p.joinAtMs <= msSinceLobby);
 }
 
+/**
+ * The time to score an answer with. A phone reports how long it took (`clientMs`), but a
+ * modified client could claim 0 ms. So the server only trusts it within `LATENCY_ALLOWANCE_MS`
+ * before the moment it received the answer, and never later than that moment.
+ */
+export function answerMs(clientMs: number, serverElapsedMs: number): number {
+  const hi = Math.min(Math.max(serverElapsedMs, 0), LIVE_TIME_MS);
+  const lo = Math.max(0, hi - LATENCY_ALLOWANCE_MS);
+  if (!Number.isFinite(clientMs)) return hi;
+  return Math.min(Math.max(clientMs, lo), hi);
+}
+
+/** One player's answers, in question order, as the server holds them. */
+export interface PlayerAnswers {
+  id: string;
+  name: string;
+  answers: (LiveAnswer | undefined)[];
+}
+
 export type LivePhase =
   | { kind: 'question' | 'reveal' | 'standings'; index: number; start: number; end: number }
-  | { kind: 'final' };
+  | { kind: 'final'; start: number };
 
 /**
- * Where the game is at `now`, worked out from the start time and your answers.
- * A question ends when everyone has answered or time runs out; the reveal and
- * standings then show for a few seconds each, or until the player taps Next
- * (`skips` holds the time of each tap, keyed "r0", "s0", ...).
+ * Where the game is at `now`, worked out from the start time and the answers received so far.
+ * A question ends when every player has answered or time runs out; the reveal and the standings
+ * then show for a fixed time each. Nobody can skip them: they belong to the whole room.
  */
-export function livePhase(
-  room: LiveRoom,
-  players: readonly RoomPlayer[],
-  startAt: number,
-  yours: readonly (LiveAnswer | undefined)[],
-  skips: Readonly<Record<string, number>>,
-  now: number,
-): LivePhase {
+export function livePhase(total: number, startAt: number, players: readonly PlayerAnswers[], now: number): LivePhase {
   let t = startAt;
-  for (let i = 0; i < room.questions.length; i++) {
-    const botsDone = Math.max(0, ...players.map((p) => botLiveAnswer(room, p.bot, i).atMs));
-    const mine = yours[i];
-    const qEnd = mine ? t + Math.min(LIVE_TIME_MS, Math.max(mine.atMs, botsDone)) : t + LIVE_TIME_MS;
+  for (let i = 0; i < total; i++) {
+    const everyone = players.length > 0 && players.every((p) => p.answers[i]);
+    const qEnd = everyone ? t + Math.min(LIVE_TIME_MS, Math.max(...players.map((p) => p.answers[i]!.atMs))) : t + LIVE_TIME_MS;
     if (now < qEnd) return { kind: 'question', index: i, start: t, end: qEnd };
-    const rEnd = Math.min(qEnd + REVEAL_MS, skips[`r${i}`] ?? Infinity);
+    const rEnd = qEnd + REVEAL_MS;
     if (now < rEnd) return { kind: 'reveal', index: i, start: qEnd, end: rEnd };
-    const sEnd = Math.min(rEnd + STANDINGS_MS, skips[`s${i}`] ?? Infinity);
+    const sEnd = rEnd + STANDINGS_MS;
     if (now < sEnd) return { kind: 'standings', index: i, start: rEnd, end: sEnd };
     t = sEnd;
   }
-  return { kind: 'final' };
+  return { kind: 'final', start: t };
 }
 
-export interface Standing {
+/** A row of the room's standings. The client marks its own row by comparing `id` with the snapshot's `you`. */
+export interface RoomStanding {
   id: string;
   name: string;
   score: number;
@@ -138,13 +168,13 @@ export interface Standing {
   rank: number;
   /** Rank after the previous question, to show who moved up. */
   prevRank: number;
-  isYou: boolean;
 }
 
-export const YOU = 'you';
+type Scored = Omit<RoomStanding, 'prevRank'>;
 
-function rankRows(rows: Omit<Standing, 'rank' | 'prevRank'>[]): (Omit<Standing, 'prevRank'>)[] {
-  const sorted = [...rows].sort((a, b) => b.score - a.score || (a.isYou ? -1 : b.isYou ? 1 : a.name.localeCompare(b.name)));
+/** Equal scores share a rank; ties are listed by name, then id, so every phone and the server agree. */
+function rankRows(rows: Omit<Scored, 'rank'>[]): Scored[] {
+  const sorted = [...rows].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   let rank = 0;
   return sorted.map((r, i) => {
     if (i === 0 || r.score !== sorted[i - 1].score) rank = i + 1;
@@ -152,36 +182,36 @@ function rankRows(rows: Omit<Standing, 'rank' | 'prevRank'>[]): (Omit<Standing, 
   });
 }
 
-function scoresAfter(room: LiveRoom, players: readonly RoomPlayer[], yours: readonly (LiveAnswer | undefined)[], youName: string, upTo: number) {
-  const rows = players.map((p) => {
-    const answers = Array.from({ length: upTo + 1 }, (_, i) => botLiveAnswer(room, p.bot, i));
-    return { id: p.bot.id, name: p.bot.name, score: answers.reduce((s, a) => s + a.points, 0), correct: answers.filter((a) => a.pick === 0).length, isYou: false };
-  });
-  const mine = yours.slice(0, upTo + 1);
-  rows.push({ id: YOU, name: youName, score: mine.reduce((s, a) => s + (a?.points ?? 0), 0), correct: mine.filter((a) => a?.pick === 0).length, isYou: true });
-  return rankRows(rows);
+function scoresAfter(players: readonly PlayerAnswers[], upTo: number): Scored[] {
+  return rankRows(
+    players.map((p) => {
+      const played = p.answers.slice(0, upTo + 1);
+      return {
+        id: p.id,
+        name: p.name,
+        score: played.reduce((s, a) => s + (a?.points ?? 0), 0),
+        correct: played.filter((a) => a?.pick === 0).length,
+      };
+    }),
+  );
 }
 
 /** Standings after question `upTo` (0-based), with each player's previous rank. */
-export function liveStandings(
-  room: LiveRoom,
-  players: readonly RoomPlayer[],
-  yours: readonly (LiveAnswer | undefined)[],
-  youName: string,
-  upTo: number,
-): Standing[] {
-  const now = scoresAfter(room, players, yours, youName, upTo);
-  const before = upTo > 0 ? scoresAfter(room, players, yours, youName, upTo - 1) : now;
+export function liveStandings(players: readonly PlayerAnswers[], upTo: number): RoomStanding[] {
+  const now = scoresAfter(players, upTo);
+  const before = upTo > 0 ? scoresAfter(players, upTo - 1) : now;
   return now.map((r) => ({ ...r, prevRank: before.find((b) => b.id === r.id)?.rank ?? r.rank }));
 }
 
-/** Share of the room (you included) who picked each choice, for the reveal bars. */
-export function roomPicks(room: LiveRoom, players: readonly RoomPlayer[], mine: LiveAnswer | undefined, index: number): number[] {
+/** Share of the room who picked each choice (percent, indexes into the question's choices), for the reveal bars. */
+export function roomPicks(players: readonly PlayerAnswers[], index: number): number[] {
   const counts = [0, 0, 0, 0];
-  const picks = [...players.map((p) => botLiveAnswer(room, p.bot, index).pick), mine?.pick ?? null];
-  for (const p of picks) if (p !== null) counts[p]++;
-  const totalPicks = picks.length;
-  return counts.map((c) => Math.round((100 * c) / totalPicks));
+  for (const p of players) {
+    const pick = p.answers[index]?.pick;
+    if (pick !== null && pick !== undefined && pick >= 0 && pick < 4) counts[pick]++;
+  }
+  const total = Math.max(players.length, 1);
+  return counts.map((c) => Math.round((100 * c) / total));
 }
 
 export function liveCoins(correct: number, rank: number): number {

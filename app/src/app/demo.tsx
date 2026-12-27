@@ -9,6 +9,9 @@ import { Button, Card, Screen, Segmented, TopBar, Txt } from '@/components/ui';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useToday } from '@/hooks/useNow';
 import { formatDay, useT } from '@/i18n';
+import { demoIncomingDuel } from '@/services/api/local/duels';
+import { demoCloseRooms, demoDropRooms } from '@/services/api/local/roomServer';
+import { demoInviteeJoins, demoInviteeQualifies } from '@/services/api/local/referrals';
 import { haptic } from '@/services/haptics';
 import { useGame } from '@/store/useGameStore';
 import { space } from '@/theme/tokens';
@@ -37,8 +40,8 @@ export default function Demo() {
   const [friendNote, setFriendNote] = useState<string | null>(null);
   const fastFriends = useGame((s) => s.fastFriends);
   const demoSetFastFriends = useGame((s) => s.demoSetFastFriends);
-  const demoIncomingDuel = useGame((s) => s.demoIncomingDuel);
   const [duelNote, setDuelNote] = useState<string | null>(null);
+  const [inviteNote, setInviteNote] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'reset' | 'sample' | null>(null);
 
   const done = () => haptic.success();
@@ -160,8 +163,9 @@ export default function Demo() {
             kind="secondary"
             icon="flash"
             onPress={() => {
-              setDuelNote(t('demo.incomingSent', { name: demoIncomingDuel() }));
-              done();
+              const who = demoIncomingDuel();
+              setDuelNote(who ? t('demo.incomingSent', { name: who }) : t('demo.noFriendForDuel'));
+              if (who) done();
             }}
           />
           {duelNote && (
@@ -169,6 +173,14 @@ export default function Demo() {
               {duelNote}
             </Txt>
           )}
+        </Card>
+      </FadeInUp>
+
+      <FadeInUp index={5}>
+        <Card>
+          <Txt variant="bodyStrong">{t('live.title')}</Txt>
+          <Button label={t('demo.dropLive')} kind="secondary" icon="cloud-offline" onPress={demoDropRooms} />
+          <Button label={t('demo.closeLive')} kind="secondary" icon="close-circle" onPress={demoCloseRooms} />
         </Card>
       </FadeInUp>
 
@@ -195,6 +207,37 @@ export default function Demo() {
       </FadeInUp>
 
       <FadeInUp index={7}>
+        <Card>
+          <Txt variant="bodyStrong">{t('invite.title')}</Txt>
+          <Button
+            label={t('demo.inviteJoin')}
+            kind="secondary"
+            icon="person-add"
+            onPress={() => {
+              setInviteNote(t('demo.inviteJoined', { name: demoInviteeJoins() }));
+              done();
+            }}
+          />
+          <Button
+            label={t('demo.inviteQualify')}
+            kind="secondary"
+            icon="checkmark-circle"
+            onPress={() => {
+              const out = demoInviteeQualifies();
+              if (!out) return setInviteNote(t('demo.noInvitee'));
+              setInviteNote(out.coins > 0 ? t('demo.inviteQualified', { name: out.name, n: out.coins }) : t('demo.inviteQualifiedHeld', { name: out.name }));
+              done();
+            }}
+          />
+          {inviteNote && (
+            <Txt variant="small" tone="muted">
+              {inviteNote}
+            </Txt>
+          )}
+        </Card>
+      </FadeInUp>
+
+      <FadeInUp index={8}>
         <Button label={t('settings.reset')} kind="ghost" icon="trash-outline" onPress={() => setConfirm('reset')} />
       </FadeInUp>
 

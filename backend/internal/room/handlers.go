@@ -1,0 +1,361 @@
+package room
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"laynot/backend/internal/auth"
+	"laynot/backend/internal/httpx"
+)
+
+// Authenticate turns the access token from a socket's first message into an active player, or an error.
+type Authenticate func(ctx context.Context, token string) (userID int64, err error)
+
+type Handlers struct {
+	hub     *Hub
+	auth    Authenticate
+	origins []string
+	pool    *pgxpool.Pool
+}
+
+// NewHandlers wires the routes. origins are the browser origins allowed to open the socket (the same list
+// as CORS; "*" allows any).
+func NewHandlers(hub *Hub, authenticate Authenticate, origins []string, pool *pgxpool.Pool) *Handlers {
+	return &Handlers{hub: hub, auth: authenticate, origins: origins, pool: pool}
+}
+
+// Mount registers the routes. The socket authenticates itself with its first message, because a browser
+// can't set headers on a WebSocket. Staff reads are open to editors; changes are admin only.
+func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor, requireAdmin func(http.Handler) http.Handler) {
+	user := func(p string, fn httpx.HandlerFunc) { mux.Handle(p, requireUser(httpx.Handle(fn))) }
+	editor := func(p string, fn httpx.HandlerFunc) { mux.Handle(p, requireUser(requireEditor(httpx.Handle(fn)))) }
+	admin := func(p string, fn httpx.HandlerFunc) { mux.Handle(p, requireUser(requireAdmin(httpx.Handle(fn)))) }
+
+	user("POST /v1/rooms", h.create)
+	user("GET /v1/rooms/{code}", h.lookup)
+	mux.HandleFunc("GET /v1/rooms/{code}/live", h.live)
+
+	editor("GET /v1/admin/rooms", h.adminList)
+	editor("GET /v1/admin/rooms/{id}", h.adminGet)
+	admin("POST /v1/admin/rooms/{id}/close", h.adminClose)
+	admin("POST /v1/admin/rooms/{id}/players/{userId}/kick", h.adminKick)
+}
+
+func me(r *http.Request) int64 { return auth.MustPrincipal(r.Context()).UserID }
+
+func (h *Handlers) create(w http.ResponseWriter, r *http.Request) error {
+	info, err := h.hub.Create(r.Context(), me(r))
+	var ref Refusal
+	switch {
+	case errors.As(err, &ref) && ref == ErrRoomLimit:
+		return httpx.Conflict("room_limit", "you already have rooms open; close one first")
+	case errors.As(err, &ref):
+		return httpx.NewError(http.StatusServiceUnavailable, ref.Code, "no room codes are free right now")
+	case err != nil:
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusCreated, info)
+	return nil
+}
+
+func (h *Handlers) lookup(w http.ResponseWriter, r *http.Request) error {
+	info, refusal := h.hub.Lookup(r.PathValue("code"), me(r))
+	switch refusal {
+	case "":
+		return httpx.OK(w, info)
+	case ErrNotFound:
+		return httpx.NewError(http.StatusNotFound, ErrNotFound, "room not found")
+	case "closed":
+		return httpx.NewError(http.StatusGone, "room_closed", "this room has closed")
+	case ErrFull:
+		return httpx.Conflict("full", "this room is full")
+	case ErrStarted:
+		return httpx.Conflict("started", "this game has already started")
+	default: // kicked
+		return httpx.Conflict(refusal, errorText[refusal])
+	}
+}
+
+// --- The socket ------------------------------------------------------------------------------
+
+type wsConn struct {
+	out  chan []byte
+	done chan struct{}
+	once sync.Once
+}
+
+func newWSConn() *wsConn { return &wsConn{out: make(chan []byte, 64), done: make(chan struct{})} }
+
+func (c *wsConn) Send(b []byte) {
+	select {
+	case <-c.done:
+	case c.out <- b:
+	default: // too slow to keep up: hang up, and the player resumes with a fresh snapshot
+		c.Close()
+	}
+}
+
+func (c *wsConn) Close() { c.once.Do(func() { close(c.done) }) }
+
+func (h *Handlers) originPatterns() []string {
+	var out []string
+	for _, o := range h.origins {
+		if u, err := url.Parse(o); err == nil && u.Host != "" {
+			out = append(out, u.Host)
+		}
+	}
+	return out
+}
+
+func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	// The server's own deadlines would cut a long-lived connection off.
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Time{})
+	_ = rc.SetWriteDeadline(time.Time{})
+
+	opts := &websocket.AcceptOptions{OriginPatterns: h.originPatterns()}
+	if len(h.origins) == 1 && h.origins[0] == "*" {
+		opts.InsecureSkipVerify = true
+	}
+	ws, err := websocket.Accept(w, r, opts)
+	if err != nil {
+		return // Accept has already answered
+	}
+	ws.SetReadLimit(4096)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	conn := newWSConn()
+	var userID int64
+	joined := false
+	defer func() {
+		conn.Close()
+		if joined {
+			h.hub.Detach(code, userID, conn)
+		}
+	}()
+
+	// The writer sends what is queued, then hangs up when the connection is closed.
+	writerDone := make(chan struct{})
+	go func() {
+		defer close(writerDone)
+		defer cancel()
+		write := func(b []byte) bool {
+			wctx, wcancel := context.WithTimeout(ctx, 5*time.Second)
+			defer wcancel()
+			return ws.Write(wctx, websocket.MessageText, b) == nil
+		}
+		for {
+			select {
+			case b := <-conn.out:
+				if !write(b) {
+					return
+				}
+			case <-conn.done:
+				for { // flush what was queued before the hang-up, such as the reason
+					select {
+					case b := <-conn.out:
+						if !write(b) {
+							return
+						}
+					default:
+						_ = ws.Close(websocket.StatusNormalClosure, "")
+						return
+					}
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	// Ping, so a silently dead connection is noticed and the player shown as away.
+	go func() {
+		t := time.NewTicker(PingEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				pctx, pcancel := context.WithTimeout(ctx, 10*time.Second)
+				err := ws.Ping(pctx)
+				pcancel()
+				if err != nil {
+					conn.Close()
+					return
+				}
+			case <-ctx.Done():
+				return
+			case <-conn.done:
+				return
+			}
+		}
+	}()
+
+	// The first message must be join, with the token.
+	first, token, name, ok := h.readJoin(ctx, ws)
+	if !ok || first != "join" {
+		conn.Send(errorMsg(ErrBadMessage, "the first message must be join"))
+		conn.Close()
+		<-writerDone
+		return
+	}
+	uid, err := h.auth(ctx, token)
+	if err != nil {
+		send(conn, ErrUnauthorized)
+		conn.Close()
+		<-writerDone
+		return
+	}
+	id, err := h.hub.deps.Identity(ctx, uid)
+	if err != nil {
+		send(conn, ErrUnauthorized)
+		conn.Close()
+		<-writerDone
+		return
+	}
+	if !id.Named {
+		if n := CleanName(name); n != "" {
+			id.Name = n
+		}
+	}
+	if !h.hub.Attach(code, id, conn) {
+		conn.Close()
+		<-writerDone
+		return
+	}
+	userID, joined = uid, true
+
+	for {
+		_, data, err := ws.Read(ctx)
+		if err != nil {
+			break
+		}
+		var m ClientMessage
+		if json.Unmarshal(data, &m) != nil {
+			send(conn, ErrBadMessage)
+			continue
+		}
+		h.hub.Handle(code, userID, conn, m)
+		select {
+		case <-conn.done: // the hub hung up on us (removed, closed, replaced)
+			<-writerDone
+			return
+		default:
+		}
+	}
+	conn.Close()
+	<-writerDone
+}
+
+// readJoin reads the first message, which has ten seconds to arrive.
+func (h *Handlers) readJoin(ctx context.Context, ws *websocket.Conn) (typ, token, name string, ok bool) {
+	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, data, err := ws.Read(rctx)
+	if err != nil {
+		return "", "", "", false
+	}
+	var m struct {
+		Type  string `json:"type"`
+		Token string `json:"token"`
+		Name  string `json:"name"`
+	}
+	if json.Unmarshal(data, &m) != nil {
+		return "", "", "", false
+	}
+	return m.Type, m.Token, m.Name, true
+}
+
+// --- Staff -----------------------------------------------------------------------------------
+
+func roomGone() error {
+	return httpx.NewError(http.StatusNotFound, "room_not_found", "that room has closed")
+}
+
+func (h *Handlers) adminList(w http.ResponseWriter, r *http.Request) error {
+	return httpx.OK(w, map[string]any{"rooms": h.hub.List()})
+}
+
+func (h *Handlers) adminGet(w http.ResponseWriter, r *http.Request) error {
+	d, ok := h.hub.Detail(r.PathValue("id"))
+	if !ok {
+		return roomGone()
+	}
+	return httpx.OK(w, d)
+}
+
+func note(r *http.Request) (string, error) {
+	var body struct {
+		Note string `json:"note"`
+	}
+	if err := httpx.Decode(r, &body); err != nil {
+		return "", err
+	}
+	n := strings.TrimSpace(body.Note)
+	if n == "" || len([]rune(n)) > 500 {
+		return "", httpx.BadRequest("note_invalid", "write a note of 1 to 500 characters")
+	}
+	return n, nil
+}
+
+func (h *Handlers) adminClose(w http.ResponseWriter, r *http.Request) error {
+	n, err := note(r)
+	if err != nil {
+		return err
+	}
+	if !h.hub.Close(r.PathValue("id")) {
+		return roomGone()
+	}
+	h.audit(r.Context(), "closed", r.PathValue("id"), nil, auth.MustPrincipal(r.Context()).UserID, n)
+	return httpx.NoContent(w)
+}
+
+func (h *Handlers) adminKick(w http.ResponseWriter, r *http.Request) error {
+	userID, err := strconv.ParseInt(r.PathValue("userId"), 10, 64)
+	if err != nil || userID < 1 {
+		return httpx.NewError(http.StatusNotFound, "room_player_not_found", "that player isn't in this room")
+	}
+	n, err := note(r)
+	if err != nil {
+		return err
+	}
+	d, found, err := h.hub.Kick(r.PathValue("id"), userID)
+	var ref Refusal
+	switch {
+	case errors.As(err, &ref):
+		return httpx.Conflict(ref.Code, "the host can't be removed; close the room instead")
+	case err != nil:
+		return err
+	case !found:
+		// The room is gone, or the player isn't in it: tell them apart, as the portal does.
+		if _, ok := h.hub.Detail(r.PathValue("id")); !ok {
+			return roomGone()
+		}
+		return httpx.NewError(http.StatusNotFound, "room_player_not_found", "that player isn't in this room")
+	}
+	h.audit(r.Context(), "kicked", r.PathValue("id"), &userID, auth.MustPrincipal(r.Context()).UserID, n)
+	if d == nil { // removing them emptied the room
+		return roomGone()
+	}
+	return httpx.OK(w, d)
+}
+
+// audit keeps staff actions. Rooms are in memory, so this is the only record of a room that was closed or
+// had a player removed.
+func (h *Handlers) audit(ctx context.Context, action, gameID string, user *int64, actor int64, note string) {
+	if _, err := h.pool.Exec(ctx, `INSERT INTO room_events (game_id, action, actor_id, user_id, note, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+		gameID, action, actor, user, note, h.hub.now()); err != nil {
+		slog.Error("recording a room action", "game", gameID, "action", action, "err", err)
+	}
+}

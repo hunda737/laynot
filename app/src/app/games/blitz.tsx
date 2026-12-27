@@ -10,6 +10,7 @@ import { CoinChip } from '@/components/status';
 import { Button, Card, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { blitzRun, type Statement } from '@/data/games/blitz';
 import { useAdsLeft } from '@/hooks/useEconomy';
+import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
 import { useT } from '@/i18n';
 import {
@@ -29,7 +30,7 @@ import {
   type BlitzState,
 } from '@/lib/games/blitz';
 import { haptic } from '@/services/haptics';
-import { todayKey, useGame } from '@/store/useGameStore';
+import { todayKey } from '@/store/useGameStore';
 import { duration, NATIVE_DRIVER, spring, useReducedMotion } from '@/theme/motion';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -53,10 +54,9 @@ export default function Blitz() {
   const [seedKey] = useState(() => (daily ? `blitz:${day}` : `blitz-practice:${Date.now()}`));
   const run = useMemo(() => blitzRun(seedKey, daily ? DAILY_RUN_SIZE : PRACTICE_RUN_SIZE), [seedKey, daily]);
 
-  const stored = useGame((s) => (daily ? s.gameResults[day]?.blitz : undefined));
-  const finishGameDaily = useGame((s) => s.finishGameDaily);
-  const finishGamePractice = useGame((s) => s.finishGamePractice);
-  const spendCoins = useGame((s) => s.spendCoins);
+  const actions = useGameActions('blitz', day);
+  const stored = daily ? actions.stored : undefined;
+  const { spend, finishDaily, finishPractice } = actions;
   const adsLeft = useAdsLeft();
   const ad = useRewardedAd();
   const open = useOpenGame();
@@ -76,10 +76,10 @@ export default function Blitz() {
     const solved = state.right >= BLITZ_TARGET;
     const grid = blitzGrid(state.marks);
     if (daily) {
-      const rec = finishGameDaily('blitz', day, { points: state.score, solved, grid });
+      const rec = finishDaily(day, { points: state.score, solved, grid });
       setOutcome({ points: rec.points, solved: rec.solved, coins: rec.coins, streak: rec.streakAfter, grid: rec.grid });
     } else {
-      setOutcome({ points: state.score, solved, coins: finishGamePractice(solved), grid });
+      setOutcome({ points: state.score, solved, coins: finishPractice(solved), grid });
     }
     setPhase('done');
   };
@@ -146,13 +146,13 @@ export default function Blitz() {
   };
 
   const addTime = () => {
-    if (!spendCoins(EXTRA_TIME_COST)) return haptic.warning();
+    if (!spend('time', EXTRA_TIME_COST)) return haptic.warning();
     haptic.tap();
     deadline.current += EXTRA_TIME_MS;
   };
 
   const skip = () => {
-    if (!spendCoins(SKIP_COST)) return haptic.warning();
+    if (!spend('skip', SKIP_COST)) return haptic.warning();
     haptic.tap();
     setIndex(index + 1);
     if (index + 1 >= run.length) end(st, 'out');

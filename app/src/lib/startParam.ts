@@ -4,7 +4,10 @@
  * so they travel as base64url: a kind letter, an underscore, then the encoded code.
  * Live room codes are four digits and go as they are.
  */
-export type StartKind = 'duel' | 'league' | 'room';
+export type StartKind = 'duel' | 'league' | 'room' | 'referral' | 'friend';
+
+/** Referral and friend codes are short lowercase base-36 strings and travel as they are, like room codes. */
+export const PLAIN_CODE_RE = /^[0-9a-z]{6,12}$/;
 
 export interface StartTarget {
   kind: StartKind;
@@ -13,8 +16,8 @@ export interface StartTarget {
 
 export const START_PARAM_MAX = 512;
 
-const LETTER: Record<StartKind, string> = { duel: 'd', league: 'l', room: 'r' };
-const KIND: Record<string, StartKind> = { d: 'duel', l: 'league', r: 'room' };
+const LETTER: Record<StartKind, string> = { duel: 'd', league: 'l', room: 'r', referral: 'f', friend: 'u' };
+const KIND: Record<string, StartKind> = { d: 'duel', l: 'league', r: 'room', f: 'referral', u: 'friend' };
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
@@ -68,16 +71,17 @@ function utf8Text(bytes: Uint8Array): string | null {
 }
 
 export function encodeStartParam({ kind, code }: StartTarget): string {
-  if (kind === 'room') return `${LETTER.room}_${code}`;
+  if (kind === 'room' || kind === 'referral' || kind === 'friend') return `${LETTER[kind]}_${code}`;
   return `${LETTER[kind]}_${toBase64Url(utf8Bytes(code))}`;
 }
 
 /** The target a launch link points at, or null for a plain launch or a broken link. */
 export function decodeStartParam(param: string | undefined | null): StartTarget | null {
-  const m = /^([dlr])_([A-Za-z0-9_-]+)$/.exec(param ?? '');
+  const m = /^([dlrfu])_([A-Za-z0-9_-]+)$/.exec(param ?? '');
   if (!m) return null;
   const kind = KIND[m[1]];
   if (kind === 'room') return /^\d{4}$/.test(m[2]) ? { kind, code: m[2] } : null;
+  if (kind === 'referral' || kind === 'friend') return PLAIN_CODE_RE.test(m[2]) ? { kind, code: m[2] } : null;
   const bytes = fromBase64Url(m[2]);
   const code = bytes && utf8Text(bytes);
   return code ? { kind, code } : null;

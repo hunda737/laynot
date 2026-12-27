@@ -11,6 +11,7 @@ import { CATEGORIES, QUESTIONS, type CategoryId } from '@/data/questions';
 import { sponsoredCategory } from '@/data/sponsors';
 import { useToday } from '@/hooks/useNow';
 import { useOpenTopic } from '@/hooks/useOpenTopic';
+import { useTopicStats } from '@/hooks/useTopicStats';
 import { useT, type StringKey } from '@/i18n';
 import { useGame } from '@/store/useGameStore';
 import { fixed, modeColors, radius, space } from '@/theme/tokens';
@@ -31,14 +32,16 @@ export default function Topics() {
   const { colors } = useTheme();
   const { t } = useT();
   const topic = useOpenTopic();
-  const stats = useGame((s) => s.topicStats);
+  const { stats, playable } = useTopicStats();
   const flash = useGame((s) => s.flashStats);
   const level = useGame((s) => s.topicLevel);
   const setLevel = useGame((s) => s.setTopicLevel);
   const missedCount = useGame((s) => s.missed.length);
   const presented = sponsoredCategory(useToday());
   const sponsoredPlayable = PLAYABLE.some((c) => c.id === presented.category);
-  const afterGrid = Math.min(PLAYABLE.length + 3, MAX_STAGGER);
+  // Live: only the categories the server can serve right now.
+  const shown = playable ? PLAYABLE.filter((c) => playable.has(c.id)) : PLAYABLE;
+  const afterGrid = Math.min(shown.length + 3, MAX_STAGGER);
 
   return (
     <Screen>
@@ -81,7 +84,7 @@ export default function Topics() {
       )}
 
       <View style={styles.grid}>
-        {PLAYABLE.map((c, i) => {
+        {shown.map((c, i) => {
           const s = stats[c.id];
           return (
             <FadeInUp key={c.id} index={Math.min(i + 2, MAX_STAGGER)} style={styles.cell}>

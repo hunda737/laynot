@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router';
 import { useCurrentUser, useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
 import { RoleBadge } from '@/components/Badge';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const NAV = [
   { to: '/questions', label: 'Questions', admin: false },
@@ -9,6 +10,13 @@ const NAV = [
   { to: '/reports', label: 'Reports', admin: false },
   { to: '/daily', label: 'Daily Challenge', admin: false },
   { to: '/pool', label: 'Pool health', admin: false },
+  { to: '/leaderboard', label: 'Leaderboard', admin: false },
+  { to: '/prizes', label: 'Prizes', admin: false },
+  { to: '/sponsors', label: 'Sponsors', admin: false },
+  { to: '/referrals', label: 'Referrals', admin: false },
+  { to: '/leagues', label: 'Leagues', admin: false },
+  { to: '/duels', label: 'Duels', admin: false },
+  { to: '/live', label: 'Live rooms', admin: false },
   { to: '/users', label: 'Users', admin: true },
 ];
 
@@ -42,6 +50,7 @@ export function Layout() {
         <header className="flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-6 py-2.5">
           <span className="text-sm text-slate-700">{user.displayName || user.phone || `User #${user.id}`}</span>
           <RoleBadge role={user.role} />
+          <ThemeToggle />
           <Button size="sm" onClick={() => void signOut()}>
             Sign out
           </Button>

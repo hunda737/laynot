@@ -1,6 +1,6 @@
 # Laynot admin portal
 
-A web app for staff to manage the quiz's question bank, handle player reports, preview the Daily Challenge and manage users. It talks only to the Go API in `../backend`.
+A web app for staff to manage the quiz's question bank, handle player reports, preview the Daily Challenge, run the weekly prizes and their sponsors, and manage users. It talks only to the Go API in `../backend`.
 
 Vite · React 19 · TypeScript (strict) · React Router · TanStack Query · react-hook-form + zod · Tailwind CSS · Vitest.
 
@@ -81,7 +81,21 @@ After that, admins can change anyone's role on the **Users** page.
 | `/questions/new`, `/questions/:id/edit` | editor, admin | The editor. Read-only for editors on published and retired questions |
 | `/reports` | editor, admin | Resolve or dismiss player reports |
 | `/daily` | editor, admin | The 10 questions for any day, in Addis Ababa time |
+| `/pool` | editor, admin | Pool health: where questions are running out, and which need fixing |
+| `/leaderboard` | editor, admin | The weekly board (best 5 of 7 daily scores), one Monday-to-Sunday week at a time. The week lives in the URL |
+| `/prizes` | editor, admin | Every week's prizes: settled or waiting, how many winners have given a payout number and how many are paid |
+| `/prizes/:week` | editor, admin | One week: winners, the players who were skipped and why, and the history. Admins also settle or re-settle the week, set its sponsor and prizes before it settles, see the payout numbers and mark each prize paid |
+| `/sponsors` | editor, admin | Add, edit and deactivate the sponsors that fund the weekly prizes (they are never deleted) |
+| `/referrals` | editor, admin | Referral rewards: the program's rules and totals, and every invited friend with their status. Admins change the rules, flag referrals and take rewards back. Served by the backend |
+| `/leagues` | editor, admin | Private leagues players made: search by league or owner, filter open or closed. Served by the backend |
+| `/leagues/:id` | editor, admin | One league and its members. Admins remove members and close the league, each with a written reason |
+| `/duels` | editor, admin | Friend duels: search by player, filter by status. Served by the backend |
+| `/duels/:id` | editor, admin | One duel with both players' answers question by question. Admins can void it, with a written reason |
+| `/live` | editor, admin | Live Room monitor: the rooms open now (code, host, players, stage). Refreshes every 5 seconds, the only page that does |
+| `/live/:id` | editor, admin | One room and its players, refreshing every 3 seconds. Admins can close the room or remove a player, each with a written reason. Editors see it read-only |
 | `/users` | **admin** | Search, change roles, ban and unban |
+
+**Social screens.** The Referrals, Leagues, Duels and Live Room screens are written against the contract in [../docs/social-api-contract.md](../docs/social-api-contract.md) and the Go backend now serves all of them. Against an older server they show "isn't available on this server yet" in place of data. The tests use a fake of the contract; the backend's own tests cover the real endpoints. Live rooms are held in memory, so a server restart empties the monitor.
 
 What the API can't do yet, and how the portal copes, is in [BACKEND_GAPS.md](BACKEND_GAPS.md).
 
@@ -113,3 +127,4 @@ The automated tests cover the logic. This checks the whole thing with a real bac
 7. **Daily preview.** `/daily`: today shows "Frozen — already served" once a player has opened it. Tomorrow shows "Preview — may change until served".
 8. **Ban.** As admin, Users: ban someone who is signed in elsewhere. Their next request fails and they land on the login page with a message.
 9. **Stay signed in.** Leave a tab open for over 15 minutes and keep working. You stay signed in, and the backend log shows one `POST /v1/auth/refresh` per refresh, not one per request.
+10. **Prizes.** With two or more players who have finished three days in a past week (and ticked 18+): on `/sponsors` add a sponsor, then open `/prizes`. The finished week says "Needs settling" until a player opens their prizes or an admin presses **Settle this week**. As the winner, `POST /v1/prizes/{id}/claim` with a phone number; as an admin the row becomes "Ready to pay" with the number shown. Mark it paid with a note: the row shows who paid and when, **Work out the winners again** disappears, and an editor sees "Number given" instead of the number.

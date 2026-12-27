@@ -16,7 +16,10 @@ import { dailyNumber, dayKey, formatCountdown, msUntilNextDay } from '@/lib/cloc
 import { shareGrid, type AnswerMark } from '@/lib/scoring';
 import { haptic } from '@/services/haptics';
 import { homeLink, shareMessage } from '@/services/share';
+import { useIsLive } from '@/services/api';
+import { useProfile } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
+import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { fixed, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -32,10 +35,14 @@ export default function DailyResult() {
   const params = useLocalSearchParams<{ day?: string }>();
   const now = useNow();
   const today = dayKey(now);
-  const day = params.day ?? today;
 
-  const record = useGame((s) => s.dailyHistory[day]);
-  const profile = useGame((s) => s.profile);
+  const live = useIsLive();
+  const liveResult = useLiveDaily((s) => s.result);
+  // Live: the server names the day (its own time zone), so open the result it just gave, not the phone's today.
+  const day = params.day ?? (live && liveResult ? liveResult.record.day : today);
+  const localRecord = useGame((s) => s.dailyHistory[day]);
+  const record = live ? (liveResult?.record.day === day ? liveResult.record : undefined) : localRecord;
+  const profile = useProfile();
   const promptDismissed = useGame((s) => s.signupPromptDismissed);
   const dismissPrompt = useGame((s) => s.dismissSignupPrompt);
   const { board } = useBoard(BOTS, 'today');
@@ -90,15 +97,17 @@ export default function DailyResult() {
           </Txt>
           <MarkGrid marks={marks} />
           <View style={styles.pills}>
-            <View style={[styles.streak, { backgroundColor: colors.onAccent }]}>
-              <Badge
-                icon="flame"
-                label={t('result.streak', { n: record.streakAfter })}
-                bg={colors.onAccent}
-                fg={colors.primaryStrong}
-              />
-            </View>
-            <CoinChip amount={record.coins} prefix="+" variant="onColor" />
+            {!live && (
+              <View style={[styles.streak, { backgroundColor: colors.onAccent }]}>
+                <Badge
+                  icon="flame"
+                  label={t('result.streak', { n: record.streakAfter })}
+                  bg={colors.onAccent}
+                  fg={colors.primaryStrong}
+                />
+              </View>
+            )}
+            {!live && <CoinChip amount={record.coins} prefix="+" variant="onColor" />}
           </View>
         </HeroCard>
       </PopIn>
@@ -155,9 +164,28 @@ export default function DailyResult() {
         <SectionHeader title={t('result.review')} />
       </FadeInUp>
       {record.answers.map((a, i) => {
-        const q = questionById(a.questionId);
-        if (!q) return null;
+        const q = live ? liveResult?.questions[a.questionId] : questionById(a.questionId);
         const good = a.mark === 'correct';
+        // After a restart the server gives back only the marks, not the questions: show each one's result, without the answer.
+        if (!q) {
+          return (
+            <FadeInUp key={a.questionId} index={Math.min(i + 6, MAX_STAGGER)}>
+              <Card style={styles.reviewTop}>
+                <Icon
+                  name={good ? 'checkmark-circle' : a.mark === 'timeout' ? 'time' : 'close-circle'}
+                  size={22}
+                  color={good ? colors.success : colors.danger}
+                />
+                <Txt variant="bodyStrong" style={{ flex: 1 }}>
+                  {t('quiz.question', { n: i + 1, total: record.total })}
+                </Txt>
+                <Txt variant="bodyStrong" tone={good ? 'success' : 'muted'} style={{ fontVariant: ['tabular-nums'] }}>
+                  +{a.points} {t('result.points')}
+                </Txt>
+              </Card>
+            </FadeInUp>
+          );
+        }
         return (
           <FadeInUp key={a.questionId} index={Math.min(i + 6, MAX_STAGGER)}>
             <Card style={{ gap: space.sm }}>

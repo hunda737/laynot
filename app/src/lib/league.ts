@@ -12,6 +12,8 @@ export interface League {
   joinedDay: DayKey;
   /** Demo players added later (the "someone joined" demo control). */
   extra: string[];
+  /** Demo players the owner has removed. */
+  removed?: string[];
 }
 
 export const FRIENDS_LEAGUE_ID = 'friends';
@@ -40,10 +42,10 @@ export function decodeLeague(text: string): { id: string; name: string } | null 
  * The demo players in a league, chosen from its id, so two phones that join
  * the same invite see the same members. Friends is the six friend bots.
  */
-export function leagueMembers(id: string, extra: readonly string[] = []): Bot[] {
+export function leagueMembers(id: string, extra: readonly string[] = [], removed: readonly string[] = []): Bot[] {
   const base = id === FRIENDS_LEAGUE_ID ? BOTS.filter((b) => b.friend) : seededMembers(id);
   const added = BOTS.filter((b) => extra.includes(b.id) && !base.includes(b));
-  return [...base, ...added];
+  return [...base, ...added].filter((b) => !removed.includes(b.id));
 }
 
 function seededMembers(id: string): Bot[] {
