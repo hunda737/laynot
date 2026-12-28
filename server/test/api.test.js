@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { createApi, parseProgress } from '../src/api.js';
+import { createApi, parseProgress, parseRange } from '../src/api.js';
 import { signInitData } from '../src/auth.js';
 import { Db } from '../src/db.js';
 import { makeConfig, NOW, TOKEN } from './helpers.js';
@@ -132,6 +132,35 @@ test.describe('serving the Mini App', () => {
     const ico = await fetch(`${base}/favicon.ico`);
     assert.equal(ico.headers.get('content-type'), 'image/x-icon');
     assert.equal(ico.headers.get('cache-control'), 'no-cache');
+  });
+
+  test('sends the part of a video that an iPhone asks for', async () => {
+    writeFileSync(path.join(dist, 'ad.mp4'), '0123456789');
+    const get = (range, method = 'GET') => fetch(`${base}/ad.mp4`, { method, headers: range ? { Range: range } : {} });
+
+    const whole = await get();
+    assert.equal(whole.status, 200);
+    assert.equal(whole.headers.get('content-type'), 'video/mp4');
+    assert.equal(whole.headers.get('accept-ranges'), 'bytes');
+    assert.equal(whole.headers.get('content-length'), '10');
+    assert.equal(await whole.text(), '0123456789');
+
+    for (const [range, body, header] of [
+      ['bytes=0-1', '01', 'bytes 0-1/10'],
+      ['bytes=4-', '456789', 'bytes 4-9/10'],
+      ['bytes=8-99', '89', 'bytes 8-9/10'],
+      ['bytes=-3', '789', 'bytes 7-9/10'],
+    ]) {
+      const res = await get(range);
+      assert.equal(res.status, 206);
+      assert.equal(res.headers.get('content-range'), header);
+      assert.equal(res.headers.get('content-length'), String(body.length));
+      assert.equal(await res.text(), body);
+    }
+    const outside = await get('bytes=10-');
+    assert.equal(outside.status, 416);
+    assert.equal(outside.headers.get('content-range'), 'bytes */10');
+    for (const odd of [undefined, 'bytes=-', 'bytes=5-2', 'bytes=0-1,3-4', 'lines=1-2']) assert.equal(parseRange(odd, 10), null);
   });
 
   test('a missing file is a 404, not the app', async () => {

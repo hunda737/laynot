@@ -7,7 +7,7 @@ The Telegram version is the same Expo app, built for the web and opened inside T
 | Saving progress | Telegram **CloudStorage**: per user, synced across their devices, with localStorage as a fallback |
 | Duel, league and room invites | Mini App links `t.me/<bot>/<app>?startapp=...`, which open the join screen with the code filled in |
 | Sharing results | Telegram's own chat picker |
-| Look and feel | Telegram's light or dark theme, native back button, haptics, and a confirmation before closing mid-challenge |
+| Look and feel | Dark mode by default (players can pick Light or Same as phone in Settings), native back button, haptics, and a confirmation before closing mid-challenge |
 
 On its own (no server) the bot can't answer chat messages or remind anyone, and real players don't see each other on the leaderboards. The small Node server in [`server/`](../server) adds all of that. See [Bot backend](#bot-backend-node-server) below.
 
@@ -65,7 +65,7 @@ For developer tools inside Telegram Desktop, go to **Settings → Advanced → E
 
 ## 5. What to check
 
-1. Open from the Play button. The colours follow Telegram's light or dark mode.
+1. Open from the Play button. The app is dark with the Sketch design. In Settings, "Same as phone" follows Telegram's light or dark mode.
 2. Play the Daily Challenge:
    - it has the same 10 questions as the phone app on the same day;
    - phones vibrate on answers;

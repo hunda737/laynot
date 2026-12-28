@@ -163,8 +163,6 @@ export function SketchHome() {
     record,
     points,
     shownPoints,
-    atRisk,
-    streakShown,
     answered,
     topicStats,
     playableCategories,
@@ -196,16 +194,6 @@ export function SketchHome() {
             )}
           </View>
         </Pressable>
-        <View
-          style={styles.streak}
-          accessible
-          accessibilityLabel={atRisk ? t('home.atRisk', { n: streakShown }) : t('home.streakDays', { n: streakShown })}
-        >
-          <Icon name="flame" size={20} color={atRisk ? colors.gold : streakShown > 0 ? colors.primary : colors.textMuted} />
-          <Txt variant="small" tone={atRisk ? 'gold' : 'text'} style={{ fontWeight: '800' }} numberOfLines={1}>
-            {t('home.streakDays', { n: streakShown })}
-          </Txt>
-        </View>
         <Hearts
           size="md"
           showTimer={false}
@@ -376,7 +364,6 @@ export function SketchHome() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   heroMain: { flex: 1, gap: space.md },
   heroHead: { gap: 2 },

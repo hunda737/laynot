@@ -192,7 +192,7 @@ export type GameState = PersistedState & Actions;
 
 const initialState = (): PersistedState => ({
   language: 'en',
-  themePref: 'system',
+  themePref: 'dark',
   designPref: 'sketch',
   dataSource: API_URL ? 'live' : 'demo',
   onboarded: false,
@@ -486,13 +486,15 @@ export const useGame = create<GameState>()(
     }),
     {
       name: 'laynot-game',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(gameStorage),
       // New keys get their defaults from the shallow merge. Version 2 changed the
       // question pool, so a half-played daily from before would no longer match.
+      // Version 3 made dark the default: 'system' was the old default, so it moves too. A picked 'light' stays.
       migrate: (persisted, version) => {
-        const state = (persisted ?? {}) as Partial<PersistedState>;
-        if (version < 2) return { ...state, dailyProgress: null };
+        const state = { ...((persisted ?? {}) as Partial<PersistedState>) };
+        if (version < 2) state.dailyProgress = null;
+        if (version < 3 && state.themePref === 'system') state.themePref = 'dark';
         return state;
       },
     },

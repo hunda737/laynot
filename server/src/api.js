@@ -24,6 +24,8 @@ const MIME = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -63,6 +65,19 @@ export function parseProgress(body, defaultTz, nowMs) {
 
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 24) : '';
   return { tz, lastDay, streak, best, today, name };
+}
+
+/**
+ * The one byte range a request asks for, as { start, end } (inclusive). iPhones play a video only from a server
+ * that answers these. Returns null to send the whole file, or 'bad' if the range is outside it.
+ */
+export function parseRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (m[1] && m[2] && Number(m[2]) < start) return null;
+  return start >= size ? 'bad' : { start, end };
 }
 
 function send(res, status, body, headers = {}) {
@@ -128,12 +143,18 @@ export function createApi({ cfg, db, now = Date.now }) {
       target = index;
     }
     const hashed = relative.startsWith('/_expo/static/');
-    res.writeHead(200, {
+    const { size } = statSync(target);
+    const range = parseRange(req.headers.range, size);
+    if (range === 'bad') return send(res, 416, 'Range not satisfiable', { 'Content-Range': `bytes */${size}` });
+    res.writeHead(range ? 206 : 200, {
+      'Accept-Ranges': 'bytes',
+      'Content-Length': range ? range.end - range.start + 1 : size,
+      ...(range && { 'Content-Range': `bytes ${range.start}-${range.end}/${size}` }),
       'Content-Type': MIME[path.extname(target).toLowerCase()] ?? 'application/octet-stream',
       'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
     if (req.method === 'HEAD') return res.end();
-    createReadStream(target).pipe(res);
+    createReadStream(target, range ?? {}).pipe(res);
   }
 
   const server = http.createServer(async (req, res) => {
