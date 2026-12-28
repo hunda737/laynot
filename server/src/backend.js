@@ -122,5 +122,19 @@ export function createBackend({ url, secret, fetchImpl = fetch, sleep = defaultS
     return reserved;
   }
 
-  return { shareContact, withPhone, nextBroadcast, broadcastImage, reportBroadcast, pooledQuestions };
+  /**
+   * Is the Daily Challenge shown in the app? An admin can hide it, and then nobody is reminded to play it.
+   * Yes when the API can't say. Never throws.
+   */
+  async function dailyShown() {
+    if (!url) return true;
+    try {
+      const res = await fetchImpl(`${url}/v1/sections`, { signal: AbortSignal.timeout(timeoutMs) });
+      return (await res.json())?.sections?.daily !== false;
+    } catch {
+      return true;
+    }
+  }
+
+  return { dailyShown, shareContact, withPhone, nextBroadcast, broadcastImage, reportBroadcast, pooledQuestions };
 }

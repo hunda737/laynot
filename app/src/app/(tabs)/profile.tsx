@@ -12,12 +12,14 @@ import { useTopicStats } from '@/hooks/useTopicStats';
 import { useToday } from '@/hooks/useNow';
 import { formatDay, useT, type StringKey } from '@/i18n';
 import { duelOutcome, useDuels } from '@/hooks/useDuels';import { effectiveStreak } from '@/lib/streak';
+import type { SectionId } from '@/lib/sections';
 import { useBoard } from '@/hooks/useBoard';
 import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useIsLive } from '@/services/api';
 import { isTelegram } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
 import { useLiveDaily } from '@/store/useLiveDailyStore';
+import { useSections } from '@/store/useSectionsStore';
 import { useReducedMotion } from '@/theme/motion';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -80,8 +82,10 @@ export default function Profile() {
   const episodesPlayed = Object.keys(streetResults).length;
 
   const onColor = (bg: string): Tint => ({ bg, fg: colors.onAccent });
-  const links: { icon: IconName; title: string; body?: string; tint: Tint; onPress: () => void }[] = [
+  const shown = useSections();
+  const links: { section?: SectionId; icon: IconName; title: string; body?: string; tint: Tint; onPress: () => void }[] = [
     {
+      section: 'street',
       icon: 'mic',
       title: t('profile.street'),
       body: t('profile.episodes', { n: episodesPlayed, total: STREET_EPISODES.length }),
@@ -96,6 +100,7 @@ export default function Profile() {
       onPress: () => router.push('/invite'),
     },
     {
+      section: 'duels',
       icon: 'flash',
       title: t('duel.title'),
       body: t('duel.record', record),
@@ -103,6 +108,7 @@ export default function Profile() {
       onPress: () => router.push('/duels'),
     },
     {
+      section: 'live',
       icon: 'people',
       title: t('live.title'),
       body: t('live.stats', { played: live.played, wins: live.wins }),
@@ -110,6 +116,7 @@ export default function Profile() {
       onPress: () => router.push('/live'),
     },
     {
+      section: 'categories',
       icon: 'albums',
       title: t('flash.title'),
       body:
@@ -122,6 +129,7 @@ export default function Profile() {
     ...(missedCount > 0
       ? [
           {
+            section: 'categories' as const,
             icon: 'refresh' as const,
             title: t('review.title'),
             body: t('review.count', { n: missedCount }),
@@ -131,6 +139,7 @@ export default function Profile() {
         ]
       : []),
     {
+      section: 'leaderboard',
       icon: 'trophy',
       title: t('profile.prizes'),
       tint: { bg: colors.goldSoft, fg: colors.gold },
@@ -221,42 +230,44 @@ export default function Profile() {
         <CountTile icon="ellipse" iconColor={colors.gold} iconBg={colors.goldSoft} value={coins} label={t('profile.coins')} />
       </FadeInUp>
 
-      <FadeInUp index={3} style={styles.section}>
-        <SectionHeader title={t('home.dailyTitle')} />
-        {days.length === 0 ? (
-          <Card style={{ alignItems: 'center' }}>
-            <Icon name="calendar-outline" size={32} color={colors.textMuted} />
-            <Txt tone="muted" center>
-              {t('profile.firstDaily')}
-            </Txt>
-            <Button small label={t('home.dailyCta')} icon="play" onPress={() => router.push('/daily/play')} />
-          </Card>
-        ) : (
-          <View style={styles.list}>
-            {days.slice(0, 7).map((r, i) => (
-              <FadeInUp key={r.day} index={3 + i}>
-                <Card style={styles.row} onPress={() => router.push({ pathname: '/daily/result', params: { day: r.day } })}>
-                  <View style={[styles.chip, { backgroundColor: colors.primarySoft }]}>
-                    <Icon name="calendar" size={18} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Txt variant="bodyStrong" numberOfLines={1}>
-                      {formatDay(lang, r.day)}
+      {shown.daily && (
+        <FadeInUp index={3} style={styles.section}>
+          <SectionHeader title={t('home.dailyTitle')} />
+          {days.length === 0 ? (
+            <Card style={{ alignItems: 'center' }}>
+              <Icon name="calendar-outline" size={32} color={colors.textMuted} />
+              <Txt tone="muted" center>
+                {t('profile.firstDaily')}
+              </Txt>
+              <Button small label={t('home.dailyCta')} icon="play" onPress={() => router.push('/daily/play')} />
+            </Card>
+          ) : (
+            <View style={styles.list}>
+              {days.slice(0, 7).map((r, i) => (
+                <FadeInUp key={r.day} index={3 + i}>
+                  <Card style={styles.row} onPress={() => router.push({ pathname: '/daily/result', params: { day: r.day } })}>
+                    <View style={[styles.chip, { backgroundColor: colors.primarySoft }]}>
+                      <Icon name="calendar" size={18} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Txt variant="bodyStrong" numberOfLines={1}>
+                        {formatDay(lang, r.day)}
+                      </Txt>
+                      <Txt variant="small" tone="muted">
+                        {r.correct}/{r.total}
+                      </Txt>
+                    </View>
+                    <Txt variant="heading" style={styles.score}>
+                      {r.score}
                     </Txt>
-                    <Txt variant="small" tone="muted">
-                      {r.correct}/{r.total}
-                    </Txt>
-                  </View>
-                  <Txt variant="heading" style={styles.score}>
-                    {r.score}
-                  </Txt>
-                  <Icon name="chevron-forward" size={18} color={colors.textMuted} />
-                </Card>
-              </FadeInUp>
-            ))}
-          </View>
-        )}
-      </FadeInUp>
+                    <Icon name="chevron-forward" size={18} color={colors.textMuted} />
+                  </Card>
+                </FadeInUp>
+              ))}
+            </View>
+          )}
+        </FadeInUp>
+      )}
 
       {playedTopics.length > 0 && (
         <FadeInUp index={4} style={styles.section}>
@@ -289,7 +300,7 @@ export default function Profile() {
       )}
 
       <View style={styles.list}>
-        {links.map((link, i) => (
+        {links.filter((link) => !link.section || shown[link.section]).map((link, i) => (
           <FadeInUp key={link.icon} index={Math.min(5 + i, MAX_STAGGER)}>
             <LinkRow {...link} />
           </FadeInUp>

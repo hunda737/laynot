@@ -5,10 +5,17 @@ import { useToday } from '@/hooks/useNow';
 import { useT } from '@/i18n';
 import { bannerSponsor, type AdPlacement } from '@/lib/ads';
 import { useGame } from '@/store/useGameStore';
+import { useSections } from '@/store/useSectionsStore';
 import { duration, NATIVE_DRIVER } from '@/theme/motion';
 import { space } from '@/theme/tokens';
 import { PromoMedia } from './PromoMedia';
 import { Badge } from './ui';
+
+/** The demo switch on this phone, and the admin's switch for everyone. */
+function useBannersOn(): boolean {
+  const here = useGame((s) => s.showBanners);
+  return useSections().ads && here;
+}
 
 /**
  * A banner ad that shows only the sponsor's creative, edge to edge: no border, no rounded
@@ -34,7 +41,7 @@ export function AdBanner({
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useT();
-  const enabled = useGame((s) => s.showBanners);
+  const enabled = useBannersOn();
   const today = useToday();
   const [opacity] = useState(() => new Animated.Value(0));
 
@@ -68,7 +75,7 @@ export function AdBanner({
  * Screens place it inside `AnswerReveal`, so it shows up once an answer is picked.
  */
 export function useQuizAd(placement: AdPlacement, { exclude, disabled }: { exclude?: string; disabled?: boolean } = {}): ReactNode {
-  const enabled = useGame((s) => s.showBanners);
+  const enabled = useBannersOn();
   if (!enabled || disabled) return null;
   return <AdBanner placement={placement} exclude={exclude} />;
 }

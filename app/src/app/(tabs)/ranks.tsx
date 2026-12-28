@@ -18,6 +18,7 @@ import { useWantsLive, type League } from '@/services/api';
 import { useSession } from '@/store/useSessionStore';
 import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile';
 import { useGame } from '@/store/useGameStore';
+import { useSections } from '@/store/useSectionsStore';
 import { duration, NATIVE_DRIVER, useReducedMotion } from '@/theme/motion';
 import { fixed, medals, modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -63,6 +64,7 @@ export default function Ranks() {
   const profile = useProfile();
   const gaps = useProfileGaps();
   const needsTelegram = useNeedsTelegram();
+  const showDaily = useSections().daily;
   const playedToday = useGame((s) => !!s.dailyHistory[today]);
 
   const board = useMemo(() => (isPrivate ? (priv.board ?? []) : global.board), [isPrivate, priv.board, global.board]);
@@ -96,7 +98,7 @@ export default function Ranks() {
           <Txt variant="small" tone="muted" style={{ flex: 1 }}>
             {t('ranks.notOnBoard')}
           </Txt>
-          {!playedToday && <Button small label={t('home.dailyCta')} icon="play" onPress={() => router.push('/daily/play')} />}
+          {!playedToday && showDaily && <Button small label={t('home.dailyCta')} icon="play" onPress={() => router.push('/daily/play')} />}
         </View>
       )}
     </View>

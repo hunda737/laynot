@@ -58,7 +58,7 @@ const syncPhones = async () => {
   if (!(await bot.syncPhones().catch((e) => (console.error('Phone check failed:', e.message), false)))) setTimeout(syncPhones, 60_000).unref();
 };
 void syncPhones();
-const stopReminders = startReminders({ db, notifier });
+const stopReminders = startReminders({ db, notifier, dailyShown: backend.dailyShown });
 const stopBroadcasts = cfg.apiUrl ? startBroadcasts({ cfg, db, notifier, backend }) : () => {};
 const stopChannel = startChannelJobs({ cfg, db, sender, notifier, content });
 

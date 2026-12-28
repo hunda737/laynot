@@ -2,7 +2,9 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { sectionOfPath } from '@/lib/sections';
 import { haptic } from '@/services/haptics';
+import { useSections } from '@/store/useSectionsStore';
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from '@/theme/layout';
 import { NATIVE_DRIVER, spring, useReducedMotion } from '@/theme/motion';
 import { radius, space, type as typeScale } from '@/theme/tokens';
@@ -23,18 +25,26 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
   const { colors, scheme, shadow } = useTheme();
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
-  const count = state.routes.length;
+  const shown = useSections();
+  // A tab an admin has hidden stays in the navigator, but has no button.
+  const routes = state.routes.filter((r) => {
+    const id = sectionOfPath(`/${r.name}`);
+    return id === null || shown[id];
+  });
+  const active = state.routes[state.index]?.key;
+  const at = Math.max(0, routes.findIndex((r) => r.key === active));
+  const count = routes.length;
   const slot = Math.min(MAX_SLOT, (width - space.lg * 2 - PAD * 2) / Math.max(count, 1));
-  const [x] = useState(() => new Animated.Value(state.index * slot));
+  const [x] = useState(() => new Animated.Value(at * slot));
 
   useEffect(() => {
-    const toValue = state.index * slot;
+    const toValue = at * slot;
     if (reduced) {
       x.setValue(toValue);
       return;
     }
     Animated.spring(x, { toValue, useNativeDriver: NATIVE_DRIVER, ...spring.settle }).start();
-  }, [state.index, slot, reduced, x]);
+  }, [at, slot, reduced, x]);
 
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, TAB_BAR_GAP), pointerEvents: 'box-none' }]}>
@@ -53,9 +63,9 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
         <Animated.View
           style={[styles.indicator, { width: slot, backgroundColor: colors.ink, transform: [{ translateX: x }] }]}
         />
-        {state.routes.map((route, index) => {
+        {routes.map((route) => {
           const { options } = descriptors[route.key];
-          const focused = state.index === index;
+          const focused = route.key === active;
           const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : (options.title ?? route.name);
           const color = focused ? colors.onInk : colors.textMuted;
 

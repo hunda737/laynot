@@ -13,6 +13,7 @@ import { useNeedsTelegram, useProfileGaps } from '@/hooks/useProfile';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
+import { useSections } from '@/store/useSectionsStore';
 import { modeColors, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { CategoryTile } from './CategoryTile';
@@ -28,6 +29,7 @@ export function ClassicHome() {
   const scoreSize = Math.min(40, Math.max(26, Math.round(width * 0.082)));
   const { now, today, profile, record, shownPoints, days, atRisk, streakShown, answered, topicStats, playableCategories, streetResults, games, yourTurn, topic } =
     useHomeData();
+  const shown = useSections();
   const needsPhone = useProfileGaps().phone;
   const needsTelegram = useNeedsTelegram();
 
@@ -55,71 +57,75 @@ export function ClassicHome() {
         <IconButton icon="settings-outline" label={t('settings.title')} onPress={() => router.push('/settings')} />
       </FadeInUp>
 
-      <FadeInUp index={1}>
-        <HeroCard color={colors.primaryStrong} scrollY={scrollY} watermark={record ? 'trophy' : undefined}>
-          <View style={styles.heroLabel}>
-            <Icon name="calendar" size={14} color={colors.onAccent} />
-            <Txt variant="tiny" tone="onAccent">
-              {t('result.title', { n: dailyNumber(today) }).toUpperCase()}
-            </Txt>
-          </View>
-          {record ? (
-            <>
-              <Txt variant="small" tone="onAccent" style={{ opacity: 0.9 }}>
-                {t('home.dailyPlayed')}
+      {shown.daily && (
+        <FadeInUp index={1}>
+          <HeroCard color={colors.primaryStrong} scrollY={scrollY} watermark={record ? 'trophy' : undefined}>
+            <View style={styles.heroLabel}>
+              <Icon name="calendar" size={14} color={colors.onAccent} />
+              <Txt variant="tiny" tone="onAccent">
+                {t('result.title', { n: dailyNumber(today) }).toUpperCase()}
               </Txt>
-              <Txt
-                variant="number"
-                tone="onAccent"
-                style={{ fontSize: scoreSize, lineHeight: Math.round(scoreSize * 1.1), fontVariant: ['tabular-nums'] }}
-              >
-                {record.score}{' '}
-                <Txt variant="heading" tone="onAccent">
-                  {t('common.pts')}
+            </View>
+            {record ? (
+              <>
+                <Txt variant="small" tone="onAccent" style={{ opacity: 0.9 }}>
+                  {t('home.dailyPlayed')}
                 </Txt>
-              </Txt>
-              <Txt variant="small" tone="onAccent" style={{ opacity: 0.9 }}>
-                {t('home.dailyNext', { time: formatCountdown(msUntilNextDay(now)) })}
-              </Txt>
-              <Button label={t('home.dailySee')} kind="ink" onPress={() => router.push('/daily/result')} style={styles.heroCta} />
-            </>
-          ) : (
-            <>
-              <Txt variant="title" tone="onAccent">
-                {t('home.dailyHeadline')}
-              </Txt>
-              <View style={styles.progress}>
-                <ProgressBar
-                  value={answered}
-                  max={DAILY_COUNT}
-                  color={colors.onAccent}
-                  trackColor="rgba(255,255,255,0.28)"
-                  style={{ flex: 1 }}
+                <Txt
+                  variant="number"
+                  tone="onAccent"
+                  style={{ fontSize: scoreSize, lineHeight: Math.round(scoreSize * 1.1), fontVariant: ['tabular-nums'] }}
+                >
+                  {record.score}{' '}
+                  <Txt variant="heading" tone="onAccent">
+                    {t('common.pts')}
+                  </Txt>
+                </Txt>
+                <Txt variant="small" tone="onAccent" style={{ opacity: 0.9 }}>
+                  {t('home.dailyNext', { time: formatCountdown(msUntilNextDay(now)) })}
+                </Txt>
+                <Button label={t('home.dailySee')} kind="ink" onPress={() => router.push('/daily/result')} style={styles.heroCta} />
+              </>
+            ) : (
+              <>
+                <Txt variant="title" tone="onAccent">
+                  {t('home.dailyHeadline')}
+                </Txt>
+                <View style={styles.progress}>
+                  <ProgressBar
+                    value={answered}
+                    max={DAILY_COUNT}
+                    color={colors.onAccent}
+                    trackColor="rgba(255,255,255,0.28)"
+                    style={{ flex: 1 }}
+                  />
+                  <Txt variant="small" tone="onAccent" style={{ fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+                    {answered}/{DAILY_COUNT}
+                  </Txt>
+                </View>
+                <Button
+                  label={answered > 0 ? t('home.dailyResume') : t('home.dailyCta')}
+                  kind="ink"
+                  icon="play"
+                  onPress={() => router.push('/daily/play')}
+                  style={styles.heroCta}
                 />
-                <Txt variant="small" tone="onAccent" style={{ fontWeight: '800', fontVariant: ['tabular-nums'] }}>
-                  {answered}/{DAILY_COUNT}
-                </Txt>
-              </View>
-              <Button
-                label={answered > 0 ? t('home.dailyResume') : t('home.dailyCta')}
-                kind="ink"
-                icon="play"
-                onPress={() => router.push('/daily/play')}
-                style={styles.heroCta}
-              />
-            </>
-          )}
-        </HeroCard>
-      </FadeInUp>
+              </>
+            )}
+          </HeroCard>
+        </FadeInUp>
+      )}
 
-      <FadeInUp index={2}>
-        <AdBanner placement="home" />
-      </FadeInUp>
+      {shown.ads && (
+        <FadeInUp index={2}>
+          <AdBanner placement="home" />
+        </FadeInUp>
+      )}
 
       <FadeInUp index={3}>
         <Card style={{ gap: space.lg }}>
           <View style={styles.stats}>
-            <PressableScale style={{ flex: 1 }} onPress={() => router.push('/ranks')} accessibilityRole="button">
+            <PressableScale style={{ flex: 1 }} disabled={!shown.leaderboard} onPress={() => router.push('/ranks')} accessibilityRole="button">
               <Txt variant="tiny" tone="muted">
                 {t('home.points').toUpperCase()}
               </Txt>
@@ -132,74 +138,86 @@ export function ClassicHome() {
                 {shownPoints.toLocaleString('en-US')}
               </Txt>
             </PressableScale>
-            <View style={styles.lives}>
-              <Txt variant="tiny" tone="muted">
-                {t('home.lives').toUpperCase()}
-              </Txt>
-              <Hearts size="lg" onPress={topic.lives > 0 ? () => router.push('/topics') : topic.showSheet} />
-            </View>
+            {shown.categories && (
+              <View style={styles.lives}>
+                <Txt variant="tiny" tone="muted">
+                  {t('home.lives').toUpperCase()}
+                </Txt>
+                <Hearts size="lg" onPress={topic.lives > 0 ? () => router.push('/topics') : topic.showSheet} />
+              </View>
+            )}
           </View>
           <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
           <WeekStreak days={days} streak={streakShown} atRisk={atRisk} />
         </Card>
       </FadeInUp>
 
-      <FadeInUp index={4} style={{ gap: space.md }}>
-        <SectionHeader title={t('home.categories')} actionLabel={t('common.seeAll')} onAction={() => router.push('/topics')} />
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.bleed}
-          contentContainerStyle={styles.tiles}
-        >
-          {playableCategories.map((c) => {
-            const best = topicStats[c.id]?.best;
-            return (
-              <CategoryTile
-                key={c.id}
-                id={c.id}
-                caption={best !== undefined ? t('topics.best', { n: best }) : t('home.catCount', { n: QUESTION_COUNT[c.id] ?? 0 })}
-                onPress={() => topic.open(c.id)}
-              />
-            );
-          })}
-        </ScrollView>
-      </FadeInUp>
+      {shown.categories && (
+        <FadeInUp index={4} style={{ gap: space.md }}>
+          <SectionHeader title={t('home.categories')} actionLabel={t('common.seeAll')} onAction={() => router.push('/topics')} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.bleed}
+            contentContainerStyle={styles.tiles}
+          >
+            {playableCategories.map((c) => {
+              const best = topicStats[c.id]?.best;
+              return (
+                <CategoryTile
+                  key={c.id}
+                  id={c.id}
+                  caption={best !== undefined ? t('topics.best', { n: best }) : t('home.catCount', { n: QUESTION_COUNT[c.id] ?? 0 })}
+                  onPress={() => topic.open(c.id)}
+                />
+              );
+            })}
+          </ScrollView>
+        </FadeInUp>
+      )}
 
-      <FadeInUp index={5}>
-        <GamesPreview today={games[today]} />
-      </FadeInUp>
+      {shown.games && (
+        <FadeInUp index={5}>
+          <GamesPreview today={games[today]} />
+        </FadeInUp>
+      )}
 
-      <FadeInUp index={6} style={{ gap: space.md }}>
-        <SectionHeader title={t('home.friendsTitle')} />
-        <View style={styles.pair}>
-          <HeroCard color={modeColors.duel} pattern="rings" onPress={() => router.push('/duels')} style={styles.mode}>
-            <View style={styles.modeTop}>
-              <Icon name="flash" size={26} color={colors.onAccent} />
-              {yourTurn > 0 && <Badge label={t('duel.yourTurnCount', { n: yourTurn })} bg={colors.onAccent} fg={modeColors.duel} />}
-            </View>
-            <Txt variant="heading" tone="onAccent">
-              {t('duel.title')}
-            </Txt>
-            <Txt variant="small" tone="onAccent" numberOfLines={3} style={{ opacity: 0.88 }}>
-              {t('duel.home')}
-            </Txt>
-          </HeroCard>
-          <HeroCard color={modeColors.live} pattern="rings" onPress={() => router.push('/live')} style={styles.mode}>
-            <View style={styles.modeTop}>
-              <Icon name="people" size={26} color={colors.onAccent} />
-            </View>
-            <Txt variant="heading" tone="onAccent">
-              {t('live.title')}
-            </Txt>
-            <Txt variant="small" tone="onAccent" numberOfLines={3} style={{ opacity: 0.88 }}>
-              {t('live.home')}
-            </Txt>
-          </HeroCard>
-        </View>
-      </FadeInUp>
+      {(shown.duels || shown.live) && (
+        <FadeInUp index={6} style={{ gap: space.md }}>
+          <SectionHeader title={t('home.friendsTitle')} />
+          <View style={styles.pair}>
+            {shown.duels && (
+              <HeroCard color={modeColors.duel} pattern="rings" onPress={() => router.push('/duels')} style={styles.mode}>
+                <View style={styles.modeTop}>
+                  <Icon name="flash" size={26} color={colors.onAccent} />
+                  {yourTurn > 0 && <Badge label={t('duel.yourTurnCount', { n: yourTurn })} bg={colors.onAccent} fg={modeColors.duel} />}
+                </View>
+                <Txt variant="heading" tone="onAccent">
+                  {t('duel.title')}
+                </Txt>
+                <Txt variant="small" tone="onAccent" numberOfLines={3} style={{ opacity: 0.88 }}>
+                  {t('duel.home')}
+                </Txt>
+              </HeroCard>
+            )}
+            {shown.live && (
+              <HeroCard color={modeColors.live} pattern="rings" onPress={() => router.push('/live')} style={styles.mode}>
+                <View style={styles.modeTop}>
+                  <Icon name="people" size={26} color={colors.onAccent} />
+                </View>
+                <Txt variant="heading" tone="onAccent">
+                  {t('live.title')}
+                </Txt>
+                <Txt variant="small" tone="onAccent" numberOfLines={3} style={{ opacity: 0.88 }}>
+                  {t('live.home')}
+                </Txt>
+              </HeroCard>
+            )}
+          </View>
+        </FadeInUp>
+      )}
 
-      {FEATURED && (
+      {shown.street && FEATURED && (
         <FadeInUp index={7} style={{ gap: space.md }}>
           <SectionHeader title={t('home.featured')} actionLabel={t('common.seeAll')} onAction={() => router.push('/street')} />
           <HeroCard

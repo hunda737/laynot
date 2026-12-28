@@ -22,6 +22,7 @@ import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile
 import { useGame } from '@/store/useGameStore';
 import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { fixed, radius, space } from '@/theme/tokens';
+import { useSections } from '@/store/useSectionsStore';
 import { useTheme } from '@/theme/useTheme';
 
 /** A result counts as strong, and earns confetti, from this share of right answers. */
@@ -48,6 +49,7 @@ export default function DailyResult() {
   const needsTelegram = useNeedsTelegram();
   const promptDismissed = useGame((s) => s.signupPromptDismissed);
   const dismissPrompt = useGame((s) => s.dismissSignupPrompt);
+  const showRanks = useSections().leaderboard;
   const { board } = useBoard(BOTS, 'today');
   const me = board.find((e) => e.isYou);
 
@@ -121,7 +123,7 @@ export default function DailyResult() {
 
       {isToday && me && board.length >= 3 && (
         <FadeInUp index={2}>
-          <Card style={styles.rankRow} onPress={() => router.navigate('/ranks')}>
+          <Card style={styles.rankRow} onPress={showRanks ? () => router.navigate('/ranks') : undefined}>
             <View style={[styles.rankIcon, { backgroundColor: colors.goldSoft }]}>
               <Icon name="podium" size={18} color={colors.gold} />
             </View>

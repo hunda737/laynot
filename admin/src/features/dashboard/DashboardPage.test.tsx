@@ -89,7 +89,7 @@ describe('sidebar', () => {
 
   it('shows admins every page', async () => {
     setup({ role: 'admin' });
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')).toHaveLength(16);
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')).toHaveLength(17);
     await screen.findByText('1,240');
   });
 });

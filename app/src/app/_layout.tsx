@@ -8,6 +8,7 @@ import { LiveRetry } from '@/components/LiveRetry';
 import { LiveSessionBridge } from '@/components/LiveSessionBridge';
 import { PhoneGate } from '@/components/PhoneGate';
 import { ReferralBridge } from '@/components/ReferralBridge';
+import { SectionGuard } from '@/components/SectionGuard';
 import { TelegramBridge } from '@/components/TelegramBridge';
 import { useHydrated } from '@/hooks/useHydrated';
 import { mustSharePhone } from '@/lib/completeProfile';
@@ -85,6 +86,7 @@ export default function RootLayout() {
       <LiveSessionBridge />
       <TelegramBridge />
       <ReferralBridge />
+      <SectionGuard />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="daily/play" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="daily/result" options={{ animation: 'fade' }} />

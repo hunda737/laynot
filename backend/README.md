@@ -428,6 +428,15 @@ A pool is a named set of questions for live rooms; at most one is **active**. A 
 
 `GET /v1/internal/live-pools/questions` returns `{ids}` of pooled questions to the bot, with the bot secret. A pooled question can't be flagged for the Daily Challenge (`409 in_live_pool`). A Topic Play round or duel already open when a question is pooled still shows it. The app's Demo mode uses the built-in bank and knows nothing of pools. Not built: scheduled, host-curated sessions (see `admin/BACKEND_GAPS.md`). The right answer is the bank's first choice, which the app already holds, so a modified app could read it; the coins are small.
 
+### App sections
+
+An admin chooses which parts of the app players see: `daily`, `categories`, `games`, `duels`, `live`, `street`, `leaderboard` and `ads`.
+
+- `GET /v1/sections` needs no sign-in: the app asks at launch and on Home, and the bot asks before it sends reminders. It returns `{ "sections": { "daily": true, ... } }`.
+- `PUT /v1/admin/sections` (admin only) takes the same shape and changes only the sections it names. It refuses an unknown one (`section_unknown`) and leaving nothing to play (`sections_empty`).
+
+This hides screens and links in the app. The game endpoints still work.
+
 ## Layout
 
 ```

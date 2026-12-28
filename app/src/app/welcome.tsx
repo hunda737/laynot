@@ -8,6 +8,7 @@ import { Button, Screen, Segmented, Txt } from '@/components/ui';
 import { CATEGORIES } from '@/data/questions';
 import { useT, type Language } from '@/i18n';
 import { useGame } from '@/store/useGameStore';
+import { useSections } from '@/store/useSectionsStore';
 import { space } from '@/theme/tokens';
 
 /** The category tiles, laid out as three short rows. */
@@ -19,9 +20,11 @@ export default function Welcome() {
   const markOnboarded = useGame((s) => s.markOnboarded);
   const setLanguage = useGame((s) => s.setLanguage);
 
+  const daily = useSections().daily;
+
   const play = () => {
     markOnboarded();
-    router.replace('/daily/play');
+    router.replace(daily ? '/daily/play' : '/home');
   };
   const skip = () => {
     markOnboarded();
@@ -67,19 +70,23 @@ export default function Welcome() {
           <Txt variant="hero" center>
             {t('welcome.title')}
           </Txt>
-          <Txt tone="muted" center>
-            {t('welcome.body')}
-          </Txt>
+          {daily && (
+            <Txt tone="muted" center>
+              {t('welcome.body')}
+            </Txt>
+          )}
         </FadeInUp>
       </View>
 
       <FadeInUp delay={680} style={{ gap: space.lg }}>
-        <Button label={t('welcome.cta')} icon="play" onPress={play} />
-        <Pressable onPress={skip} hitSlop={10} accessibilityRole="button">
-          <Txt variant="small" tone="muted" center style={{ fontWeight: '700' }}>
-            {t('welcome.skip')}
-          </Txt>
-        </Pressable>
+        <Button label={t(daily ? 'welcome.cta' : 'welcome.start')} icon="play" onPress={play} />
+        {daily && (
+          <Pressable onPress={skip} hitSlop={10} accessibilityRole="button">
+            <Txt variant="small" tone="muted" center style={{ fontWeight: '700' }}>
+              {t('welcome.skip')}
+            </Txt>
+          </Pressable>
+        )}
       </FadeInUp>
     </Screen>
   );

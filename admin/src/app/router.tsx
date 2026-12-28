@@ -21,6 +21,7 @@ import { QuestionPage } from '@/features/questions/QuestionPage';
 import { QuestionsPage } from '@/features/questions/QuestionsPage';
 import { ReferralsPage } from '@/features/referrals/ReferralsPage';
 import { ReportsPage } from '@/features/reports/ReportsPage';
+import { SectionsPage } from '@/features/sections/SectionsPage';
 import { SponsorsPage } from '@/features/sponsors/SponsorsPage';
 import { UsersPage } from '@/features/users/UsersPage';
 import { Layout } from './Layout';
@@ -62,6 +63,14 @@ export const routes = [
         element: (
           <RequireRole role="admin">
             <BroadcastsPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: '/sections',
+        element: (
+          <RequireRole role="admin">
+            <SectionsPage />
           </RequireRole>
         ),
       },

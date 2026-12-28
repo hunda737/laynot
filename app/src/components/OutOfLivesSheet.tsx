@@ -8,6 +8,7 @@ import { useT } from '@/i18n';
 import { dayKey, formatCountdown } from '@/lib/clock';
 import { isLive } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
+import { useSections } from '@/store/useSectionsStore';
 import { fixed, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { PsMarketArt } from './PsMarketArt';
@@ -40,6 +41,7 @@ export function OutOfLivesSheet({
   const sponsor = refillSponsor();
   const refillUsed = useRefillUsed(now);
   const claimSponsoredRefill = useGame((s) => s.claimSponsoredRefill);
+  const shown = useSections();
   const [refilling, setRefilling] = useState(false);
 
   const go = (href: '/daily/play' | '/street' | '/review' | '/duels' | '/games') => {
@@ -123,13 +125,13 @@ export function OutOfLivesSheet({
             <Txt variant="small" tone="muted" style={{ fontWeight: '700' }}>
               {t('lives.freeModes').toUpperCase()}
             </Txt>
-            {!playedDaily && (
+            {!playedDaily && shown.daily && (
               <Option icon="calendar" title={t('home.dailyTitle')} body={t('lives.noLivesNeeded')} onPress={() => go('/daily/play')} />
             )}
-            <Option icon="game-controller" title={t('lives.games')} body={t('lives.noLivesNeeded')} onPress={() => go('/games')} />
-            <Option icon="mic" title={t('home.streetTitle')} body={t('lives.noLivesNeeded')} onPress={() => go('/street')} />
-            <Option icon="flash" title={t('lives.duel')} body={t('lives.noLivesNeeded')} onPress={() => go('/duels')} />
-            {missedCount > 0 && (
+            {shown.games && <Option icon="game-controller" title={t('lives.games')} body={t('lives.noLivesNeeded')} onPress={() => go('/games')} />}
+            {shown.street && <Option icon="mic" title={t('home.streetTitle')} body={t('lives.noLivesNeeded')} onPress={() => go('/street')} />}
+            {shown.duels && <Option icon="flash" title={t('lives.duel')} body={t('lives.noLivesNeeded')} onPress={() => go('/duels')} />}
+            {missedCount > 0 && shown.categories && (
               <Option
                 icon="refresh"
                 title={t('review.title')}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"laynot/backend/internal/appsection"
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/broadcast"
 	"laynot/backend/internal/client"
@@ -42,6 +43,7 @@ type Deps struct {
 	Alerts    *staffalert.Service
 	Broadcast *broadcast.Service
 	Dashboard *dashboard.Service
+	Sections  *appsection.Service
 	Tokens    *auth.Tokens
 }
 
@@ -67,6 +69,7 @@ func NewDeps(pool *pgxpool.Pool, cfg *config.Config, codes auth.CodeSender) *Dep
 		Alerts:    staffalert.NewService(pool, q, alerts, cfg.AdminTelegramIDs, cfg.DailyTZ),
 		Broadcast: broadcast.NewService(pool),
 		Dashboard: dashboard.NewService(pool, cfg.DailyTZ),
+		Sections:  appsection.NewService(pool),
 		Tokens:    tokens,
 	}
 }
@@ -94,6 +97,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	broadcast.NewHandlers(d.Broadcast, cfg.BotAPISecret).Mount(mux, requireUser, requireAdmin)
 
 	d.Dashboard.Mount(mux, requireUser, requireEditor)
+	d.Sections.Mount(mux, requireUser, requireAdmin)
 	picture.Mount(mux, pool, requireUser, requireEditor)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -136,6 +140,7 @@ func (d *Deps) SetClock(now func() time.Time) {
 	d.Alerts.SetClock(now)
 	d.Broadcast.SetClock(now)
 	d.Dashboard.SetClock(now)
+	d.Sections.SetClock(now)
 	d.Tokens.SetClock(now)
 }
 

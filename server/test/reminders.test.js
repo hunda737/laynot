@@ -105,6 +105,15 @@ test.describe('runReminders', () => {
     assert.equal(tg.of('sendMessage').length, 1);
   });
 
+  test('nobody is reminded while the Daily Challenge is hidden, and the reminder still goes out if it comes back', async () => {
+    const { tg, db, notifier } = setup();
+    db.upsertChatUser({ id: 1, first_name: 'Hana' }, Date.UTC(2026, 10, 1), 180);
+    join(db, 1, '2026-11-16', 6);
+    assert.equal(await runReminders({ db, notifier, now: NOW, dailyShown: async () => false }), 0);
+    assert.equal(tg.of('sendMessage').length, 0);
+    assert.equal(await runReminders({ db, notifier, now: NOW + 60_000, dailyShown: async () => true }), 1);
+  });
+
   test('playing in the app before the reminder time cancels it, with the real check', async () => {
     const { tg, db, notifier } = setup();
     db.upsertChatUser({ id: 1, first_name: 'Hana' }, Date.UTC(2026, 10, 1), 180);

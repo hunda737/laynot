@@ -42,9 +42,12 @@ export function dueReminders(users, now) {
 }
 
 /** Send every reminder that is due. Returns how many were sent. */
-export async function runReminders({ db, notifier, now }) {
+export async function runReminders({ db, notifier, now, dailyShown = async () => true }) {
   let sent = 0;
-  for (const { user, kind } of dueReminders(db.reminderCandidates(), now)) {
+  const due = dueReminders(db.reminderCandidates(), now);
+  // Every reminder is about the Daily Challenge, so there are none while an admin has it hidden.
+  if (due.length === 0 || !(await dailyShown())) return 0;
+  for (const { user, kind } of due) {
     const local = localParts(now, user.tz_offset);
     // Mark first: if sending fails or the server restarts, this player is not messaged twice.
     db.markReminded(user.id, local.day, Math.max(user.nudges, NUDGE_LEVEL[kind] ?? 0));
@@ -55,8 +58,8 @@ export async function runReminders({ db, notifier, now }) {
 }
 
 /** Check once a minute. Returns a function that stops it. */
-export function startReminders({ db, notifier, now = Date.now, intervalMs = 60_000 }) {
-  const tick = () => runReminders({ db, notifier, now: now() }).catch((e) => console.error('Reminders failed:', e.message));
+export function startReminders({ db, notifier, dailyShown, now = Date.now, intervalMs = 60_000 }) {
+  const tick = () => runReminders({ db, notifier, dailyShown, now: now() }).catch((e) => console.error('Reminders failed:', e.message));
   const timer = setInterval(tick, intervalMs);
   void tick();
   return () => clearInterval(timer);

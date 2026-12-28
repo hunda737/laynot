@@ -31,6 +31,7 @@ const NAV: NavGroup[] = [
       { to: '/live', label: 'Live rooms' },
       { to: '/live-pools', label: 'Live question pools' },
       { to: '/duels', label: 'Duels' },
+      { to: '/sections', label: 'App sections', admin: true },
     ],
   },
   {
