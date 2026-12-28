@@ -525,7 +525,6 @@ export const en = {
   'live.answered': '{n} of {total} answered',
   'live.locked': 'Answer locked in. Waiting for the others…',
   'live.roomAnswers': 'How the room answered',
-  'live.standings': 'Standings after question {n}',
   'live.final': 'Final results',
   'live.place': 'You came #{rank} of {total}',
   'live.again': 'Play again',

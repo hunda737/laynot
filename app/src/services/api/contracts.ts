@@ -233,7 +233,7 @@ export interface DuelsApi {
 
 // ---------- Live Room ----------
 
-export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
+export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'final';
 
 /** What a room plays: a named pool (staff only) or a category. Neither means the active pool, else anything. */
 export interface RoomTopic {
@@ -303,8 +303,6 @@ export interface RoomStandingRow {
   score: number;
   correct: number;
   rank: number;
-  /** Rank after the previous question, to show who moved up. */
-  prevRank: number;
 }
 
 /** The server's full view of the room for one player. Sent on join, on resume, and on every change. */
@@ -336,7 +334,7 @@ export interface RoomSnapshot {
    * For the question in progress `points` stays null until the reveal.
    */
   yours: ({ pick: number | null; points: number | null } | null)[];
-  /** Standings after the current question. Present in `standings` and `final`. */
+  /** The final ranking. Present in `final` only. */
   standings: RoomStandingRow[] | null;
   /** Percent of the room who picked each choice. Present in `reveal` only. */
   picks: number[] | null;

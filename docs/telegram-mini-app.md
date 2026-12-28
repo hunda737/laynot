@@ -65,7 +65,7 @@ For developer tools inside Telegram Desktop, go to **Settings → Advanced → E
 
 ## 5. What to check
 
-1. Open from the Play button. The app is dark with the Sketch design. In Settings, "Same as phone" follows Telegram's light or dark mode.
+1. Open from the Play button. The app is dark with the Classic design. In Settings, "Same as phone" follows Telegram's light or dark mode.
 2. Play the Daily Challenge:
    - it has the same 10 questions as the phone app on the same day;
    - phones vibrate on answers;

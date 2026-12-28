@@ -1,5 +1,5 @@
 import type { RoomSnapshot } from '@/services/api/contracts';
-import { clockOffset, initialRoomState, myMarks, myStanding, reduceRoom, remainingMs, topRows } from '../roomClient';
+import { clockOffset, initialRoomState, myMarks, myStanding, reduceRoom, remainingMs } from '../roomClient';
 
 function snapshot(over: Partial<RoomSnapshot> = {}): RoomSnapshot {
   return {
@@ -93,12 +93,12 @@ describe('helpers', () => {
     expect(remainingMs(snapshot({ phase: 'lobby', endsAtServer: null }), 20_000)).toBe(0);
   });
 
-  it('finds your own row, and none outside standings', () => {
+  it('finds your own row, and none before the final', () => {
     const rows = [
-      { id: 'a', name: 'A', score: 200, correct: 2, rank: 1, prevRank: 1 },
-      { id: 'me', name: 'Me', score: 100, correct: 1, rank: 2, prevRank: 2 },
+      { id: 'a', name: 'A', score: 200, correct: 2, rank: 1 },
+      { id: 'me', name: 'Me', score: 100, correct: 1, rank: 2 },
     ];
-    expect(myStanding(snapshot({ phase: 'standings', standings: rows }))?.rank).toBe(2);
+    expect(myStanding(snapshot({ phase: 'final', standings: rows }))?.rank).toBe(2);
     expect(myStanding(snapshot())).toBeNull();
   });
 
@@ -121,15 +121,5 @@ describe('answered messages', () => {
   it('ignores one for another question, or before any snapshot', () => {
     expect(reduceRoom(start, { type: 'answered', index: 1, ids: ['a'] }, 1)).toBe(start);
     expect(reduceRoom(initialRoomState, { type: 'answered', index: 0, ids: ['a'] }, 1)).toBe(initialRoomState);
-  });
-});
-
-describe('topRows', () => {
-  const rows = Array.from({ length: 50 }, (_, i) => ({ id: `p${i}` }));
-
-  it('adds your own row only when you are below the top', () => {
-    expect(topRows(rows, 'p3', 10).map((r) => r.id)).toEqual(rows.slice(0, 10).map((r) => r.id));
-    expect(topRows(rows, 'p42', 10).map((r) => r.id)).toEqual([...rows.slice(0, 10).map((r) => r.id), 'p42']);
-    expect(topRows(rows, 'nobody', 10)).toHaveLength(10);
   });
 });

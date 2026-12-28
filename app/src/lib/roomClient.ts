@@ -75,13 +75,6 @@ export function myStanding(snapshot: RoomSnapshot) {
   return snapshot.standings?.find((r) => r.id === snapshot.you) ?? null;
 }
 
-/** The first `n` rows of the standings, with your own added when you are further down. */
-export function topRows<T extends { id: string }>(rows: readonly T[], you: string, n: number): T[] {
-  const top = rows.slice(0, n);
-  const mine = rows.slice(n).find((r) => r.id === you);
-  return mine ? [...top, mine] : top;
-}
-
 /** Marks for the progress dots: what you answered in each finished question. */
 export function myMarks(snapshot: RoomSnapshot, shown: number): ('correct' | 'wrong' | 'timeout')[] {
   return Array.from({ length: shown }, (_, n) => {

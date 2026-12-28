@@ -12,14 +12,13 @@ import (
 
 // Rules (app/src/lib/live.ts is the reference).
 const (
-	QuestionMs  = 15000
-	RevealMs    = 4000
-	StandingsMs = 3500
+	QuestionMs = 15000
+	RevealMs   = 3000
 
 	MaxPlayers = 50
 	MinPlayers = 2
 
-	// How many questions a game has: what an admin may set, and what it is until one does. 20 take 7 to 8 minutes.
+	// How many questions a game has: what an admin may set, and what it is until one does. 20 take 6 minutes at most.
 	DefaultQuestions = 7
 	MinQuestions     = 3
 	MaxQuestions     = 20
@@ -50,11 +49,10 @@ const (
 
 // Phases.
 const (
-	PhaseLobby     = "lobby"
-	PhaseQuestion  = "question"
-	PhaseReveal    = "reveal"
-	PhaseStandings = "standings"
-	PhaseFinal     = "final"
+	PhaseLobby    = "lobby"
+	PhaseQuestion = "question"
+	PhaseReveal   = "reveal"
+	PhaseFinal    = "final"
 )
 
 // Why a room closed.
@@ -106,36 +104,35 @@ type YourAnswer struct {
 }
 
 type Standing struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Score    int    `json:"score"`
-	Correct  int    `json:"correct"`
-	Rank     int    `json:"rank"`
-	PrevRank int    `json:"prevRank"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Score   int    `json:"score"`
+	Correct int    `json:"correct"`
+	Rank    int    `json:"rank"`
 }
 
 // Snapshot is the whole room as one player sees it. Snapshots are whole, never deltas.
 type Snapshot struct {
-	Type            string        `json:"type"`
-	Code            string        `json:"code"`
-	GameID          string        `json:"gameId"`
-	You             string        `json:"you"`
-	HostID          string        `json:"hostId"`
-	MaxPlayers      int           `json:"maxPlayers"`
-	Phase           string        `json:"phase"`
+	Type       string `json:"type"`
+	Code       string `json:"code"`
+	GameID     string `json:"gameId"`
+	You        string `json:"you"`
+	HostID     string `json:"hostId"`
+	MaxPlayers int    `json:"maxPlayers"`
+	Phase      string `json:"phase"`
 	// Topic is what the host chose, if anything. Only the host is told which pool.
-	Topic *question.LiveTopic `json:"topic,omitempty"`
-	Index           int           `json:"index"`
-	Total           int           `json:"total"`
-	Question        *Question     `json:"question"`
-	StartedAtServer int64         `json:"startedAtServer"`
-	EndsAtServer    *int64        `json:"endsAtServer"`
-	ServerNow       int64         `json:"serverNow"`
-	Players         []PlayerView  `json:"players"`
-	Yours           []*YourAnswer `json:"yours"`
-	Standings       []Standing    `json:"standings"`
-	Picks           []int         `json:"picks"`
-	Coins           *int          `json:"coins"`
+	Topic           *question.LiveTopic `json:"topic,omitempty"`
+	Index           int                 `json:"index"`
+	Total           int                 `json:"total"`
+	Question        *Question           `json:"question"`
+	StartedAtServer int64               `json:"startedAtServer"`
+	EndsAtServer    *int64              `json:"endsAtServer"`
+	ServerNow       int64               `json:"serverNow"`
+	Players         []PlayerView        `json:"players"`
+	Yours           []*YourAnswer       `json:"yours"`
+	Standings       []Standing          `json:"standings"`
+	Picks           []int               `json:"picks"`
+	Coins           *int                `json:"coins"`
 }
 
 type Info struct {

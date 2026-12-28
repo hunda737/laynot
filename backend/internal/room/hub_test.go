@@ -381,14 +381,13 @@ func TestPhaseClockRunsTheWholeGame(t *testing.T) {
 		index int
 	}
 	var steps []step
-	round := time.Duration(QuestionMs+RevealMs+StandingsMs) * time.Millisecond
+	round := time.Duration(QuestionMs+RevealMs) * time.Millisecond
 	for q := 0; q < DefaultQuestions; q++ {
 		base := time.Duration(q) * round
 		steps = append(steps,
 			step{base, "question", q},
 			step{base + QuestionMs*time.Millisecond - time.Millisecond, "question", q},
 			step{base + QuestionMs*time.Millisecond, "reveal", q},
-			step{base + (QuestionMs+RevealMs)*time.Millisecond, "standings", q},
 		)
 	}
 	steps = append(steps, step{DefaultQuestions * round, "final", DefaultQuestions - 1})
@@ -423,7 +422,7 @@ func TestARoomHasItsOwnNumberOfQuestions(t *testing.T) {
 			if s := g.snap(1); s.Total != n || s.Phase != "question" || s.Index != q {
 				t.Fatalf("%d questions, at %d: %+v", n, q, s)
 			}
-			k.advance((QuestionMs + RevealMs + StandingsMs) * time.Millisecond)
+			k.advance((QuestionMs + RevealMs) * time.Millisecond)
 		}
 		if s := g.snap(1); s.Phase != "final" || s.Index != n-1 {
 			t.Fatalf("%d questions: %+v", n, s)
@@ -435,14 +434,14 @@ func TestALateTickDoesNotStretchTheGame(t *testing.T) {
 	k := newKit(t)
 	g := k.startGame(2)
 	begin := k.clock
-	// The server stalls for 40 s, then ticks. Question 0 ends at 15, reveal at 19, standings at 22.5,
-	// question 1 runs to 37.5, so 40 s is in question 1's reveal, which began at 37.5 and not at 40.
-	k.advance(40 * time.Second)
+	// The server stalls for 35 s, then ticks. Question 0 ends at 15 and its reveal at 18, question 1 runs
+	// to 33, so 35 s is in question 1's reveal, which began at 33 and not at 35.
+	k.advance(35 * time.Second)
 	s := g.snap(1)
 	if s.Phase != "reveal" || s.Index != 1 {
 		t.Fatalf("%s %d", s.Phase, s.Index)
 	}
-	if want := begin.Add(37500 * time.Millisecond).UnixMilli(); s.StartedAtServer != want {
+	if want := begin.Add(33 * time.Second).UnixMilli(); s.StartedAtServer != want {
 		t.Fatalf("a phase starts when the last one was due to end: %d vs %d", s.StartedAtServer, want)
 	}
 }
@@ -459,10 +458,10 @@ func TestQuestionEndsAtOnceWhenEveryoneHasAnswered(t *testing.T) {
 	k.clock = k.clock.Add(time.Second)
 	g.answer(3, 0, 0, 3000)
 	s := g.snap(1)
-	if s.Phase != "reveal" || s.StartedAtServer != k.clock.UnixMilli() || *s.EndsAtServer-s.StartedAtServer != 4000 {
+	if s.Phase != "reveal" || s.StartedAtServer != k.clock.UnixMilli() || *s.EndsAtServer-s.StartedAtServer != RevealMs {
 		t.Fatalf("early end: %+v", s)
 	}
-	k.advance((RevealMs + StandingsMs) * time.Millisecond)
+	k.advance(RevealMs * time.Millisecond)
 	if s := g.snap(1); s.Phase != "question" || s.Index != 1 || s.StartedAtServer != k.clock.UnixMilli() {
 		t.Fatalf("next question: %+v", s)
 	}
@@ -561,7 +560,7 @@ func TestNobodyAnsweringIsATimeoutWorthNothing(t *testing.T) {
 	if s.Phase != "reveal" || s.Yours[0] != nil || s.Players[0].Answered {
 		t.Fatalf("%+v", s)
 	}
-	k.advance(RevealMs * time.Millisecond)
+	playOut(k, g, func(int, int64) (int, bool) { return 0, false })
 	st := g.snap(1).Standings
 	if len(st) != 2 || st[0].Score != 0 || st[0].Rank != 1 || st[1].Rank != 1 {
 		t.Fatalf("a question nobody answered scores nothing: %+v", st)
@@ -600,42 +599,35 @@ func TestOthersPicksAreHiddenUntilTheReveal(t *testing.T) {
 
 // --- standings and coins ---------------------------------------------------------------------
 
-func TestStandingsRanksAndPrevRank(t *testing.T) {
+func TestTheRankingComesOnceAtTheEnd(t *testing.T) {
 	k := newKit(t)
 	g := k.startGame(3)
-	// Question 0: players 1 and 2 right after a second (147 each), 3 wrong. Question 1: only player 3 right.
+	// Players 1 and 2 get question 0 right after a second (147 each); player 3 gets only question 1, faster (150).
 	k.clock = k.clock.Add(time.Second)
 	g.answer(1, 0, 0, 1000)
 	g.answer(2, 0, 0, 1000)
 	g.answer(3, 0, 2, 1000)
-	k.advance(RevealMs * time.Millisecond)
-	s := g.snap(1)
-	if s.Phase != "standings" || s.Index != 0 {
-		t.Fatalf("%s %d", s.Phase, s.Index)
+	if s := g.snap(1); s.Phase != "reveal" || s.Standings != nil {
+		t.Fatalf("after question 0: %s %+v", s.Phase, s.Standings)
 	}
-	st := s.Standings
-	if len(st) != 3 || st[0].Rank != 1 || st[1].Rank != 1 || st[2].Rank != 3 || st[2].Name != "User 3" || st[0].PrevRank != 1 || st[2].Score != 0 {
-		t.Fatalf("after question 0 (a tie for first shares rank 1): %+v", st)
+	k.advance(RevealMs * time.Millisecond) // straight on to question 1
+	if s := g.snap(1); s.Phase != "question" || s.Index != 1 || s.Standings != nil {
+		t.Fatalf("after the reveal: %s %d %+v", s.Phase, s.Index, s.Standings)
 	}
-
-	k.advance(StandingsMs * time.Millisecond) // question 1: only player 3 is right, and fast (150 against 147)
 	g.answer(1, 1, 1, 1000)
 	g.answer(2, 1, 1, 1000)
 	g.answer(3, 1, 0, 100)
-	k.advance(RevealMs * time.Millisecond)
-	if s := g.snap(1); s.Phase != "standings" || s.Index != 1 {
-		t.Fatalf("%s %d", s.Phase, s.Index)
+	k.advance((DefaultQuestions * (QuestionMs + RevealMs)) * time.Millisecond) // nobody answers the rest
+	s := g.snap(1)
+	if s.Phase != "final" || len(s.Standings) != 3 {
+		t.Fatalf("%s %+v", s.Phase, s.Standings)
 	}
-	for _, r := range g.snap(1).Standings {
-		switch r.Name {
-		case "User 3": // up from last to first
-			if r.Rank != 1 || r.PrevRank != 3 || r.Correct != 1 {
-				t.Fatalf("player 3: %+v", r)
-			}
-		default: // still level with each other, one place down
-			if r.Rank != 2 || r.PrevRank != 1 || r.Correct != 1 {
-				t.Fatalf("players 1 and 2: %+v", r)
-			}
+	for i, want := range []struct {
+		name string
+		rank int
+	}{{"User 3", 1}, {"User 1", 2}, {"User 2", 2}} { // a tie shares its rank
+		if r := s.Standings[i]; r.Name != want.name || r.Rank != want.rank || r.Correct != 1 {
+			t.Fatalf("row %d: %+v, want %+v", i, r, want)
 		}
 	}
 }
@@ -650,7 +642,7 @@ func playOut(k *kit, g *game, answerOf func(q int, id int64) (pick int, ok bool)
 		if g.snap(1).Phase == "question" { // someone didn't answer: let the time run out
 			k.advance(QuestionMs * time.Millisecond)
 		}
-		k.advance((RevealMs + StandingsMs) * time.Millisecond)
+		k.advance(RevealMs * time.Millisecond)
 	}
 }
 

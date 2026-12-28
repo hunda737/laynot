@@ -13,7 +13,6 @@ import {
   playersAt,
   REVEAL_MS,
   roomPicks,
-  STANDINGS_MS,
   type LiveAnswer,
   type PlayerAnswers,
 } from '../live';
@@ -87,14 +86,13 @@ describe('answerMs', () => {
 describe('livePhase', () => {
   const both = (a0: LiveAnswer, b0: LiveAnswer) => [player('a', [a0]), player('b', [b0])];
 
-  it('ends a question early once everyone has answered, then runs reveal and standings on fixed times', () => {
+  it('ends a question early once everyone has answered, then runs the reveal for a fixed time', () => {
     const players = both(ans(0, 1000), ans(1, 4000));
     expect(livePhase(TOTAL, 0, players, 3999)).toMatchObject({ kind: 'question', index: 0, end: 4000 });
     expect(livePhase(TOTAL, 0, players, 4000)).toMatchObject({ kind: 'reveal', index: 0, start: 4000, end: 4000 + REVEAL_MS });
-    expect(livePhase(TOTAL, 0, players, 4000 + REVEAL_MS)).toMatchObject({ kind: 'standings', index: 0 });
-    // The next question starts when the standings end.
-    const next = 4000 + REVEAL_MS + STANDINGS_MS;
-    expect(livePhase(TOTAL, 0, players, next - 1)).toMatchObject({ kind: 'standings', index: 0 });
+    // The next question starts when the reveal ends.
+    const next = 4000 + REVEAL_MS;
+    expect(livePhase(TOTAL, 0, players, next - 1)).toMatchObject({ kind: 'reveal', index: 0 });
     expect(livePhase(TOTAL, 0, players, next)).toMatchObject({ kind: 'question', index: 1, start: next });
   });
 
@@ -105,27 +103,27 @@ describe('livePhase', () => {
     expect(livePhase(TOTAL, 0, [], 100)).toMatchObject({ kind: 'question', end: LIVE_TIME_MS });
   });
 
-  it('is final after the last standings, with a start time to measure the linger from', () => {
-    const round = LIVE_TIME_MS + REVEAL_MS + STANDINGS_MS;
+  it('is final after the last reveal, with a start time to measure the linger from', () => {
+    const round = LIVE_TIME_MS + REVEAL_MS;
     const players = [player('a', [])];
-    expect(livePhase(TOTAL, 1000, players, 1000 + TOTAL * round - 1)).toMatchObject({ kind: 'standings', index: TOTAL - 1 });
+    expect(livePhase(TOTAL, 1000, players, 1000 + TOTAL * round - 1)).toMatchObject({ kind: 'reveal', index: TOTAL - 1 });
     expect(livePhase(TOTAL, 1000, players, 1000 + TOTAL * round)).toEqual({ kind: 'final', start: 1000 + TOTAL * round });
   });
 
   it('visits every phase in order and always reaches final', () => {
     const players = [player('a', [ans(0, 2000), ans(1, 500), undefined])];
     const seen: string[] = [];
-    for (let now = 0; now < 4 * (LIVE_TIME_MS + REVEAL_MS + STANDINGS_MS); now += 250) {
+    for (let now = 0; now < 4 * (LIVE_TIME_MS + REVEAL_MS); now += 250) {
       const p = livePhase(TOTAL, 0, players, now);
       const label = p.kind === 'final' ? 'final' : `${p.kind}${p.index}`;
       if (seen[seen.length - 1] !== label) seen.push(label);
     }
-    expect(seen).toEqual(['question0', 'reveal0', 'standings0', 'question1', 'reveal1', 'standings1', 'question2', 'reveal2', 'standings2', 'final']);
+    expect(seen).toEqual(['question0', 'reveal0', 'question1', 'reveal1', 'question2', 'reveal2', 'final']);
   });
 });
 
 describe('liveStandings', () => {
-  it('ranks the room, with previous ranks for movement', () => {
+  it('ranks the room by total points', () => {
     const players = [
       player('a', [ans(0, 1000, 150), ans(1, 1000, 0)]),
       player('b', [ans(1, 1000, 0), ans(0, 1000, 120)]),
@@ -133,12 +131,10 @@ describe('liveStandings', () => {
     ];
     const first = liveStandings(players, 0);
     expect(first.map((r) => [r.id, r.rank])).toEqual([['a', 1], ['c', 2], ['b', 3]]);
-    expect(first.every((r) => r.prevRank === r.rank)).toBe(true); // nothing before question 1
 
     const second = liveStandings(players, 1);
     expect(second.map((r) => [r.id, r.score, r.rank])).toEqual([['c', 200, 1], ['a', 150, 2], ['b', 120, 3]]);
-    expect(second.find((r) => r.id === 'c')).toMatchObject({ prevRank: 2, correct: 2 });
-    expect(second.find((r) => r.id === 'a')).toMatchObject({ prevRank: 1 });
+    expect(second.find((r) => r.id === 'c')).toMatchObject({ correct: 2 });
   });
 
   it('gives equal scores the same rank and lists them by name, then id', () => {

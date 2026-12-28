@@ -5,7 +5,6 @@ export const ROOM_PHASE: Record<RoomPhase, { label: string; tone: Tone }> = {
   lobby: { label: 'In the lobby', tone: 'blue' },
   question: { label: 'Question', tone: 'amber' },
   reveal: { label: 'Showing answer', tone: 'amber' },
-  standings: { label: 'Standings', tone: 'amber' },
   final: { label: 'Finished', tone: 'green' },
 };
 

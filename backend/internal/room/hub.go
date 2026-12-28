@@ -186,29 +186,14 @@ func (p *player) total(upTo int) (points, correct int) {
 	return points, correct
 }
 
-func (r *room) standings(upTo int) []Standing {
-	scores := func(upTo int) []Score {
-		var out []Score
-		for _, p := range r.active() {
-			pts, ok := p.total(upTo)
-			out = append(out, Score{ID: p.Code, Name: p.Name, Points: pts, Correct: ok})
-		}
-		return out
+// standings is the ranking over the whole game.
+func (r *room) standings() []Standing {
+	var scores []Score
+	for _, p := range r.active() {
+		pts, ok := p.total(len(r.questions) - 1)
+		scores = append(scores, Score{ID: p.Code, Name: p.Name, Points: pts, Correct: ok})
 	}
-	now := Rank(scores(upTo))
-	before := now
-	if upTo > 0 {
-		before = Rank(scores(upTo - 1))
-	}
-	for i := range now {
-		now[i].PrevRank = now[i].Rank
-		for _, b := range before {
-			if b.ID == now[i].ID {
-				now[i].PrevRank = b.Rank
-			}
-		}
-	}
-	return now
+	return Rank(scores)
 }
 
 func (r *room) info() Info {
@@ -264,14 +249,12 @@ func (r *room) snapshot(p *player, now time.Time) Snapshot {
 		}
 		s.Yours = append(s.Yours, y)
 	}
-	if r.phase == PhaseStandings || r.phase == PhaseFinal {
-		s.Standings = r.standings(idx)
-		if r.phase == PhaseFinal {
-			for _, st := range s.Standings {
-				if st.ID == p.Code {
-					c := Coins(st.Correct, st.Rank)
-					s.Coins = &c
-				}
+	if r.phase == PhaseFinal {
+		s.Standings = r.standings()
+		for _, st := range s.Standings {
+			if st.ID == p.Code {
+				c := Coins(st.Correct, st.Rank)
+				s.Coins = &c
 			}
 		}
 	}
@@ -361,8 +344,6 @@ func (h *Hub) advance(r *room, now time.Time) bool {
 		case PhaseQuestion:
 			r.enter(PhaseReveal, r.index, r.phaseEnd, RevealMs*time.Millisecond)
 		case PhaseReveal:
-			r.enter(PhaseStandings, r.index, r.phaseEnd, StandingsMs*time.Millisecond)
-		case PhaseStandings:
 			if r.index+1 < len(r.questions) {
 				r.enter(PhaseQuestion, r.index+1, r.phaseEnd, QuestionMs*time.Millisecond)
 			} else {
@@ -381,7 +362,7 @@ func (h *Hub) advance(r *room, now time.Time) bool {
 // owe records what a finished game pays each player who is still in it. The wallet is paid later, outside
 // the lock, by flush.
 func (h *Hub) owe(r *room) {
-	for _, st := range r.standings(len(r.questions) - 1) {
+	for _, st := range r.standings() {
 		var p *player
 		for _, q := range r.active() {
 			if q.Code == st.ID {

@@ -303,14 +303,13 @@ Transport is a **WebSocket** with small JSON messages, plus two REST calls to cr
 - **Questions:** 7 unless an admin has set another number (3 to 20; `total` in the snapshot), chosen by the server when the room opens, easy to hard, from the room's topic (else the active pool), topped up with general questions when it is short, with a shuffled choice order per question. **Never today's Daily Challenge questions**, as in duels. The snapshot carries the question's bank id, its content and the display `order` (indexes into its choices); the first choice is the right one, so a pick of `0` is correct.
 - **Phase clock** (all on the server's clock):
   1. `question` for **15 s** (`QUESTION_TIME_MS`), or less if **every** player has answered. A player who has dropped counts as not answered, so the question runs the full time unless they answer. A player who has left counts as answered.
-  2. `reveal` for **4 s**: the right answer, each player's own result, and how the room answered.
-  3. `standings` for **3.5 s**: the ranking after this question.
-  4. The next question, or `final` after the 7th standings.
-  Nobody can skip a reveal or standings: they belong to the whole room, so there is no "next" message.
+  2. `reveal` for **3 s**: the right answer, each player's own result, and how the room answered.
+  3. The next question, or `final` after the last reveal. The ranking is shown only there.
+  Nobody can skip a reveal: it belongs to the whole room, so there is no "next" message.
 - **Answering:** `answer {index, pick, clientMs}` for the **current** question only. Refused when the question is not the current one or is over (`too_late`), when `index` or `pick` is not valid (`bad_answer`: `pick` is `0`–`3`), or when the player already answered (`already_answered`); the first answer stands. A player who never answers scores 0 (a timeout).
 - **Scoring** (same as the app, `app/src/lib/scoring.ts`): a right answer is 100 points plus a speed bonus of up to 50, `round(50 * (15000 - ms) / 15000)`; a wrong answer or a timeout is 0. `ms` is **not trusted**: the phone reports `clientMs` (how long it showed the question), but the server uses `clamp(clientMs, serverElapsed − 1000, serverElapsed)`, where `serverElapsed` is how long after the question started the server received the answer, then clamps to `0..15000`. So a phone may claim up to 1 s of network delay but can never claim to have answered earlier than the server could have seen it.
 - **Hidden until the reveal:** during a question a snapshot says only **who has answered** (`players[].answered`), never what anyone picked. A player's own `points` for the current question are also withheld until the reveal. `standings` and `picks` are `null` outside their phases.
-- **Ranking:** by total points, highest first. Equal totals **share a rank** (1, 1, 3) and are listed by name, then player id, so every phone and the server agree. `prevRank` is the rank after the previous question (the same as `rank` after the first), for the up/down arrows.
+- **Ranking:** by total points, highest first. Equal totals **share a rank** (1, 1, 3) and are listed by name, then player id, so every phone and the server agree.
 - **Coins:** **5 per right answer, plus 25 for first place** (a tie for first pays the bonus to each). Sent to each player in their `final` snapshot as `coins`, and paid with the wallet's idempotency key **`room:<gameId>:<userId>`**, so a repeat can never pay twice. Do not key on the room code: codes are reused. Until the server wallet exists the app pays through `grantReward` with that same key.
 - **Leaving:** `leave` in the lobby removes the player, and **a host who leaves the lobby closes the room for everyone** (`closed`, `host_left`). `leave` mid-game removes the player from the standings and pays nothing; the others are not held up. If nobody is left, the room closes. After `final`, `leave` is only a disconnect.
 - **Closing:** a room closes when the host leaves the lobby (`host_left`), when staff close it (`admin`), when a lobby sits **30 minutes** with no activity, or **2 minutes after `final`** (`expired`). Everyone connected is sent `closed` and disconnected. A player who comes back to a closed room is sent `closed` again, so keep the reason for about 10 minutes.
@@ -349,7 +348,7 @@ type ServerMessage =
 type RoomErrorCode = 'room_not_found' | 'room_full' | 'room_started' | 'kicked'      // the server hangs up after these
                    | 'not_host' | 'need_players' | 'bad_answer' | 'already_answered' | 'too_late';   // the game goes on
 
-interface RoomInfo { code: string; hostName: string; players: number; maxPlayers: number; phase: 'lobby' | 'question' | 'reveal' | 'standings' | 'final' }
+interface RoomInfo { code: string; hostName: string; players: number; maxPlayers: number; phase: 'lobby' | 'question' | 'reveal' | 'final' }
 
 interface RoomSnapshot {
   type: 'state';
@@ -358,7 +357,7 @@ interface RoomSnapshot {
   you: string;                           // the receiving player's id
   hostId: string;
   maxPlayers: number;
-  phase: 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
+  phase: 'lobby' | 'question' | 'reveal' | 'final';
   index: number;                         // current question, 0-based. -1 in the lobby. The last question in `final`
   total: number;                         // questions in this game: 7 by default
   question: {
@@ -372,7 +371,7 @@ interface RoomSnapshot {
   serverNow: number;                     // the server's clock when this snapshot was made
   players: { id: string; name: string; host: boolean; connected: boolean; answered: boolean }[];
   yours: ({ pick: number | null; points: number | null } | null)[];   // the receiver's answers so far; null = no answer
-  standings: { id: string; name: string; score: number; correct: number; rank: number; prevRank: number }[] | null;   // standings and final
+  standings: { id: string; name: string; score: number; correct: number; rank: number }[] | null;   // final only
   picks: number[] | null;                // % of the room per choice. reveal only
   coins: number | null;                  // final only: what this game paid the receiver
 }
@@ -397,7 +396,7 @@ interface RoomSnapshot {
 interface AdminRoom {
   id: string; code: string;
   hostId: number; hostName: string | null;
-  phase: 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
+  phase: 'lobby' | 'question' | 'reveal' | 'final';
   index: number; total: number;          // index is -1 in the lobby
   players: number; maxPlayers: number;
   createdAt: string; startedAt: string | null;

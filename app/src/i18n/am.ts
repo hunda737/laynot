@@ -528,7 +528,6 @@ export const am: Record<StringKey, string> = {
   'live.answered': 'ከ{total} {n} መልሰዋል',
   'live.locked': 'መልስህ ተመዝግቧል። ሌሎቹን በመጠበቅ ላይ…',
   'live.roomAnswers': 'ክፍሉ እንዴት መለሰ',
-  'live.standings': 'ከጥያቄ {n} በኋላ ያለ ደረጃ',
   'live.final': 'የመጨረሻ ውጤት',
   'live.place': 'ከ{total} #{rank} ወጣህ',
   'live.again': 'እንደገና ተጫወት',

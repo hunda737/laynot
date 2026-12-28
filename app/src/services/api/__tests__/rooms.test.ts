@@ -7,7 +7,6 @@ import {
   liveCoins,
   LOBBY_IDLE_MS,
   REVEAL_MS,
-  STANDINGS_MS,
 } from '@/lib/live';
 import { seeded } from '@/lib/rng';
 import { scoreAnswer } from '@/lib/scoring';
@@ -20,7 +19,7 @@ jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual(
 const HOST: Who = { id: 'host-1', name: 'Hana' };
 const GUEST: Who = { id: 'guest-1', name: 'Abel' };
 const T0 = 1_800_000_000_000;
-const ROUND = LIVE_TIME_MS + REVEAL_MS + STANDINGS_MS;
+const ROUND = LIVE_TIME_MS + REVEAL_MS;
 
 function setup(over: ConstructorParameters<typeof FakeRoomServer>[0] = {}) {
   const clock = { t: T0 };
@@ -310,18 +309,18 @@ describe('a game', () => {
     expect(guest.snap.endsAtServer! - guest.snap.startedAtServer).toBe(REVEAL_MS);
   });
 
-  it('plays reveal, standings and the next question on the server clock, in order', async () => {
+  it('plays the reveal and the next question on the server clock, in order', async () => {
     const { host, guest, step } = await startedGame();
     const seen: string[] = [];
     for (let waited = 0; waited < 2 * ROUND + 1000; waited += 250) {
       const s = guest.snap;
       const label = `${s.phase}${s.index}`;
       if (seen[seen.length - 1] !== label) seen.push(label);
-      if (s.phase === 'standings') expect(s.endsAtServer! - s.startedAtServer).toBe(STANDINGS_MS);
+      expect(s.standings).toBeNull(); // the ranking waits for the final
       if (s.phase !== 'final') expect(s.endsAtServer!).toBeGreaterThan(s.serverNow - 1);
       step(250);
     }
-    expect(seen.slice(0, 7)).toEqual(['question0', 'reveal0', 'standings0', 'question1', 'reveal1', 'standings1', 'question2']);
+    expect(seen.slice(0, 5)).toEqual(['question0', 'reveal0', 'question1', 'reveal1', 'question2']);
     expect(host.snap.index).toBe(guest.snap.index);
   });
 

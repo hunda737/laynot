@@ -76,7 +76,7 @@ node --import ./server/src/register.js app/scripts/export-questions.mjs
 
 This rewrites `seed/questions.json`. The server no longer mirrors the app's daily picker, so there is nothing else to keep in step. Then run `seed` again, adding `--overwrite` to replace existing questions' content. Once editors work in the admin API, the database becomes the source of truth instead.
 
-A release only runs migrations, so questions added to the bank later reach a live database through one (`0016_pictures` does this for Flags and Capital Cities).
+A release only runs migrations, so questions added to the bank later reach a live database through one (`0016_pictures` and `0017_more_flags_capitals` do this for Flags and Capital Cities).
 
 ## Tests
 
@@ -358,7 +358,7 @@ Every step is in `duel_events` (`created`, `joined`, `played`, `claimed`, `voide
 
 ### Live rooms 🔒
 
-Up to 50 players answer the same questions at once: 7, or what an admin has set. A room lives **in memory** (a `room.Hub`), so a restart ends every game; only staff actions are kept, in `room_events`. A phase clock drives the game (15 s question, 4 s reveal, 3.5 s standings), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
+Up to 50 players answer the same questions at once: 7, or what an admin has set. A room lives **in memory** (a `room.Hub`), so a restart ends every game; only staff actions are kept, in `room_events`. A phase clock drives the game (15 s question, 3 s reveal, and the ranking once at the end), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -383,7 +383,7 @@ Messages from the player: `start` (host, needs 2 players), `answer {index, pick,
 
 - **Players are named by their referral code**, never their user id; a name is the player's display name, or the one sent in `join`, or "Player".
 - **Scoring uses the server's clock.** `clientMs` is only believed within 1 s of what the server measured, and never as slower than the server saw. A right answer is worth 100 + `round(50 * (15000 - ms) / 15000)`, the same as duels (`internal/scoring`).
-- **Privacy:** during a question others see only *who has answered*. Picks, percentages and your own points appear at the reveal; standings after it.
+- **Privacy:** during a question others see only *who has answered*. Picks, percentages and your own points appear at the reveal; the ranking only at the end.
 - A question ends early once every connected player has answered; a dropped player holds it open until time runs out. Players who left don't count and aren't paid.
 - **Coins at the final:** 5 per correct answer, plus 25 for first place (a tie pays everyone). Paid once per player through the wallet (ledger kind `room`, request id `room:<gameId>:<userId>`). A failed payment is retried on the next tick, so it is paid late, not lost.
 - A lobby with no activity for 30 minutes closes; a finished room closes 2 minutes after the final. When the host leaves a lobby the room closes; if everyone leaves a started game it closes; a guest leaving mid-game just stops counting.

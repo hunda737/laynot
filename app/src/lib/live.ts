@@ -15,8 +15,7 @@ import { QUESTION_TIME_MS, scoreAnswer } from './scoring';
  */
 export const LIVE_SIZE = 7;
 export const LIVE_TIME_MS = QUESTION_TIME_MS;
-export const REVEAL_MS = 4000;
-export const STANDINGS_MS = 3500;
+export const REVEAL_MS = 3000;
 export const LIVE_COINS_PER_CORRECT = 5;
 export const LIVE_WIN_BONUS = 25;
 
@@ -141,13 +140,13 @@ export interface PlayerAnswers {
 }
 
 export type LivePhase =
-  | { kind: 'question' | 'reveal' | 'standings'; index: number; start: number; end: number }
+  | { kind: 'question' | 'reveal'; index: number; start: number; end: number }
   | { kind: 'final'; start: number };
 
 /**
  * Where the game is at `now`, worked out from the start time and the answers received so far.
- * A question ends when every player has answered or time runs out; the reveal and the standings
- * then show for a fixed time each. Nobody can skip them: they belong to the whole room.
+ * A question ends when every player has answered or time runs out; the reveal
+ * then shows for a fixed time. Nobody can skip it: it belongs to the whole room. The ranking comes once, at the end.
  */
 export function livePhase(total: number, startAt: number, players: readonly PlayerAnswers[], now: number): LivePhase {
   let t = startAt;
@@ -157,9 +156,7 @@ export function livePhase(total: number, startAt: number, players: readonly Play
     if (now < qEnd) return { kind: 'question', index: i, start: t, end: qEnd };
     const rEnd = qEnd + REVEAL_MS;
     if (now < rEnd) return { kind: 'reveal', index: i, start: qEnd, end: rEnd };
-    const sEnd = rEnd + STANDINGS_MS;
-    if (now < sEnd) return { kind: 'standings', index: i, start: rEnd, end: sEnd };
-    t = sEnd;
+    t = rEnd;
   }
   return { kind: 'final', start: t };
 }
@@ -171,14 +168,10 @@ export interface RoomStanding {
   score: number;
   correct: number;
   rank: number;
-  /** Rank after the previous question, to show who moved up. */
-  prevRank: number;
 }
 
-type Scored = Omit<RoomStanding, 'prevRank'>;
-
 /** Equal scores share a rank; ties are listed by name, then id, so every phone and the server agree. */
-function rankRows(rows: Omit<Scored, 'rank'>[]): Scored[] {
+function rankRows(rows: Omit<RoomStanding, 'rank'>[]): RoomStanding[] {
   const sorted = [...rows].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   let rank = 0;
   return sorted.map((r, i) => {
@@ -187,7 +180,8 @@ function rankRows(rows: Omit<Scored, 'rank'>[]): Scored[] {
   });
 }
 
-function scoresAfter(players: readonly PlayerAnswers[], upTo: number): Scored[] {
+/** The room's ranking after question `upTo` (0-based). */
+export function liveStandings(players: readonly PlayerAnswers[], upTo: number): RoomStanding[] {
   return rankRows(
     players.map((p) => {
       const played = p.answers.slice(0, upTo + 1);
@@ -199,13 +193,6 @@ function scoresAfter(players: readonly PlayerAnswers[], upTo: number): Scored[] 
       };
     }),
   );
-}
-
-/** Standings after question `upTo` (0-based), with each player's previous rank. */
-export function liveStandings(players: readonly PlayerAnswers[], upTo: number): RoomStanding[] {
-  const now = scoresAfter(players, upTo);
-  const before = upTo > 0 ? scoresAfter(players, upTo - 1) : now;
-  return now.map((r) => ({ ...r, prevRank: before.find((b) => b.id === r.id)?.rank ?? r.rank }));
 }
 
 /** Share of the room who picked each choice (percent, indexes into the question's choices), for the reveal bars. */

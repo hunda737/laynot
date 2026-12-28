@@ -637,7 +637,7 @@ export interface AdminDuelList {
 // Not served by the backend yet. The shapes are the contract in docs/social-api-contract.md §4.
 
 /** The room's stage, as the players see it. */
-export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
+export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'final';
 
 /** An open Live Room. `id` is unique per game: room codes are reused after a room closes, so never key on `code`. */
 export interface AdminRoom {

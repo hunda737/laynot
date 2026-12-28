@@ -579,7 +579,7 @@ export class FakeRoomServer {
     }
 
     const answers = this.answersOf(visible);
-    const standings = kind === 'standings' || kind === 'final' ? liveStandings(answers, index) : null;
+    const standings = kind === 'final' ? liveStandings(answers, index) : null;
     const me = standings?.find((r) => r.id === memberId);
 
     return {

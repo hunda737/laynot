@@ -27,9 +27,9 @@ export const DESIGNS: Record<DesignId, Design> = {
 };
 
 /** The order designs appear in Settings. */
-export const DESIGN_ORDER: DesignId[] = ['sketch', 'classic'];
+export const DESIGN_ORDER: DesignId[] = ['classic', 'sketch'];
 
-export const DEFAULT_DESIGN: DesignId = 'sketch';
+export const DEFAULT_DESIGN: DesignId = 'classic';
 
 /** The design the player picked. An id that no longer exists (a removed design) falls back to the default. */
 export function useDesign(): Design {

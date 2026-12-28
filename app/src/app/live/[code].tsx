@@ -15,7 +15,7 @@ import { useRoom, type RoomHandle } from '@/hooks/useRoom';
 import { useRoomOptions } from '@/hooks/useRoomOptions';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
-import { myMarks, myStanding, topRows, type GoneReason } from '@/lib/roomClient';
+import { myMarks, myStanding, type GoneReason } from '@/lib/roomClient';
 import { getApi, useIsLive, type RoomPlayerView, type RoomStandingRow, type RoomTopic } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { roomLink, shareMessage } from '@/services/share';
@@ -46,7 +46,7 @@ function Game({ code }: { code: string }) {
   // Zero until the final results appear, so the score counts up on the last screen.
   const shownScore = useCountUp(me?.score ?? 0, 900);
 
-  const inGame = s?.phase === 'question' || s?.phase === 'reveal' || s?.phase === 'standings';
+  const inGame = s?.phase === 'question' || s?.phase === 'reveal';
   const hostInLobby = s?.phase === 'lobby' && room.isHost;
   const needsConfirm = inGame || hostInLobby;
   usePreventRemove(needsConfirm && !leaving, () => setDialog({ kind: hostInLobby ? 'close' : 'leave' }));
@@ -222,7 +222,7 @@ function Game({ code }: { code: string }) {
             </HeroCard>
           </PopIn>
         )}
-        <StandingsList key="final" rows={rows} you={s.you} showMoves={false} />
+        <StandingsList rows={rows} you={s.you} />
         <FadeInUp delay={300} style={{ gap: space.md }}>
           <PlayAgain onBefore={room.leave} maxPlayers={s.maxPlayers} topic={s.topic} />
           <Button label={t('live.leave')} kind="secondary" onPress={leaveNow} />
@@ -232,7 +232,7 @@ function Game({ code }: { code: string }) {
     );
   }
 
-  // ---------- Question / reveal / standings ----------
+  // ---------- Question / reveal ----------
   const i = s.index;
   const pq = s.question ? playable(s.question) : null;
   if (!pq) {
@@ -272,7 +272,6 @@ function Game({ code }: { code: string }) {
       {t('live.title')} · {code} · {t('quiz.question', { n: i + 1, total: s.total })}
     </Txt>
   );
-  const phaseLength = (s.endsAtServer ?? s.startedAtServer) - s.startedAtServer;
 
   if (s.phase === 'question') {
     const picked = mine ? mine.pick : room.pendingPick;
@@ -337,38 +336,24 @@ function Game({ code }: { code: string }) {
     );
   }
 
-  if (s.phase === 'reveal') {
-    const log: AnswerLog = {
-      questionId: pq.question.id,
-      pick: mine?.pick ?? null,
-      mark: !mine || mine.pick === null ? 'timeout' : mine.pick === 0 ? 'correct' : 'wrong',
-      points: mine?.points ?? 0,
-    };
-    return (
-      <Screen edges={['top', 'bottom', 'left', 'right']}>
-        {header}
-        {banner}
-        {where}
-        <Countdown remaining={room.remaining} length={phaseLength} />
-        {/* Same key as in the question phase: after a timeout the answers stay put and only show the result. */}
-        <QuestionView key="question" pq={pq} revealed={log} onPick={() => {}} />
-        <RevealPanel pq={pq} revealed={log} badge={log.mark === 'correct' ? `+${log.points} ${t('common.pts')}` : undefined}>
-          <ChoiceBars question={pq.question} order={pq.order} pick={log.pick} pcts={s.picks ?? [0, 0, 0, 0]} title={t('live.roomAnswers')} bg={colors.bg} />
-        </RevealPanel>
-        {dialogEl}
-      </Screen>
-    );
-  }
-
-  // Standings
+  // Reveal
+  const log: AnswerLog = {
+    questionId: pq.question.id,
+    pick: mine?.pick ?? null,
+    mark: !mine || mine.pick === null ? 'timeout' : mine.pick === 0 ? 'correct' : 'wrong',
+    points: mine?.points ?? 0,
+  };
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
       {header}
       {banner}
-      <Txt variant="heading">{t('live.standings', { n: i + 1 })}</Txt>
-      <Countdown remaining={room.remaining} length={phaseLength} />
-      {/* Keyed by question, so the rows arrive again on every standings view. */}
-      <StandingsList key={i} rows={topRows(s.standings ?? [], s.you, TOP_ROWS)} you={s.you} showMoves={i > 0} />
+      {where}
+      <Countdown remaining={room.remaining} length={(s.endsAtServer ?? s.startedAtServer) - s.startedAtServer} />
+      {/* Same key as in the question phase: after a timeout the answers stay put and only show the result. */}
+      <QuestionView key="question" pq={pq} revealed={log} onPick={() => {}} />
+      <RevealPanel pq={pq} revealed={log} badge={log.mark === 'correct' ? `+${log.points} ${t('common.pts')}` : undefined}>
+        <ChoiceBars question={pq.question} order={pq.order} pick={log.pick} pcts={s.picks ?? [0, 0, 0, 0]} title={t('live.roomAnswers')} bg={colors.bg} />
+      </RevealPanel>
       {dialogEl}
     </Screen>
   );
@@ -376,10 +361,8 @@ function Game({ code }: { code: string }) {
 
 /** Faces shown while a question is answered. */
 const MAX_FACES = 18;
-/** Rows shown between questions, besides your own. The final lists everyone. */
-const TOP_ROWS = 10;
 
-/** The reveal and standings belong to the whole room, so nobody taps Next: a bar counts down to the next question. */
+/** The reveal belongs to the whole room, so nobody taps Next: a bar counts down to the next question. */
 function Countdown({ remaining, length }: { remaining: number; length: number }) {
   const { t } = useT();
   return (
@@ -492,12 +475,11 @@ function PlayerChip({ player, you, onKick }: { player: RoomPlayerView; you?: boo
   );
 }
 
-function StandingsList({ rows, you, showMoves }: { rows: RoomStandingRow[]; you: string; showMoves: boolean }) {
+function StandingsList({ rows, you }: { rows: RoomStandingRow[]; you: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: space.sm }}>
       {rows.map((r, index) => {
-        const moved = r.prevRank - r.rank;
         const isYou = r.id === you;
         const medal = r.rank <= medals.length ? medals[r.rank - 1] : undefined;
         return (
@@ -515,7 +497,6 @@ function StandingsList({ rows, you, showMoves }: { rows: RoomStandingRow[]; you:
             <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
               {r.name}
             </Txt>
-            {showMoves && moved !== 0 && <Icon name={moved > 0 ? 'caret-up' : 'caret-down'} size={16} color={moved > 0 ? colors.success : colors.danger} />}
             <Txt variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>
               {r.score}
             </Txt>

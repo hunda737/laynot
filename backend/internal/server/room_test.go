@@ -292,7 +292,7 @@ func TestRoomFullGameOverWebSockets(t *testing.T) {
 	hs.send(map[string]any{"type": "start"})
 
 	// Seven questions. The guest answers first, the host second, both straight away so the question
-	// ends early; then the clock is moved past the reveal and standings.
+	// ends early; then the clock is moved past the reveal.
 	for q := 0; q < 7; q++ {
 		st := hs.state("a question", phaseIs("question", q))
 		if st["question"] == nil || st["endsAtServer"] == nil {
