@@ -68,7 +68,7 @@ The Node server needs Node 24, or 22.22 or newer in the 22 line. Only one copy o
 - [ ] `curl https://APP_DOMAIN/v1/categories` answers `401` with JSON, not an HTML page
 - [ ] `curl -X POST https://APP_DOMAIN/v1/internal/telegram/contact` answers `404`
 - [ ] Open the Mini App from the bot: you are signed in without a form
-- [ ] Set the portal password (below), then sign in to the admin portal with it
+- [ ] Sign in to the admin portal. On the first release only, set the password first (below); updates keep it
 - [ ] Fill and approve at least 7 days of the Daily Challenge (see [the launch checklist](../docs/launch-checklist.md)), then check:
 
   ```sh
