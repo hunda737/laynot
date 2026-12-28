@@ -7,7 +7,7 @@ Things the admin portal would like from the API but can't get today. `backend/` 
 | Gap | What the portal does instead |
 | --- | --- |
 | **No names behind user ids.** Revisions, reports and `createdBy`/`updatedBy`/`reviewedBy` carry only ids, and only admins can call `/v1/admin/users`. | Shows `User #id` everywhere. |
-| **No dashboard endpoint.** No counts by category or difficulty and no daily play numbers over time. (Per-question answer stats now come with the question detail, and **Pool health** shows what is running out.) | No dashboard screen. |
+| **The dashboard's numbers are small.** `GET /v1/admin/dashboard` has player counts, what is waiting for staff and a week of Daily Challenge plays. There are no longer trends, no Topic Play or mini-game numbers, and no question counts by category or difficulty. | The **Dashboard** shows today and the last 7 days only. |
 | **No list of flagged Daily Challenge attempts.** The server records `daily_attempts.flagged` but no endpoint returns it. | No review screen for flagged attempts. |
 | **No bulk status changes and no question deletion.** | Submit, approve and retire work on one question at a time. Retiring a question is how you remove it. New questions can be added in bulk with **Import CSV** (drafts only). |
 | **No daily leaderboard screen.** Prizes and sponsors now exist (see the **Prizes** and **Sponsors** screens), and the weekly board shows who is prize-eligible. The daily board (`GET /v1/daily/leaderboard`) is player-facing and has no portal screen. | The portal's **Leaderboard** screen shows the weekly board only. |

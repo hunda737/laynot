@@ -12,7 +12,7 @@ const RESEND_SECONDS = 60;
 
 /** Only follow same-site paths, so a crafted ?next= can't send someone elsewhere. */
 export function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/questions';
+  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/dashboard';
 }
 
 export function LoginPage() {

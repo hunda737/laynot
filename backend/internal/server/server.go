@@ -11,6 +11,7 @@ import (
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/broadcast"
 	"laynot/backend/internal/config"
+	"laynot/backend/internal/dashboard"
 	"laynot/backend/internal/duel"
 	"laynot/backend/internal/httpx"
 	"laynot/backend/internal/minigame"
@@ -38,6 +39,7 @@ type Deps struct {
 	Rooms     *room.Hub
 	Alerts    *staffalert.Service
 	Broadcast *broadcast.Service
+	Dashboard *dashboard.Service
 	Tokens    *auth.Tokens
 }
 
@@ -62,6 +64,7 @@ func NewDeps(pool *pgxpool.Pool, cfg *config.Config, codes auth.CodeSender) *Dep
 		Rooms:     room.NewHub(room.NewDeps(pool, q, w)),
 		Alerts:    staffalert.NewService(pool, q, alerts, cfg.AdminTelegramIDs, cfg.DailyTZ),
 		Broadcast: broadcast.NewService(pool),
+		Dashboard: dashboard.NewService(pool, cfg.DailyTZ),
 		Tokens:    tokens,
 	}
 }
@@ -87,6 +90,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	room.NewHandlers(d.Rooms, d.authenticate, cfg.CORSOrigins, pool, d.Questions).Mount(mux, requireUser, requireEditor, requireAdmin)
 
 	broadcast.NewHandlers(d.Broadcast, cfg.BotAPISecret).Mount(mux, requireUser, requireAdmin)
+
+	d.Dashboard.Mount(mux, requireUser, requireEditor)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -126,6 +131,7 @@ func (d *Deps) SetClock(now func() time.Time) {
 	d.Rooms.SetClock(now)
 	d.Alerts.SetClock(now)
 	d.Broadcast.SetClock(now)
+	d.Dashboard.SetClock(now)
 	d.Tokens.SetClock(now)
 }
 

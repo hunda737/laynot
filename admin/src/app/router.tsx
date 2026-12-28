@@ -3,6 +3,7 @@ import { LoginPage } from '@/auth/LoginPage';
 import { RequireRole } from '@/auth/RequireRole';
 import { BroadcastsPage } from '@/features/broadcasts/BroadcastsPage';
 import { DailyPage } from '@/features/daily/DailyPage';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { LeaderboardPage } from '@/features/leaderboard/LeaderboardPage';
 import { DuelDetailPage } from '@/features/duels/DuelDetailPage';
 import { DuelsPage } from '@/features/duels/DuelsPage';
@@ -33,7 +34,8 @@ export const routes = [
       </RequireRole>
     ),
     children: [
-      { index: true, element: <Navigate to="/questions" replace /> },
+      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { path: '/dashboard', element: <DashboardPage /> },
       { path: '/questions', element: <QuestionsPage /> },
       { path: '/questions/new', element: <QuestionEditor /> },
       { path: '/questions/:id', element: <QuestionPage /> },
@@ -71,7 +73,7 @@ export const routes = [
           </RequireRole>
         ),
       },
-      { path: '*', element: <Navigate to="/questions" replace /> },
+      { path: '*', element: <Navigate to="/dashboard" replace /> },
     ],
   },
 ];

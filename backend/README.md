@@ -226,6 +226,7 @@ All the numbers above are starting values to tune with real data. They are const
 | GET | `/v1/admin/daily/{day}/candidates?level=&category=&q=&page=` | The picker: the daily reserve that could go in the day, 30 a page, never-used first. Each has `released` and `playersSeen`; the response adds `total`, `counts` by level and `pending` (reserved but not published yet) |
 | GET | `/v1/admin/settings` | `{dailyCount, minDailyCount, maxDailyCount}` |
 | PUT | `/v1/admin/settings` | Admin only. `{dailyCount}` |
+| GET | `/v1/admin/dashboard` | The portal's first page: players (total, new and active today; staff left out), what is waiting (questions in review, open reports, prizes claimed but not paid) and Daily Challenges finished on each of the last 7 days |
 | GET | `/v1/admin/pool/health` | Runway by category and level, and the daily reserve (see above) |
 | GET | `/v1/admin/users?q=` | Admin only. Search by name, phone, id or Telegram id or username |
 | PATCH | `/v1/admin/users/{id}` | Admin only. `{role, status: active\|banned}` |

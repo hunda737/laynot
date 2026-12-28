@@ -741,3 +741,11 @@ export interface LiveRoomSettings {
   minPlayers: number;
   maxAllowed: number;
 }
+
+/** The first page's numbers. Players are active accounts with the player role: staff are left out. */
+export interface DashboardSummary {
+  players: { total: number; newToday: number; activeToday: number };
+  todo: { inReview: number; openReports: number; prizesClaimed: number };
+  /** Daily Challenges finished per day: the last seven days, today last. */
+  daily: { day: string; finished: number }[];
+}

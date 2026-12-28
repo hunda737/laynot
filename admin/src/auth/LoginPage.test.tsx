@@ -191,9 +191,9 @@ function renderGuarded(route: string, role: 'editor' | 'admin' = 'editor') {
 describe('safeNext', () => {
   it('only follows paths inside the portal', () => {
     expect(safeNext('/reports?status=open')).toBe('/reports?status=open');
-    expect(safeNext(null)).toBe('/questions');
-    expect(safeNext('https://evil.example')).toBe('/questions');
-    expect(safeNext('//evil.example')).toBe('/questions');
-    expect(safeNext('/login')).toBe('/questions');
+    expect(safeNext(null)).toBe('/dashboard');
+    expect(safeNext('https://evil.example')).toBe('/dashboard');
+    expect(safeNext('//evil.example')).toBe('/dashboard');
+    expect(safeNext('/login')).toBe('/dashboard');
   });
 });
