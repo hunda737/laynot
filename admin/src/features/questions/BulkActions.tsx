@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { bulkQuestions } from '@/api/questions';
 import type { BulkAction, BulkResult, QuestionListItem } from '@/api/types';
@@ -23,7 +24,7 @@ const ACTIONS: { action: BulkAction; label: string; done: string; effect: string
 const count = (n: number) => `${n} question${n === 1 ? '' : 's'}`;
 
 /** The bar above the list: what can be done to the ticked questions, and what couldn't be done last time. */
-export function BulkActions({ questions, onClear }: { questions: QuestionListItem[]; onClear: () => void }) {
+export function BulkActions({ questions, onClear, extra }: { questions: QuestionListItem[]; onClear: () => void; /** Shown in place of "Add to live pool". */ extra?: ReactNode }) {
   const me = useCurrentUser();
   const qc = useQueryClient();
   const toast = useToast();
@@ -86,9 +87,11 @@ export function BulkActions({ questions, onClear }: { questions: QuestionListIte
               {a.label} ({a.ids.length})
             </Button>
           ))}
-          <Button size="sm" onClick={() => setPooling(questions.map((q) => q.id))}>
-            Add to live pool
-          </Button>
+          {extra ?? (
+            <Button size="sm" onClick={() => setPooling(questions.map((q) => q.id))}>
+              Add to live pool
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={onClear}>
             Clear selection
           </Button>

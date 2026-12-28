@@ -296,7 +296,7 @@ Transport is a **WebSocket** with small JSON messages, plus two REST calls to cr
 - **Lobby:** the host creates the room and is its first player. Anyone with the code can join until the host starts. The host can **remove** a player (`kick`, lobby only). A removed player cannot rejoin that room (`kicked`).
 - **Start:** host only (`not_host`), from the lobby. The server freezes who is playing. After the start, a **new** player is refused (`room_started`); a player who was already in **resumes** (see Resume).
 - **Who opens a room:** admins only, unless a staff setting opens it to everyone. An admin also chooses the size (up to the setting's largest) and the topic: a named question pool or a category.
-- **Questions:** 7, chosen by the server when the room opens, easy to hard, from the room's topic (else the active pool), topped up with general questions when it is short, with a shuffled choice order per question. **Never today's Daily Challenge questions**, as in duels. The snapshot carries the question's bank id, its content and the display `order` (indexes into its choices); the first choice is the right one, so a pick of `0` is correct.
+- **Questions:** 7 unless an admin has set another number (3 to 20; `total` in the snapshot), chosen by the server when the room opens, easy to hard, from the room's topic (else the active pool), topped up with general questions when it is short, with a shuffled choice order per question. **Never today's Daily Challenge questions**, as in duels. The snapshot carries the question's bank id, its content and the display `order` (indexes into its choices); the first choice is the right one, so a pick of `0` is correct.
 - **Phase clock** (all on the server's clock):
   1. `question` for **15 s** (`QUESTION_TIME_MS`), or less if **every** player has answered. A player who has dropped counts as not answered, so the question runs the full time unless they answer. A player who has left counts as answered.
   2. `reveal` for **4 s**: the right answer, each player's own result, and how the room answered.
@@ -356,7 +356,7 @@ interface RoomSnapshot {
   maxPlayers: number;
   phase: 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
   index: number;                         // current question, 0-based. -1 in the lobby. The last question in `final`
-  total: number;                         // 7
+  total: number;                         // questions in this game: 7 by default
   question: {
     id: string; order: number[];
     category: string; difficulty: 'easy' | 'medium' | 'hard';
@@ -414,7 +414,7 @@ The portal polls these (5 s for the list, 3 s for one room) rather than using th
 - The game id is `<code>-<base36 start time>`; the staff `{id}` is that game id. A code may be reused once its room has closed, as a new game.
 - The first socket message must be `join {token}` (optionally `name`, used only if the player has no display name), within 10 s. Extra socket errors: `unauthorized`, `bad_message`. `GET /v1/rooms/{code}` answers `409 kicked` for a player removed from that room, and `409 full` / `started` are not applied to players already in the room.
 - A player may host 3 rooms at once (`409 room_limit`). If no code is free: `503 no_codes`.
-- Questions: the room's topic first, then the practice pool (never Daily-reserved), 2 easy, 3 medium, 2 hard. A question in a live pool appears in live rooms only. Staff manage pools and the two room settings under `/v1/admin/live-pools` and `/v1/admin/live-rooms/settings` (see `backend/README.md`).
+- Questions: the room's topic first, then the practice pool (never Daily-reserved), 30% easy, 40% medium, 30% hard (2, 3 and 2 of 7). A question in a live pool appears in live rooms only. Staff manage pools and the three room settings under `/v1/admin/live-pools` and `/v1/admin/live-rooms/settings` (see `backend/README.md`).
 - Phase clock: tick every 250 ms; a late tick does not stretch the game (each phase starts when the previous one was due to end). A question ends at once when every **connected** player has answered. Players who left don't count.
 - `clientMs` is clamped to within 1000 ms of the server's own measure and never above it. Points are `scoring.Points`, shared with duels.
 - Coins at the final: 5 per correct answer plus 25 to everyone tied for first, paid once per player (ledger kind `room`, request id `room:<gameId>:<userId>`). A failed payment is retried every tick. Closing by staff pays nothing.

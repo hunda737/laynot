@@ -316,10 +316,21 @@ func sortErrors(errs []RowError) []RowError {
 }
 
 // Import checks a CSV upload and, unless dryRun is set or anything is wrong, creates every row as a
-// draft in one transaction. The returned report says what happened; an error means a server fault.
-func (s *Service) Import(ctx context.Context, actor auth.Principal, data io.Reader, dryRun bool) (*ImportReport, error) {
+// draft in one transaction, in the live pool poolID unless that is 0. The returned report says what
+// happened; an error means a server fault or an unknown pool.
+func (s *Service) Import(ctx context.Context, actor auth.Principal, data io.Reader, dryRun bool, poolID int64) (*ImportReport, error) {
 	rows, errs := ParseCSV(data)
+	if poolID != 0 {
+		if _, err := s.Pool(ctx, poolID); err != nil {
+			return nil, err
+		}
+	}
 	rep := &ImportReport{Rows: len(rows) + countRowErrors(errs), DryRun: dryRun}
+	for _, r := range rows {
+		if poolID != 0 && r.Daily {
+			errs = append(errs, RowError{r.Row, "daily must be no: these questions are for a live pool"})
+		}
+	}
 
 	if dryRun {
 		more, err := checkRows(ctx, s.pool, rows)
@@ -342,8 +353,17 @@ func (s *Service) Import(ctx context.Context, actor auth.Principal, data io.Read
 		if errs = append(errs, more...); len(errs) > 0 {
 			return nil
 		}
+		if poolID != 0 {
+			if _, err := lockPool(ctx, tx, poolID); err != nil {
+				return err
+			}
+		}
 		for _, r := range rows {
-			if _, err := insertDraft(ctx, tx, actor, r.Content, "csv import"); err != nil {
+			q, err := insertDraft(ctx, tx, actor, r.Content, "csv import")
+			if err == nil && poolID != 0 {
+				err = s.putInPool(ctx, tx, actor, poolID, q.ID)
+			}
+			if err != nil {
 				return fmt.Errorf("row %d: %w", r.Row, err)
 			}
 		}

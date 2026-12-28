@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { MAX_BULK } from '@/api/types';
-import type { Difficulty, QuestionList, QuestionListItem, QuestionListParams } from '@/api/types';
-import { Badge, DifficultyBadge, StatusBadge } from '@/components/Badge';
+import type { Difficulty, QuestionList, QuestionListItem, QuestionListParams, QuestionStatus } from '@/api/types';
+import { Badge, DifficultyBadge, STATUS_LABEL, StatusBadge } from '@/components/Badge';
 import { DataTable } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
 import { EmptyState, ErrorBanner } from '@/components/feedback';
@@ -18,31 +18,33 @@ interface Props {
   load: (params: QuestionListParams) => Promise<QuestionList>;
   /** Questions that are shown but can't be ticked, such as ones already added. */
   blocked?: (q: QuestionListItem) => string | null;
-  /** Buttons for the ticked questions. `done` clears the ticks. */
-  actions: (ids: string[], done: () => void) => ReactNode;
+  /** Offer a filter by state, for a list that isn't one state already. */
+  byState?: boolean;
+  /** What can be done to the ticked questions, shown above the list. `done` clears the ticks. */
+  actions: (questions: QuestionListItem[], done: () => void) => ReactNode;
   emptyTitle: string;
   emptyText: string;
 }
 
 /** A searchable, filterable list of questions that several can be ticked in. */
-export function PoolQuestions({ queryKey, load, blocked, actions, emptyTitle, emptyText }: Props) {
+export function PoolQuestions({ queryKey, load, blocked, byState, actions, emptyTitle, emptyText }: Props) {
   const categories = useCategories();
-  const [filters, setFilters] = useState<{ q: string; category: string; difficulty: Difficulty | ''; page: number }>({ q: '', category: '', difficulty: '', page: 1 });
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [filters, setFilters] = useState<{ q: string; category: string; difficulty: Difficulty | ''; status?: QuestionStatus | ''; page: number }>({ q: '', category: '', difficulty: '', page: 1 });
+  const [picked, setPicked] = useState<ReadonlyMap<string, QuestionListItem>>(new Map());
   /** A different filter starts the ticks over, so nothing out of sight gets changed. */
   const filter = (changes: Partial<typeof filters>) => {
     setFilters((f) => ({ ...f, page: 1, ...changes }));
-    if (!('page' in changes)) setPicked(new Set());
+    if (!('page' in changes)) setPicked(new Map());
   };
   const [search, setSearch] = useDebouncedSearch(filters.q, (q) => filter({ q }));
   const list = useQuery({ queryKey: [...queryKey, filters], queryFn: () => load(filters), placeholderData: (prev) => prev });
   const rows = list.data?.questions;
 
   const select = (questions: QuestionListItem[], on: boolean) => {
-    const next = new Set(picked);
+    const next = new Map(picked);
     for (const q of questions) {
       if (!on) next.delete(q.id);
-      else if (next.size < MAX_BULK && !blocked?.(q)) next.add(q.id);
+      else if (next.size < MAX_BULK && !blocked?.(q)) next.set(q.id, q);
     }
     setPicked(next);
   };
@@ -94,7 +96,7 @@ export function PoolQuestions({ queryKey, load, blocked, actions, emptyTitle, em
 
   return (
     <div>
-      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className={`mb-3 grid grid-cols-1 gap-3 ${byState ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
         <Input label="Search" type="search" placeholder="Question text or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select label="Category" value={filters.category} onChange={(e) => filter({ category: e.target.value })}>
           <option value="">All categories</option>
@@ -110,13 +112,18 @@ export function PoolQuestions({ queryKey, load, blocked, actions, emptyTitle, em
           <option value="medium">Medium</option>
           <option value="hard">Hard</option>
         </Select>
+        {byState && (
+          <Select label="State" value={filters.status ?? ''} onChange={(e) => filter({ status: e.target.value as QuestionStatus | '' })}>
+            <option value="">All states</option>
+            {(Object.keys(STATUS_LABEL) as QuestionStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </Select>
+        )}
       </div>
-      {picked.size > 0 && (
-        <div role="region" aria-label="Selected questions" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-          <span className="mr-2 text-sm font-medium text-slate-900">{picked.size} selected</span>
-          {actions([...picked], () => setPicked(new Set()))}
-        </div>
-      )}
+      {actions([...picked.values()], () => setPicked(new Map()))}
       {list.isError && !list.data ? (
         <ErrorBanner error={list.error} onRetry={() => void list.refetch()} title="Couldn't load questions" />
       ) : (

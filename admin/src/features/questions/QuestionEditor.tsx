@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { FieldPath } from 'react-hook-form';
-import { Link, useBlocker, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
+import { listPools } from '@/api/livePools';
 import { createQuestion, getQuestion, updateQuestion } from '@/api/questions';
 import type { Question } from '@/api/types';
 import { useCurrentUser } from '@/auth/AuthProvider';
@@ -70,6 +71,10 @@ export function QuestionEditor({ question }: { question?: Question }) {
 
   const [baseline, setBaseline] = useState<Question | undefined>(question);
   const [saving, setSaving] = useState(false);
+  // A new question can be written for one live pool, which keeps it out of every other game.
+  const askedPool = Number(useSearchParams()[0].get('pool')) || null;
+  const pools = useQuery({ queryKey: ['live-pools'], queryFn: listPools, enabled: !question });
+  const [poolId, setPoolId] = useState<number | null>(question ? null : askedPool);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [conflict, setConflict] = useState(false);
   const allowLeave = useRef(false);
@@ -81,7 +86,7 @@ export function QuestionEditor({ question }: { question?: Question }) {
     defaultValues: question ? toFormValues(question) : EMPTY_FORM,
     mode: 'onTouched',
   });
-  const { register, handleSubmit, reset, setError, control, formState } = form;
+  const { register, handleSubmit, reset, setError, setValue, control, formState } = form;
   const errors = formState.errors;
   const values = useWatch({ control }) as QuestionFormValues;
 
@@ -149,7 +154,7 @@ export function QuestionEditor({ question }: { question?: Question }) {
       setSaving(true);
       setFormErrors([]);
       try {
-        const created = await createQuestion(content);
+        const created = await createQuestion(content, poolId ?? undefined);
         toast.success(`${created.id} created as a draft`);
         invalidateQuestions(qc, created.id);
         leaveTo(`/questions/${created.id}?created=1`);
@@ -232,13 +237,29 @@ export function QuestionEditor({ question }: { question?: Question }) {
     return <ErrorBanner error={categories.error} onRetry={() => void categories.refetch()} title="Couldn't load categories" />;
   }
 
+  if (askedPool && !question) {
+    if (pools.isPending) return <Skeleton className="mx-auto h-64 w-full max-w-5xl" />;
+    // Never fall back to a general question when a live one was asked for.
+    if (pools.isError) return <ErrorBanner error={pools.error} onRetry={() => void pools.refetch()} title="Couldn't load the live pools" />;
+    if (!pools.data.some((p) => p.id === askedPool)) {
+      return (
+        <Notice tone="warning" title="That live pool no longer exists">
+          <Link to="/live-pools" className="text-indigo-700 hover:underline">
+            Back to the pools
+          </Link>
+        </Notice>
+      );
+    }
+  }
+  const pool = pools.data?.find((p) => p.id === poolId);
+
   return (
     <form onSubmit={(e) => void handleSubmit(onValid)(e)} noValidate className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         title={title}
         subtitle={baseline ? `Version ${baseline.version} · ${categoryName(categories.data, baseline.category)}` : 'Saved as a draft. You can submit it for review afterwards.'}
       >
-        <Link to={baseline ? `/questions/${baseline.id}` : '/questions'}>
+        <Link to={baseline ? `/questions/${baseline.id}` : askedPool ? `/live-pools/${askedPool}` : '/questions'}>
           <Button>{readOnly ? 'Back' : 'Cancel'}</Button>
         </Link>
         {!readOnly && (
@@ -263,6 +284,26 @@ export function QuestionEditor({ question }: { question?: Question }) {
         </div>
       )}
 
+      {!baseline && !!pools.data?.length && (
+        <Select
+          label="Where it is used"
+          hint={pool ? 'Only in live rooms: never in Topic Play, practice, duels or the Daily Challenge.' : 'Choose a live pool to keep it for live rooms only.'}
+          value={poolId ?? ''}
+          onChange={(e) => {
+            setPoolId(Number(e.target.value) || null);
+            if (e.target.value) setValue('daily', false);
+          }}
+        >
+          <option value="">General question bank</option>
+          {pools.data.map((p) => (
+            <option key={p.id} value={p.id}>
+              Live pool: {p.name}
+              {p.active ? ' (active)' : ''}
+            </option>
+          ))}
+        </Select>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Select label="Category" disabled={readOnly} error={errors.category?.message} {...register('category')}>
           <option value="">Choose…</option>
@@ -280,7 +321,7 @@ export function QuestionEditor({ question }: { question?: Question }) {
         </Select>
         <div className="flex items-start">
           <label className="mt-6 flex items-start gap-2 text-sm font-medium text-slate-700">
-            <input type="checkbox" role="switch" disabled={readOnly} className="mt-0.5 size-4 rounded border-slate-300" {...register('daily')} />
+            <input type="checkbox" role="switch" disabled={readOnly || poolId !== null} className="mt-0.5 size-4 rounded border-slate-300" {...register('daily')} />
             <span>
               Reserve for the Daily Challenge
               <span className="block text-xs font-normal text-slate-500">Kept out of category play until 30 days after it is used. Decide before it is published.</span>

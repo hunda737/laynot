@@ -166,11 +166,20 @@ func (h *Handlers) adminList(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handlers) adminCreate(w http.ResponseWriter, r *http.Request) error {
-	var body Content
+	var body struct {
+		Content
+		LivePool *int64 `json:"livePool"` // the live pool it is written for, if any
+	}
 	if err := httpx.Decode(r, &body); err != nil {
 		return err
 	}
-	q, err := h.svc.Create(r.Context(), auth.MustPrincipal(r.Context()), body)
+	var pool int64
+	if body.LivePool != nil {
+		if pool = *body.LivePool; pool < 1 {
+			return errNoPool
+		}
+	}
+	q, err := h.svc.Create(r.Context(), auth.MustPrincipal(r.Context()), body.Content, pool)
 	if err != nil {
 		return err
 	}
@@ -179,9 +188,17 @@ func (h *Handlers) adminCreate(w http.ResponseWriter, r *http.Request) error {
 }
 
 // adminImport takes a CSV as the raw request body. With ?dryRun=true it only checks the file. A real
-// run with problems answers 422 and the same report, and creates nothing.
+// run with problems answers 422 and the same report, and creates nothing. ?livePool=<id> writes them all for
+// that live pool.
 func (h *Handlers) adminImport(w http.ResponseWriter, r *http.Request) error {
 	dryRun, _ := strconv.ParseBool(r.URL.Query().Get("dryRun"))
+	var pool int64
+	if v := r.URL.Query().Get("livePool"); v != "" {
+		var err error
+		if pool, err = strconv.ParseInt(v, 10, 64); err != nil || pool < 1 {
+			return errNoPool
+		}
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxImportBytes))
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -190,7 +207,7 @@ func (h *Handlers) adminImport(w http.ResponseWriter, r *http.Request) error {
 		}
 		return httpx.BadRequest("bad_body", "could not read the upload")
 	}
-	rep, err := h.svc.Import(r.Context(), auth.MustPrincipal(r.Context()), bytes.NewReader(body), dryRun)
+	rep, err := h.svc.Import(r.Context(), auth.MustPrincipal(r.Context()), bytes.NewReader(body), dryRun, pool)
 	if err != nil {
 		return err
 	}

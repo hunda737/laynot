@@ -1,12 +1,25 @@
+import { useQuery } from '@tanstack/react-query';
+import { getRoomSettings } from '@/api/livePools';
 import type { Difficulty, LivePool } from '@/api/types';
 
-/** A room's game: 7 questions, 2 easy, 3 medium and 2 hard. */
-export const PER_GAME = 7;
-const PER_LEVEL: Record<Difficulty, number> = { easy: 2, medium: 3, hard: 2 };
+/** What a server that hasn't answered yet is taken to use. */
+const DEFAULT_PER_GAME = 7;
+
+/** How many questions a room's game has now. */
+export function usePerGame(): number {
+  return useQuery({ queryKey: ['room-settings'], queryFn: getRoomSettings }).data?.questions ?? DEFAULT_PER_GAME;
+}
+
+/** How many of each level a game has: liveRamp in backend/internal/question/livepool.go. */
+function perLevel(perGame: number): Record<Difficulty, number> {
+  const side = Math.round(perGame * 0.3);
+  return { easy: side, medium: perGame - 2 * side, hard: side };
+}
 
 /** What staff should know before an event plays this pool. Empty when it can fill a whole game. */
-export function poolWarnings(pool: LivePool): string[] {
-  if (pool.usable < PER_GAME) return [`Fewer than ${PER_GAME} usable questions: rooms fill up with general ones.`];
-  const short = (Object.keys(PER_LEVEL) as Difficulty[]).filter((l) => pool.levels[l] < PER_LEVEL[l]);
-  return short.map((l) => `Fewer than ${PER_LEVEL[l]} ${l} questions: rooms use another level instead.`);
+export function poolWarnings(pool: LivePool, perGame: number): string[] {
+  if (pool.usable < perGame) return [`Fewer than ${perGame} usable questions: rooms fill up with general ones.`];
+  const need = perLevel(perGame);
+  const short = (Object.keys(need) as Difficulty[]).filter((l) => pool.levels[l] < need[l]);
+  return short.map((l) => `Fewer than ${need[l]} ${l} questions: rooms use another level instead.`);
 }

@@ -9,11 +9,13 @@ import { ConfirmDialog } from '@/components/Dialog';
 import { EmptyState, ErrorBanner, Notice, Skeleton } from '@/components/feedback';
 import { useToast } from '@/components/Toast';
 import { friendlyMessage, isApiError } from '@/lib/errors';
+import { BulkActions } from '../questions/BulkActions';
+import { ImportDialog } from '../questions/ImportDialog';
 import { invalidateQuestions } from '../questions/queries';
 import { AddToPoolDialog } from './AddToPoolDialog';
 import { NameDialog } from './NameDialog';
 import { PoolQuestions } from './PoolQuestions';
-import { poolWarnings } from './warnings';
+import { poolWarnings, usePerGame } from './warnings';
 
 type Asking = 'activate' | 'deactivate' | 'delete' | 'rename';
 
@@ -23,9 +25,11 @@ export function LivePoolPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const [tab, setTab] = useState<'in' | 'add'>('in');
+  const [importing, setImporting] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [adding, setAdding] = useState<{ ids: string[]; done: () => void } | null>(null);
   const pool = useQuery({ queryKey: ['live-pool', id], queryFn: () => getPool(id) });
+  const perGame = usePerGame();
 
   const fail = (err: unknown) => toast.error(friendlyMessage(err));
   const settled = () => {
@@ -64,7 +68,7 @@ export function LivePoolPage() {
     );
   }
   const p = pool.data;
-  const warnings = poolWarnings(p);
+  const warnings = poolWarnings(p, perGame);
 
   return (
     <div className="space-y-4">
@@ -81,7 +85,11 @@ export function LivePoolPage() {
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant={p.active ? 'secondary' : 'primary'} onClick={() => setAsking(p.active ? 'deactivate' : 'activate')}>
+            <Link to={`/questions/new?pool=${p.id}`}>
+              <Button variant="primary">New question</Button>
+            </Link>
+            <Button onClick={() => setImporting(true)}>Import CSV</Button>
+            <Button onClick={() => setAsking(p.active ? 'deactivate' : 'activate')}>
               {p.active ? 'Deactivate' : 'Make active'}
             </Button>
             <Button onClick={() => setAsking('rename')}>Rename</Button>
@@ -108,7 +116,7 @@ export function LivePoolPage() {
             onClick={() => setTab(t)}
             className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === t ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
           >
-            {t === 'in' ? 'In this pool' : 'Add questions'}
+            {t === 'in' ? 'In this pool' : 'Move from the question bank'}
           </button>
         ))}
       </div>
@@ -119,11 +127,18 @@ export function LivePoolPage() {
           queryKey={['live-pool-questions', id]}
           load={(params) => listPoolQuestions(id, params)}
           emptyTitle="No questions here"
-          emptyText="Add some with the “Add questions” tab."
-          actions={(ids, done) => (
-            <Button size="sm" variant="danger" loading={takeOut.isPending} onClick={() => takeOut.mutate({ ids, done })}>
-              Remove from pool
-            </Button>
+          emptyText="Use “New question” or “Import CSV” to write some just for this pool."
+          byState
+          actions={(questions, done) => (
+            <BulkActions
+              questions={questions}
+              onClear={done}
+              extra={
+                <Button size="sm" variant="danger" loading={takeOut.isPending} onClick={() => takeOut.mutate({ ids: questions.map((q) => q.id), done })}>
+                  Remove from pool
+                </Button>
+              }
+            />
           )}
         />
       ) : (
@@ -134,14 +149,29 @@ export function LivePoolPage() {
           blocked={(q) => (q.livePools?.some((x) => x.id === id) ? 'Added' : null)}
           emptyTitle="No questions match"
           emptyText="Only published questions that aren't reserved for the Daily Challenge can be added."
-          actions={(ids, done) => (
-            <Button size="sm" variant="primary" onClick={() => setAdding({ ids, done })}>
-              Add to this pool
-            </Button>
-          )}
+          actions={(questions, done) =>
+            questions.length > 0 && (
+              <div role="region" aria-label="Selected questions" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                <span className="mr-2 text-sm font-medium text-slate-900">{questions.length} selected</span>
+                <Button size="sm" variant="primary" onClick={() => setAdding({ ids: questions.map((q) => q.id), done })}>
+                  Move to this pool
+                </Button>
+              </div>
+            )
+          }
         />
       )}
 
+      {importing && (
+        <ImportDialog
+          pool={p}
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            setImporting(false);
+            setTab('in');
+          }}
+        />
+      )}
       {adding && (
         <AddToPoolDialog
           ids={adding.ids}

@@ -107,8 +107,8 @@ func newKit(t *testing.T) *kit {
 		Identity: func(_ context.Context, id int64) (Identity, error) {
 			return Identity{UserID: id, Code: "p" + strconv.FormatInt(id, 10), Name: fmt.Sprintf("User %d", id), Named: true}, nil
 		},
-		Questions: func(context.Context, question.LiveTopic) ([]Question, error) {
-			qs := make([]Question, Total)
+		Questions: func(_ context.Context, _ question.LiveTopic, n int) ([]Question, error) {
+			qs := make([]Question, n)
 			for i := range qs {
 				qs[i] = Question{ID: fmt.Sprintf("q%d", i+1), Order: []int{0, 1, 2, 3}}
 			}
@@ -382,7 +382,7 @@ func TestPhaseClockRunsTheWholeGame(t *testing.T) {
 	}
 	var steps []step
 	round := time.Duration(QuestionMs+RevealMs+StandingsMs) * time.Millisecond
-	for q := 0; q < Total; q++ {
+	for q := 0; q < DefaultQuestions; q++ {
 		base := time.Duration(q) * round
 		steps = append(steps,
 			step{base, "question", q},
@@ -391,7 +391,7 @@ func TestPhaseClockRunsTheWholeGame(t *testing.T) {
 			step{base + (QuestionMs+RevealMs)*time.Millisecond, "standings", q},
 		)
 	}
-	steps = append(steps, step{time.Duration(Total) * round, "final", Total - 1})
+	steps = append(steps, step{DefaultQuestions * round, "final", DefaultQuestions - 1})
 	for _, s := range steps {
 		k.clock = start.Add(s.at)
 		k.h.Tick(context.Background())
@@ -405,6 +405,28 @@ func TestPhaseClockRunsTheWholeGame(t *testing.T) {
 			}
 		} else if got.Question == nil || got.EndsAtServer == nil || *got.EndsAtServer <= got.ServerNow {
 			t.Fatalf("a running phase has a question and an end in the future: %+v", got)
+		}
+	}
+}
+
+// A room plays as many questions as it was opened with.
+func TestARoomHasItsOwnNumberOfQuestions(t *testing.T) {
+	for _, n := range []int{MinQuestions, MaxQuestions} {
+		k := newKit(t)
+		info, err := k.h.Create(context.Background(), 1, CreateOptions{Questions: n})
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := &game{k: k, code: info.Code, conns: map[int64]*fakeConn{1: k.join(info.Code, 1), 2: k.join(info.Code, 2)}}
+		k.send(info.Code, 1, g.conns[1], ClientMessage{Type: "start"})
+		for q := range n {
+			if s := g.snap(1); s.Total != n || s.Phase != "question" || s.Index != q {
+				t.Fatalf("%d questions, at %d: %+v", n, q, s)
+			}
+			k.advance((QuestionMs + RevealMs + StandingsMs) * time.Millisecond)
+		}
+		if s := g.snap(1); s.Phase != "final" || s.Index != n-1 {
+			t.Fatalf("%d questions: %+v", n, s)
 		}
 	}
 }
@@ -619,7 +641,7 @@ func TestStandingsRanksAndPrevRank(t *testing.T) {
 }
 
 func playOut(k *kit, g *game, answerOf func(q int, id int64) (pick int, ok bool)) {
-	for q := 0; q < Total; q++ {
+	for q := 0; q < DefaultQuestions; q++ {
 		for id := range g.conns {
 			if pick, ok := answerOf(q, id); ok {
 				g.answer(id, q, pick, 1000)

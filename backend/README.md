@@ -341,7 +341,7 @@ Every step is in `duel_events` (`created`, `joined`, `played`, `claimed`, `voide
 
 ### Live rooms 🔒
 
-Up to 50 players answer the same 7 questions at once. A room lives **in memory** (a `room.Hub`), so a restart ends every game; only staff actions are kept, in `room_events`. A phase clock drives the game (15 s question, 4 s reveal, 3.5 s standings), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
+Up to 50 players answer the same questions at once: 7, or what an admin has set. A room lives **in memory** (a `room.Hub`), so a restart ends every game; only staff actions are kept, in `room_events`. A phase clock drives the game (15 s question, 4 s reveal, 3.5 s standings), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -356,8 +356,9 @@ Up to 50 players answer the same 7 questions at once. A room lives **in memory**
 | --- | --- | --- |
 | Who can create live rooms (`creators`) | `admins`, `everyone` | `admins` |
 | Largest room (`maxPlayers`) | 2 to the tested limit | the limit |
+| Questions per game (`questions`) | 3 to 20 | 7 |
 
-`GET /v1/admin/live-rooms/settings` (editor or admin) and `PUT` (admin only) read and change them. Each room keeps the size it was opened with. If rooms are opened to everyone, players get the default size and the active pool.
+`GET /v1/admin/live-rooms/settings` (editor or admin) and `PUT` (admin only) read and change them. A `PUT` without `questions` leaves that one as it is. Each room keeps the size and number of questions it was opened with. If rooms are opened to everyone, players get the default size and the active pool.
 
 Each question in a snapshot carries its `category`, `difficulty`, `text`, `choices` and `fact`, so the app can show one it was not built with. `topic` in the snapshot holds the host's choice; only the host is told which pool.
 
@@ -395,7 +396,9 @@ Signing in keeps the strict limit, so if more than 40 people on one Wi-Fi sign i
 
 #### Live question pools
 
-A pool is a named set of published questions for live rooms; at most one is **active**. A question in any pool is reserved: practice, Topic Play, duels, category counts, the Daily Challenge and the bot's `/quiz` all leave it out. A room's 7 questions are picked as 2 easy, 3 medium, 2 hard from its topic (a chosen pool, a chosen category, else the active pool), then any level left in the topic, then general practice questions. With no topic and no active pool, rooms use general questions as before.
+A pool is a named set of questions for live rooms; at most one is **active**. A question in any pool is reserved: practice, Topic Play, duels, category counts, the Daily Challenge and the bot's `/quiz` all leave it out. A room's questions are picked as 30% easy, 40% medium and 30% hard (2, 3 and 2 of 7) from its topic (a chosen pool, a chosen category, else the active pool), then any level left in the topic, then general practice questions. With no topic and no active pool, rooms use general questions as before.
+
+**Writing questions for a pool.** `POST /v1/admin/questions` takes an optional `livePool` (a pool id), and `POST /v1/admin/questions/import` takes `?livePool=<id>`. The drafts belong to the pool from the moment they are created, so no other game ever has them, and rooms play them once they are published. `404` for an unknown pool; `400 daily_in_pool` (or a row error in a CSV) if one is also flagged for the Daily Challenge.
 
 | Method | Path | Notes (editor or admin) |
 | --- | --- | --- |
@@ -403,7 +406,7 @@ A pool is a named set of published questions for live rooms; at most one is **ac
 | GET, PATCH, DELETE | `/v1/admin/live-pools/{id}` | Read, rename, delete (`409 pool_active`). Deleting keeps the questions |
 | POST | `/v1/admin/live-pools/{id}/activate`, `/deactivate` | Activating switches off the other one |
 | GET | `/v1/admin/live-pools/{id}/questions` | The question list, filtered to the pool |
-| POST | `/v1/admin/live-pools/{id}/questions` | `{ids, dryRun?}`, up to 500: `{done, failed, hides}`. Refusals: `not_found`, `not_published`, `expired`, `daily`, `scheduled`. `hides` names categories that would drop out of Topic Play |
+| POST | `/v1/admin/live-pools/{id}/questions` | `{ids, dryRun?}`, up to 500: `{done, failed, hides}`. A draft may be added before it is published. Refusals: `not_found`, `retired`, `expired`, `daily`, `scheduled`. `hides` names categories that would drop out of Topic Play |
 | POST | `/v1/admin/live-pools/{id}/questions/remove` | `{ids}`: `{done, failed}` |
 
 `GET /v1/internal/live-pools/questions` returns `{ids}` of pooled questions to the bot, with the bot secret. A pooled question can't be flagged for the Daily Challenge (`409 in_live_pool`). A Topic Play round or duel already open when a question is pooled still shows it. The app's Demo mode uses the built-in bank and knows nothing of pools. Not built: scheduled, host-curated sessions (see `admin/BACKEND_GAPS.md`). The right answer is the bank's first choice, which the app already holds, so a modified app could read it; the coins are small.

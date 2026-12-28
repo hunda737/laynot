@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { importQuestions } from '@/api/questions';
-import type { ImportReport } from '@/api/types';
+import type { ImportReport, PoolRef } from '@/api/types';
 import { Button } from '@/components/Button';
 import { Dialog } from '@/components/Dialog';
 import { Notice } from '@/components/feedback';
@@ -13,6 +13,8 @@ import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, downloadTemplate } from './importTem
 import { invalidateQuestions } from './queries';
 
 interface Props {
+  /** The live pool the questions are written for, if any. */
+  pool?: PoolRef;
   onClose: () => void;
   /** Called after questions were created, so the page can show the new drafts. */
   onImported: () => void;
@@ -23,7 +25,7 @@ interface Props {
  * wrong or how many questions are ready. Importing sends the same file again and creates drafts.
  * Mounted only while open, so every visit starts clean.
  */
-export function ImportDialog({ onClose, onImported }: Props) {
+export function ImportDialog({ pool, onClose, onImported }: Props) {
   const qc = useQueryClient();
   const toast = useToast();
   const inputId = useId();
@@ -32,11 +34,11 @@ export function ImportDialog({ onClose, onImported }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
 
   const check = useMutation({
-    mutationFn: (text: string) => importQuestions(text, true),
+    mutationFn: (text: string) => importQuestions(text, true, pool?.id),
     onSuccess: setReport,
   });
   const run = useMutation({
-    mutationFn: (text: string) => importQuestions(text, false),
+    mutationFn: (text: string) => importQuestions(text, false, pool?.id),
     onSuccess: (rep) => {
       if (rep.errors.length > 0) {
         // The bank changed since the check (for example someone added the same question).
@@ -81,7 +83,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
     <Dialog
       open
       onClose={onClose}
-      title="Import questions from CSV"
+      title={pool ? `Import questions into “${pool.name}”` : 'Import questions from CSV'}
       dismissible={!busy}
       footer={
         <>
@@ -95,6 +97,7 @@ export function ImportDialog({ onClose, onImported }: Props) {
       }
     >
       <div className="space-y-4">
+        {pool && <p>These questions will be for live rooms only: not in Topic Play, practice, duels or the Daily Challenge. Leave the “daily” column empty or “no”.</p>}
         <p>
           One row per question, up to {MAX_IMPORT_ROWS}. The <code className="rounded bg-slate-100 px-1">correct_en</code> and{' '}
           <code className="rounded bg-slate-100 px-1">correct_am</code> columns hold the right answer; the app shuffles the choices. Questions are added as drafts and

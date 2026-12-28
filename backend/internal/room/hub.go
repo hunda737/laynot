@@ -43,8 +43,8 @@ type Payout struct {
 type Deps struct {
 	// Identity names a player. Called without the hub's lock.
 	Identity func(ctx context.Context, userID int64) (Identity, error)
-	// Questions picks the game's questions for a topic. Called without the hub's lock.
-	Questions func(ctx context.Context, topic question.LiveTopic) ([]Question, error)
+	// Questions picks a game's n questions for a topic. Called without the hub's lock.
+	Questions func(ctx context.Context, topic question.LiveTopic, n int) ([]Question, error)
 	// Pay credits coins, once per (game, player). Called without the hub's lock.
 	Pay func(ctx context.Context, p Payout) error
 }
@@ -220,7 +220,7 @@ func (r *room) info() Info {
 
 func (r *room) snapshot(p *player, now time.Time) Snapshot {
 	s := Snapshot{Type: "state", Code: r.code, GameID: r.id, You: p.Code, MaxPlayers: r.max, Phase: r.phase, Index: r.index,
-		Total: Total, StartedAtServer: ms(r.phaseStart), ServerNow: ms(now), Players: []PlayerView{}, Yours: []*YourAnswer{}}
+		Total: len(r.questions), StartedAtServer: ms(r.phaseStart), ServerNow: ms(now), Players: []PlayerView{}, Yours: []*YourAnswer{}}
 	if h := r.host(); h != nil {
 		s.HostID = h.Code
 	}
@@ -235,7 +235,7 @@ func (r *room) snapshot(p *player, now time.Time) Snapshot {
 		s.StartedAtServer = ms(r.createdAt)
 	}
 	if r.phase == PhaseFinal {
-		s.Index = Total - 1
+		s.Index = len(r.questions) - 1
 	}
 	if r.phase != PhaseLobby && r.phase != PhaseFinal {
 		q := r.questions[r.index]
@@ -359,7 +359,7 @@ func (h *Hub) advance(r *room, now time.Time) bool {
 		case PhaseReveal:
 			r.enter(PhaseStandings, r.index, r.phaseEnd, StandingsMs*time.Millisecond)
 		case PhaseStandings:
-			if r.index+1 < Total {
+			if r.index+1 < len(r.questions) {
 				r.enter(PhaseQuestion, r.index+1, r.phaseEnd, QuestionMs*time.Millisecond)
 			} else {
 				r.enter(PhaseFinal, r.index, r.phaseEnd, 0)
@@ -377,7 +377,7 @@ func (h *Hub) advance(r *room, now time.Time) bool {
 // owe records what a finished game pays each player who is still in it. The wallet is paid later, outside
 // the lock, by flush.
 func (h *Hub) owe(r *room) {
-	for _, st := range r.standings(Total - 1) {
+	for _, st := range r.standings(len(r.questions) - 1) {
 		var p *player
 		for _, q := range r.active() {
 			if q.Code == st.ID {
@@ -443,6 +443,7 @@ func (h *Hub) newCode(now time.Time) (string, bool) {
 // CreateOptions is what a new room is opened with. The zero value is the largest room, on the active pool.
 type CreateOptions struct {
 	MaxPlayers int
+	Questions  int // how many the game has; 0 means DefaultQuestions
 	Topic      question.LiveTopic
 }
 
@@ -451,11 +452,14 @@ func (h *Hub) Create(ctx context.Context, hostID int64, opts CreateOptions) (Inf
 	if opts.MaxPlayers <= 0 || opts.MaxPlayers > MaxPlayers {
 		opts.MaxPlayers = MaxPlayers
 	}
+	if opts.Questions <= 0 {
+		opts.Questions = DefaultQuestions
+	}
 	id, err := h.deps.Identity(ctx, hostID)
 	if err != nil {
 		return Info{}, err
 	}
-	qs, err := h.deps.Questions(ctx, opts.Topic)
+	qs, err := h.deps.Questions(ctx, opts.Topic, opts.Questions)
 	if err != nil {
 		return Info{}, err
 	}
@@ -485,7 +489,7 @@ func (h *Hub) Create(ctx context.Context, hostID int64, opts CreateOptions) (Inf
 }
 
 func (r *room) add(id Identity, host bool) *player {
-	p := &player{Identity: id, host: host, answers: make([]*answer, Total)}
+	p := &player{Identity: id, host: host, answers: make([]*answer, len(r.questions))}
 	r.players[id.UserID] = p
 	r.order = append(r.order, id.UserID)
 	return p
@@ -638,7 +642,7 @@ func (h *Hub) start(r *room, p *player, conn Conn, now time.Time) {
 }
 
 func (h *Hub) answer(r *room, p *player, conn Conn, m ClientMessage, now time.Time) {
-	if m.Index == nil || *m.Index < 0 || *m.Index >= Total || m.Pick == nil || *m.Pick < 0 || *m.Pick > 3 {
+	if m.Index == nil || *m.Index < 0 || *m.Index >= len(r.questions) || m.Pick == nil || *m.Pick < 0 || *m.Pick > 3 {
 		send(conn, ErrBadAnswer)
 		return
 	}
@@ -832,7 +836,7 @@ func (h *Hub) CloseAll() {
 // --- Staff -----------------------------------------------------------------------------------
 
 func (r *room) admin() AdminRoom {
-	a := AdminRoom{ID: r.id, Code: r.code, HostID: r.hostID, Phase: r.phase, Index: r.index, Total: Total,
+	a := AdminRoom{ID: r.id, Code: r.code, HostID: r.hostID, Phase: r.phase, Index: r.index, Total: len(r.questions),
 		Players: len(r.active()), MaxPlayers: r.max, CreatedAt: r.createdAt, StartedAt: r.startedAt}
 	if p := r.host(); p != nil && p.Named {
 		n := p.Name

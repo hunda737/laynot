@@ -26,9 +26,10 @@ export const getQuestion = (id: string) =>
 /** The server stores an instant; the editor picks a date, and the question is served through the end of it. */
 const endOfDay = (date: string) => `${date}T23:59:59Z`;
 
-export const createQuestion = (content: Content) =>
+/** With a live pool, the question belongs to it from the start and no other game ever has it. */
+export const createQuestion = (content: Content, livePool?: number) =>
   request<Question>('POST', '/v1/admin/questions', {
-    body: { ...content, expiresAt: content.expiresAt ? endOfDay(content.expiresAt) : null },
+    body: { ...content, expiresAt: content.expiresAt ? endOfDay(content.expiresAt) : null, livePool },
   });
 
 function isReport(data: unknown): data is ImportReport {
@@ -39,11 +40,11 @@ function isReport(data: unknown): data is ImportReport {
  * Check (dryRun) or import a CSV. A file with problems is a normal answer, not a failure: the server
  * replies 422 with the same report a dry run gives, and nothing is created.
  */
-export async function importQuestions(csv: string, dryRun: boolean): Promise<ImportReport> {
+export async function importQuestions(csv: string, dryRun: boolean, livePool?: number): Promise<ImportReport> {
   try {
     return await request<ImportReport>('POST', '/v1/admin/questions/import', {
       body: new RawBody(csv, 'text/csv'),
-      query: { dryRun: dryRun ? 'true' : undefined },
+      query: { dryRun: dryRun ? 'true' : undefined, livePool },
     });
   } catch (err) {
     if (err instanceof ApiError && err.status === 422 && isReport(err.details)) return err.details;

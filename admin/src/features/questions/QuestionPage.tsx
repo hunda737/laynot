@@ -213,7 +213,13 @@ export function QuestionPage() {
       </div>
 
       {params.get('created') === '1' && q.status === 'draft' && (
-        <Notice title="Question created as a draft">Review it below, then use “Submit for review” so a second person can approve it.</Notice>
+        <Notice title="Question created as a draft">Review it below, then use “Submit for review” so a second person can approve it.
+          {q.livePools?.map((p) => (
+            <Link key={p.id} to={`/questions/new?pool=${p.id}`} className="ml-1 font-medium text-indigo-700 hover:underline">
+              Write another for {p.name}
+            </Link>
+          ))}
+        </Notice>
       )}
       {q.status === 'published' && me.role === 'admin' && (
         <Notice tone="warning">This question is live. Edits you save reach players immediately.</Notice>

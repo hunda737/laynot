@@ -92,7 +92,7 @@ func (e *env) bigCategory() string {
 
 func liveIDs(t *testing.T, e *env, pool int64, category string) []string {
 	t.Helper()
-	list, err := e.deps.Questions.LiveQuestions(context.Background(), question.LiveTopic{PoolID: pool, Category: category})
+	list, err := e.deps.Questions.LiveQuestions(context.Background(), question.LiveTopic{PoolID: pool, Category: category}, room.DefaultQuestions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,10 +224,13 @@ func TestLivePoolRefusals(t *testing.T) {
 
 	var draft qBody
 	e.must(201, "POST", "/v1/admin/questions", s.editor.AccessToken, newQuestion(), &draft)
-	general := e.categoryIDs("science", "", 2)
+	general := e.categoryIDs("science", "", 3)
 	daily := e.column(`SELECT id FROM questions WHERE daily_eligible AND status = 'published' ORDER BY ord LIMIT 1`)[0]
-	expired, scheduled := general[0], general[1]
+	expired, scheduled, retired := general[0], general[1], general[2]
 	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `UPDATE questions SET status = 'retired' WHERE id = $1`, retired); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := e.pool.Exec(ctx, `UPDATE questions SET expires_at = $2 WHERE id = $1`, expired, e.now().Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -236,8 +239,8 @@ func TestLivePoolRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := e.poolAdd(s.editor.AccessToken, p.ID, "nope-1", draft.ID, expired, daily, scheduled)
-	want := []string{"not_found", "not_published", "expired", "daily", "scheduled"}
+	got := e.poolAdd(s.editor.AccessToken, p.ID, "nope-1", retired, expired, daily, scheduled)
+	want := []string{"not_found", "retired", "expired", "daily", "scheduled"}
 	if len(got.Done) != 0 || len(got.Failed) != len(want) {
 		t.Fatalf("%+v", got)
 	}
@@ -245,6 +248,10 @@ func TestLivePoolRefusals(t *testing.T) {
 		if got.Failed[i].Code != code {
 			t.Fatalf("failure %d = %+v, want %s", i, got.Failed[i], code)
 		}
+	}
+	// A draft can be reserved before it is published.
+	if got := e.poolAdd(s.editor.AccessToken, p.ID, draft.ID); len(got.Done) != 1 {
+		t.Fatalf("draft: %+v", got)
 	}
 	e.must(400, "POST", "/v1/admin/live-pools/"+itoa(p.ID)+"/questions", s.editor.AccessToken, map[string]any{"ids": []string{}}, nil)
 	e.must(400, "POST", "/v1/admin/live-pools/"+itoa(p.ID)+"/questions", s.editor.AccessToken, map[string]any{"ids": make([]string, 501)}, nil)
@@ -406,6 +413,143 @@ func TestLivePicker(t *testing.T) {
 		if got := liveIDs(t, e, short.ID, ""); within(got, shortIDs[:2]) != 0 || within(got, shortIDs[2:]) != 1 {
 			t.Fatalf("retired or expired: %v", got)
 		}
+	}
+}
+
+// Questions written for a pool belong to it from the start: no other game ever has them, and a room gets them
+// only once they are published.
+func TestQuestionsWrittenForAPool(t *testing.T) {
+	e := newEnv(t)
+	e.seed()
+	s := e.liveStaff()
+	p := e.newPool(s.editor.AccessToken, "Event")
+	const create = "/v1/admin/questions"
+	body := func(over map[string]any) map[string]any {
+		b := newQuestion()
+		for k, v := range over {
+			b[k] = v
+		}
+		return b
+	}
+	total := func() string { return e.column(`SELECT count(*)::text FROM questions`)[0] }
+	before := total()
+
+	// Refusals create nothing.
+	e.must(404, "POST", create, s.editor.AccessToken, body(map[string]any{"livePool": 999}), nil)
+	e.must(404, "POST", create, s.editor.AccessToken, body(map[string]any{"livePool": 0}), nil)
+	var eb apiErr
+	e.must(400, "POST", create, s.editor.AccessToken, body(map[string]any{"livePool": p.ID, "daily": true}), &eb)
+	if eb.Error.Code != "daily_in_pool" || total() != before {
+		t.Fatalf("%+v, %s questions, had %s", eb, total(), before)
+	}
+
+	var made qBody
+	e.must(201, "POST", create, s.editor.AccessToken, body(map[string]any{"livePool": p.ID}), &made)
+	pooled := func() lPool {
+		var got lPool
+		e.must(200, "GET", "/v1/admin/live-pools/"+itoa(p.ID), s.editor.AccessToken, nil, &got)
+		return got
+	}
+	if got := pooled(); made.Status != "draft" || got.Questions != 1 || got.Usable != 0 {
+		t.Fatalf("%+v %+v", made, got)
+	}
+	if within(liveIDs(t, e, p.ID, ""), []string{made.ID}) != 0 {
+		t.Fatal("a room played a draft")
+	}
+
+	// A CSV: the pool is checked, a daily row is refused, and a good file goes in whole.
+	const header = "category,difficulty,daily,text_en,text_am,correct_en,correct_am,wrong1_en,wrong1_am,wrong2_en,wrong2_am,wrong3_en,wrong3_am,fact_en,fact_am\n"
+	row := func(daily, text string) string { return "books,hard," + daily + "," + text + "," + text + ",A,ሀ,B,ለ,C,ሐ,D,መ,Fact.,እውነታ።\n" }
+	path := "/v1/admin/questions/import?livePool="
+	for _, bad := range []string{"999", "x", "-1"} {
+		if status, _ := e.postCSV(path+bad, s.editor.AccessToken, header+row("no", "One")); status != 404 {
+			t.Fatalf("pool %s: %d", bad, status)
+		}
+	}
+	mixed := header + row("no", "One") + row("yes", "Two")
+	for _, dry := range []string{"", "&dryRun=true"} {
+		if _, rep := e.postCSV(path+itoa(p.ID)+dry, s.editor.AccessToken, mixed); rep.Rows != 2 || rep.Created != 0 || len(rep.Errors) != 1 || rep.Errors[0].Row != 3 {
+			t.Fatalf("%q: %+v", dry, rep)
+		}
+	}
+	if status, rep := e.postCSV(path+itoa(p.ID), s.editor.AccessToken, header+row("no", "One")+row("", "Two")); status != 200 || rep.Created != 2 {
+		t.Fatalf("%d %+v", status, rep)
+	}
+
+	// Published, all three are the room's and nobody else's.
+	ids := e.column(`SELECT question_id FROM live_pool_questions WHERE pool_id = $1`, p.ID)
+	e.must(200, "POST", "/v1/admin/questions/bulk", s.admin.AccessToken, map[string]any{"ids": ids, "action": "publish"}, nil)
+	if got := pooled(); got.Questions != 3 || got.Usable != 3 {
+		t.Fatalf("%+v", got)
+	}
+	if got := liveIDs(t, e, p.ID, ""); within(got, ids) != 3 {
+		t.Fatalf("%v, want all of %v", got, ids)
+	}
+	general, err := e.deps.Questions.PickIDs(context.Background(), "books", "mixed", 500)
+	if err != nil || within(general, ids) != 0 {
+		t.Fatalf("other games got them: %v", err)
+	}
+}
+
+// An admin sets how many questions a game has, 7 until they do.
+func TestQuestionsPerRoom(t *testing.T) {
+	e := newEnv(t)
+	e.seed()
+	s := e.liveStaff()
+	const settings = "/v1/admin/live-rooms/settings"
+	type st struct{ Questions, MinQuestions, MaxQuestions, MaxPlayers int }
+	var got st
+	e.must(200, "GET", settings, s.editor.AccessToken, nil, &got)
+	if got.Questions != 7 || got.MinQuestions != room.MinQuestions || got.MaxQuestions != room.MaxQuestions {
+		t.Fatalf("%+v", got)
+	}
+	put := func(want int, body map[string]any) {
+		t.Helper()
+		body["creators"], body["maxPlayers"] = "admins", 20
+		e.must(want, "PUT", settings, s.admin.AccessToken, body, &got)
+	}
+	put(400, map[string]any{"questions": room.MinQuestions - 1})
+	put(400, map[string]any{"questions": room.MaxQuestions + 1})
+	e.must(403, "PUT", settings, s.editor.AccessToken, map[string]any{"creators": "admins", "maxPlayers": 20, "questions": 10}, nil)
+
+	open := func() (string, *rSocket) {
+		t.Helper()
+		var info rInfo
+		e.must(201, "POST", "/v1/rooms", s.admin.AccessToken, map[string]any{}, &info)
+		return info.Code, e.joinRoom(info.Code, s.admin.AccessToken)
+	}
+	total := func(sock *rSocket, want int) {
+		t.Helper()
+		if m := sock.state("the lobby", phaseIs("lobby", -1)); m["total"] != float64(want) {
+			t.Fatalf("total %v, want %d", m["total"], want)
+		}
+	}
+	code, first := open()
+	total(first, 7)
+	put(200, map[string]any{"questions": 10})
+	put(200, map[string]any{}) // a client that doesn't know the setting leaves it alone
+	if got.Questions != 10 {
+		t.Fatalf("%+v", got)
+	}
+	var opts struct{ Questions int }
+	e.must(200, "GET", "/v1/rooms/options", s.admin.AccessToken, nil, &opts)
+	if opts.Questions != 10 {
+		t.Fatalf("%+v", opts)
+	}
+	_, second := open()
+	total(second, 10)
+	total(e.joinRoom(code, s.admin.AccessToken), 7) // the open room keeps its length
+
+	list, err := e.deps.Questions.LiveQuestions(context.Background(), question.LiveTopic{}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	levels := map[string]int{}
+	for _, q := range list {
+		levels[q.Difficulty]++
+	}
+	if levels["easy"] != 3 || levels["medium"] != 4 || levels["hard"] != 3 {
+		t.Fatalf("%v", levels)
 	}
 }
 

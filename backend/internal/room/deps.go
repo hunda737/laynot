@@ -50,8 +50,8 @@ func NewDeps(pool *pgxpool.Pool, questions *question.Service, w *wallet.Service)
 
 		// Questions come from the room's topic, filled up from the general pool (never a Daily Challenge or
 		// another pool's question). Each carries its content, so the room keeps what it was opened with.
-		Questions: func(ctx context.Context, topic question.LiveTopic) ([]Question, error) {
-			list, err := questions.LiveQuestions(ctx, topic)
+		Questions: func(ctx context.Context, topic question.LiveTopic, n int) ([]Question, error) {
+			list, err := questions.LiveQuestions(ctx, topic, n)
 			if err != nil {
 				return nil, err
 			}

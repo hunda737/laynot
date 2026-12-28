@@ -12,13 +12,17 @@ import (
 
 // Rules (app/src/lib/live.ts is the reference).
 const (
-	Total       = 7
 	QuestionMs  = 15000
 	RevealMs    = 4000
 	StandingsMs = 3500
 
 	MaxPlayers = 50
 	MinPlayers = 2
+
+	// How many questions a game has: what an admin may set, and what it is until one does. 20 take 7 to 8 minutes.
+	DefaultQuestions = 7
+	MinQuestions     = 3
+	MaxQuestions     = 20
 
 	// MaxHosting is how many open rooms one player can host at a time.
 	MaxHosting = 3

@@ -11,7 +11,7 @@ import { EmptyState, ErrorBanner, Notice, PageHeader } from '@/components/feedba
 import { useToast } from '@/components/Toast';
 import { friendlyMessage, notServedYet } from '@/lib/errors';
 import { NameDialog } from './NameDialog';
-import { poolWarnings } from './warnings';
+import { poolWarnings, usePerGame } from './warnings';
 
 export function LivePoolsPage() {
   const qc = useQueryClient();
@@ -19,6 +19,7 @@ export function LivePoolsPage() {
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const pools = useQuery({ queryKey: ['live-pools'], queryFn: listPools });
+  const perGame = usePerGame();
 
   const create = useMutation({
     mutationFn: createPool,
@@ -49,7 +50,7 @@ export function LivePoolsPage() {
       header: 'Before an event',
       cell: (p) => (
         <ul className="space-y-1">
-          {poolWarnings(p).map((w) => (
+          {poolWarnings(p, perGame).map((w) => (
             <li key={w}>
               <Badge tone="amber">{w}</Badge>
             </li>
@@ -80,7 +81,7 @@ export function LivePoolsPage() {
           rows={pools.data}
           rowKey={(p) => p.id}
           loading={pools.isPending}
-          empty={<EmptyState title="No pools yet">Create one, then add questions for your event.</EmptyState>}
+          empty={<EmptyState title="No pools yet">Create one, then write questions for your event.</EmptyState>}
         />
       )}
       {creating && <NameDialog title="New pool" confirmLabel="Create" loading={create.isPending} onConfirm={(name) => create.mutate(name)} onCancel={() => setCreating(false)} />}

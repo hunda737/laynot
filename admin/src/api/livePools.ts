@@ -22,4 +22,4 @@ export const removeFromPool = (id: number, ids: string[]) => request<PoolChange>
 
 const settings = '/v1/admin/live-rooms/settings';
 export const getRoomSettings = () => request<LiveRoomSettings>('GET', settings);
-export const putRoomSettings = (s: Pick<LiveRoomSettings, 'creators' | 'maxPlayers'>) => request<LiveRoomSettings>('PUT', settings, { body: s });
+export const putRoomSettings = (s: Pick<LiveRoomSettings, 'creators' | 'maxPlayers' | 'questions'>) => request<LiveRoomSettings>('PUT', settings, { body: s });

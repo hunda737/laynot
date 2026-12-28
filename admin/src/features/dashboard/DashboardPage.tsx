@@ -10,7 +10,7 @@ import { useCurrentUser } from '@/auth/AuthProvider';
 import { Badge } from '@/components/Badge';
 import { ErrorBanner, PageHeader, Skeleton } from '@/components/feedback';
 import { dayLabel, playersWillSeeUnavailable, statusBadge } from '@/features/daily/dayStatus';
-import { poolWarnings } from '@/features/livepools/warnings';
+import { poolWarnings, usePerGame } from '@/features/livepools/warnings';
 import { addDays, todayEAT } from '@/lib/eat';
 
 /** How often the numbers reload while the page is open. */
@@ -76,6 +76,7 @@ export function DashboardPage() {
   const schedule = useQuery({ queryKey: ['dashboard', 'schedule'], queryFn: () => getSchedule() });
   const rooms = useQuery({ queryKey: ['dashboard', 'rooms'], queryFn: listRooms, refetchInterval: REFRESH_MS });
   const pools = useQuery({ queryKey: ['live-pools'], queryFn: listPools });
+  const perGame = usePerGame();
 
   const s = summary.data;
   const today = todayEAT();
@@ -95,7 +96,7 @@ export function DashboardPage() {
   add(s?.todo.openReports, 'open question report', 'open question reports', '/reports');
   add(s?.todo.inReview, 'question to review', 'questions to review', '/review');
   const active = pools.data?.find((p) => p.active);
-  if (active && poolWarnings(active).length > 0) {
+  if (active && poolWarnings(active, perGame).length > 0) {
     todo.push({ key: 'pool', text: `The live question pool "${active.name}" is running short`, to: `/live-pools/${active.id}` });
   }
 

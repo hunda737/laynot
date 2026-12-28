@@ -295,11 +295,15 @@ func (s *Service) Detail(ctx context.Context, id string) (*Detail, error) {
 	return d, nil
 }
 
-// Create adds a draft. Its id continues the category's numbering ("bks-101" after "bks-100").
-func (s *Service) Create(ctx context.Context, actor auth.Principal, c Content) (*Question, error) {
+// Create adds a draft. Its id continues the category's numbering ("bks-101" after "bks-100"). With a poolID
+// (0 for none) it belongs to that live pool from the start, so no other game ever serves it.
+func (s *Service) Create(ctx context.Context, actor auth.Principal, c Content, poolID int64) (*Question, error) {
 	c.Normalize()
 	if err := c.Validate(); err != nil {
 		return nil, err
+	}
+	if poolID != 0 && c.Daily {
+		return nil, errPoolDaily
 	}
 	var q *Question
 	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -312,9 +316,16 @@ func (s *Service) Create(ctx context.Context, actor auth.Principal, c Content) (
 		} else if !ok {
 			return httpx.BadRequest("category_invalid", "unknown category "+strconv.Quote(c.Category))
 		}
+		if poolID != 0 {
+			if _, err := lockPool(ctx, tx, poolID); err != nil {
+				return err
+			}
+		}
 		var err error
-		q, err = insertDraft(ctx, tx, actor, c, "")
-		return err
+		if q, err = insertDraft(ctx, tx, actor, c, ""); err != nil || poolID == 0 {
+			return err
+		}
+		return s.putInPool(ctx, tx, actor, poolID, q.ID)
 	})
 	return q, err
 }

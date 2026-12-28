@@ -88,7 +88,7 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) error {
 			return httpx.Forbidden("only an admin can choose a room's size or topic")
 		}
 	}
-	opts := CreateOptions{MaxPlayers: st.MaxPlayers, Topic: question.LiveTopic{Category: body.Category}}
+	opts := CreateOptions{MaxPlayers: st.MaxPlayers, Questions: st.Questions, Topic: question.LiveTopic{Category: body.Category}}
 	if body.MaxPlayers != nil {
 		if *body.MaxPlayers < MinPlayers || *body.MaxPlayers > st.MaxPlayers {
 			return httpx.BadRequest("max_players_invalid", fmt.Sprintf("a room holds %d to %d players", MinPlayers, st.MaxPlayers))
@@ -144,7 +144,7 @@ func (h *Handlers) options(w http.ResponseWriter, r *http.Request) error {
 		Pools      []topicPool     `json:"pools"`
 		Categories []topicCategory `json:"categories"`
 	}{CanCreate: isAdmin || st.Creators == CreatorsEveryone, CanChoose: isAdmin, MinPlayers: MinPlayers,
-		MaxPlayers: st.MaxPlayers, Questions: Total, Pools: []topicPool{}, Categories: []topicCategory{}}
+		MaxPlayers: st.MaxPlayers, Questions: st.Questions, Pools: []topicPool{}, Categories: []topicCategory{}}
 	if isAdmin {
 		pools, err := h.bank.Pools(r.Context())
 		if err != nil {
@@ -176,11 +176,19 @@ func (h *Handlers) putSettings(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Creators   string `json:"creators"`
 		MaxPlayers int    `json:"maxPlayers"`
+		Questions  *int   `json:"questions"` // left out: stays as it is
 	}
 	if err := httpx.Decode(r, &body); err != nil {
 		return err
 	}
-	if err := saveSettings(r.Context(), h.pool, me(r), body.Creators, body.MaxPlayers, h.hub.now()); err != nil {
+	if body.Questions == nil {
+		st, err := LoadSettings(r.Context(), h.pool)
+		if err != nil {
+			return err
+		}
+		body.Questions = &st.Questions
+	}
+	if err := saveSettings(r.Context(), h.pool, me(r), body.Creators, body.MaxPlayers, *body.Questions, h.hub.now()); err != nil {
 		return err
 	}
 	return h.getSettings(w, r)

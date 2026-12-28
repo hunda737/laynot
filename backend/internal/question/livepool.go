@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -26,11 +27,17 @@ const livePoolLock = 7301958
 
 const maxPoolName = 60
 
-// LiveRamp is how many questions of each level a room's game has, easy to hard (scaleRamp(7) in the app).
-var LiveRamp = []struct {
+type levelCount struct {
 	Level string
 	N     int
-}{{"easy", 2}, {"medium", 3}, {"hard", 2}}
+}
+
+// liveRamp is how many questions of each level a room's game has, easy to hard: 2, 3 and 2 of 7. It is
+// scaleRamp in the app.
+func liveRamp(total int) []levelCount {
+	side := int(math.Round(float64(total) * 0.3))
+	return []levelCount{{"easy", side}, {"medium", total - 2*side}, {"hard", side}}
+}
 
 // LiveTopic is what a room plays. The zero value means the active pool, or general questions when none is.
 type LiveTopic struct {
@@ -317,8 +324,8 @@ func (s *Service) addOne(ctx context.Context, tx pgx.Tx, actor auth.Principal, p
 		return fail("not_found", "question not found")
 	case err != nil:
 		return nil, err
-	case status != StatusPublished:
-		return fail("not_published", "only published questions can go in a live pool")
+	case status == StatusRetired:
+		return fail("retired", "this question is retired; reopen it first")
 	case expired:
 		return fail("expired", "this question has expired")
 	case daily:
@@ -326,10 +333,17 @@ func (s *Service) addOne(ctx context.Context, tx pgx.Tx, actor auth.Principal, p
 	case scheduled:
 		return fail("scheduled", "it is in an upcoming Daily Challenge")
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO live_pool_questions (pool_id, question_id, added_by, added_at)
-		VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, poolID, id, actor.UserID, s.now())
-	return nil, err
+	return nil, s.putInPool(ctx, tx, actor, poolID, id)
 }
+
+func (s *Service) putInPool(ctx context.Context, tx pgx.Tx, actor auth.Principal, poolID int64, id string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO live_pool_questions (pool_id, question_id, added_by, added_at)
+		VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, poolID, id, actor.UserID, s.now())
+	return err
+}
+
+// errPoolDaily refuses a new question that asks for both reserves.
+var errPoolDaily = httpx.BadRequest("daily_in_pool", "a question is for a live pool or for the Daily Challenge, not both")
 
 // RemoveFromPool releases questions from a pool. One that wasn't in it counts as done.
 func (s *Service) RemoveFromPool(ctx context.Context, poolID int64, ids []string) (*PoolChange, error) {
@@ -439,6 +453,7 @@ func (s *Service) topicCands(ctx context.Context, topic LiveTopic) ([]liveCand, 
 // questions for the levels still missing, then anything general. It never takes a question (or a near
 // duplicate of one) twice, and returns them easy to hard.
 func pickLive(topic, general []liveCand, total int) []string {
+	ramp := liveRamp(total)
 	var chosen []liveCand
 	used := map[string]bool{}
 	have := map[string]int{}
@@ -455,11 +470,11 @@ func pickLive(topic, general []liveCand, total int) []string {
 			n--
 		}
 	}
-	for _, step := range LiveRamp {
+	for _, step := range ramp {
 		take(topic, step.Level, step.N)
 	}
 	take(topic, "", total)
-	for _, step := range LiveRamp {
+	for _, step := range ramp {
 		take(general, step.Level, step.N-have[step.Level])
 	}
 	take(general, "", total)
@@ -474,12 +489,8 @@ func pickLive(topic, general []liveCand, total int) []string {
 	return ids
 }
 
-// LiveQuestions picks the questions of one room game and returns their content, at the level served.
-func (s *Service) LiveQuestions(ctx context.Context, topic LiveTopic) ([]PlayQuestion, error) {
-	total := 0
-	for _, step := range LiveRamp {
-		total += step.N
-	}
+// LiveQuestions picks the total questions of one room game and returns their content, at the level served.
+func (s *Service) LiveQuestions(ctx context.Context, topic LiveTopic, total int) ([]PlayQuestion, error) {
 	own, err := s.topicCands(ctx, topic)
 	if err != nil {
 		return nil, err

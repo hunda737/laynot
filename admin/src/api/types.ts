@@ -742,6 +742,10 @@ export interface LiveRoomSettings {
   maxPlayers: number;
   minPlayers: number;
   maxAllowed: number;
+  /** How many questions a new room's game has, and the range it may be set to. */
+  questions: number;
+  minQuestions: number;
+  maxQuestions: number;
 }
 
 /** The first page's numbers. Players are active accounts with the player role: staff are left out. */
