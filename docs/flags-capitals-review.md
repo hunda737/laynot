@@ -349,3 +349,159 @@ Which country does this flag belong to?
 | geo-90 | What is the capital of Malawi?<br>የማላዊ ዋና ከተማ የትኛው ነው? | Lilongwe<br>ሊሎንግዌ | Blantyre / ብላንታየር<br>Zomba / ዞምባ<br>Mzuzu / ምዙዙ | Lilongwe replaced Zomba as the capital in 1975.<br>ሊሎንግዌ በ1975 እ.ኤ.አ. ዞምባን በመተካት ዋና ከተማ ሆነች። |
 | geo-91 | What is the capital of Chad?<br>የቻድ ዋና ከተማ የትኛው ነው? | N'Djamena<br>እንጃሜና | Moundou / ሙንዱ<br>Abéché / አቤሼ<br>Sarh / ሳርህ | It was called Fort-Lamy until 1973.<br>እስከ 1973 እ.ኤ.አ. ፎር-ላሚ ተብላ ትጠራ ነበር። |
 | geo-92 | What is the capital of Myanmar?<br>የሚያንማር ዋና ከተማ የትኛው ነው? | Naypyidaw<br>ናይፒዶ | Yangon / ያንጎን<br>Mandalay / ማንዳላይ<br>Bago / ባጎ | It replaced Yangon as the capital in 2006.<br>በ2006 እ.ኤ.አ. ያንጎንን በመተካት ዋና ከተማ ሆነች። |
+
+# Added later: 50 more flags and 50 more capitals
+
+## New country names (39)
+
+| English | Amharic |
+| --- | --- |
+| Albania | አልባኒያ |
+| Armenia | አርሜኒያ |
+| Azerbaijan | አዘርባጃን |
+| Bahamas | ባሃማስ |
+| Bahrain | ባሕሬን |
+| Belarus | ቤላሩስ |
+| Benin | ቤኒን |
+| Bosnia and Herzegovina | ቦስኒያና ሄርዞጎቪና |
+| Bulgaria | ቡልጋሪያ |
+| Cape Verde | ኬፕ ቨርዴ |
+| Central African Republic | የመካከለኛው አፍሪካ ሪፐብሊክ |
+| Comoros | ኮሞሮስ |
+| Costa Rica | ኮስታ ሪካ |
+| Cyprus | ቆጵሮስ |
+| Ecuador | ኢኳዶር |
+| Estonia | ኢስቶኒያ |
+| Eswatini | ኤስዋቲኒ |
+| Georgia | ጆርጂያ |
+| Kuwait | ኩዌት |
+| Kyrgyzstan | ኪርጊስታን |
+| Laos | ላኦስ |
+| Latvia | ላትቪያ |
+| Lithuania | ሊቱዌኒያ |
+| Malta | ማልታ |
+| Mauritania | ሞሪታኒያ |
+| Moldova | ሞልዶቫ |
+| Monaco | ሞናኮ |
+| Montenegro | ሞንቴኔግሮ |
+| Myanmar | ሚያንማር |
+| New Zealand | ኒው ዚላንድ |
+| North Macedonia | ሰሜን መቄዶንያ |
+| Republic of the Congo | ኮንጎ ሪፐብሊክ |
+| Sierra Leone | ሴራሊዮን |
+| Slovenia | ስሎቬንያ |
+| Tajikistan | ታጂኪስታን |
+| Togo | ቶጎ |
+| Turkmenistan | ቱርክሜኒስታን |
+| Uzbekistan | ኡዝቤኪስታን |
+| Venezuela | ቬንዙዌላ |
+
+## New flag facts (50)
+
+| Id | Right answer | Wrong answers | Fact |
+| --- | --- | --- | --- |
+| flag-101 | Sierra Leone | Gabon, Lesotho, Nigeria | Its blue stripe stands for the natural harbour of Freetown.<br>ሰማያዊው ሰንበር የፍሪታውንን የተፈጥሮ ወደብ ይወክላል። |
+| flag-102 | Togo | Ghana, Benin, Cameroon | It has five green and yellow stripes, and a white star on a red square.<br>አምስት አረንጓዴና ቢጫ ሰንበሮች እንዲሁም በቀይ ካሬ ላይ ነጭ ኮከብ አለው። |
+| flag-103 | Benin | Mali, Guinea, Republic of the Congo | An upright green band stands beside a yellow stripe and a red one.<br>ቀጥ ብሎ የቆመ አረንጓዴ ሰንበር ከቢጫና ከቀይ ሰንበር ጎን ይገኛል። |
+| flag-104 | Republic of the Congo | Cameroon, Benin, Guinea | A yellow diagonal band separates green from red.<br>ሰያፍ ቢጫ ሰንበር አረንጓዴውን ከቀዩ ይለያል። |
+| flag-105 | Mauritania | Pakistan, Algeria, Saudi Arabia | The red stripes at the top and bottom were added in 2017.<br>ከላይና ከታች ያሉት ቀይ ሰንበሮች የተጨመሩት በ2017 (እ.ኤ.አ.) ነው። |
+| flag-106 | Central African Republic | South Sudan, Gambia, Mauritius | One upright red stripe crosses four level ones.<br>አንድ ቀጥ ያለ ቀይ ሰንበር አራት አግድም ሰንበሮችን ያቋርጣል። |
+| flag-107 | Gambia | Kenya, South Sudan, Central African Republic | The blue stripe stands for the River Gambia.<br>ሰማያዊው ሰንበር የጋምቢያን ወንዝ ይወክላል። |
+| flag-108 | Cape Verde | Lesotho, Somalia, Namibia | Its ten stars stand for the country’s ten main islands.<br>አሥሩ ኮከቦች የአገሪቱን አሥር ዋና ዋና ደሴቶች ይወክላሉ። |
+| flag-109 | Comoros | Djibouti, South Africa, Mozambique | Its four stars stand for the four main islands of the group.<br>አራቱ ኮከቦች አራቱን ዋና ዋና ደሴቶች ይወክላሉ። |
+| flag-110 | Eswatini | Lesotho, Kenya, Botswana | It shows a shield, two spears and a staff.<br>ጋሻ፣ ሁለት ጦሮችና በትር ያሳያል። |
+| flag-111 | Chad | Mali, Guinea, Belgium | It is almost the same as the flag of Romania.<br>ከሮማንያ ሰንደቅ ዓላማ ጋር አንድ ዓይነት ነው ማለት ይቻላል። |
+| flag-112 | Romania | Belgium, France, Italy | Its colours are blue, yellow and red. Chad’s flag is almost the same.<br>ቀለሞቹ ሰማያዊ፣ ቢጫና ቀይ ናቸው። የቻድ ሰንደቅ ዓላማም ከእሱ ጋር ተመሳሳይ ነው። |
+| flag-113 | Bulgaria | Hungary, Italy, Iran | From top to bottom its stripes are white, green and red.<br>ሰንበሮቹ ከላይ ወደ ታች ነጭ፣ አረንጓዴና ቀይ ናቸው። |
+| flag-114 | Estonia | Finland, Greece, Latvia | From top to bottom its stripes are blue, black and white.<br>ሰንበሮቹ ከላይ ወደ ታች ሰማያዊ፣ ጥቁርና ነጭ ናቸው። |
+| flag-115 | Latvia | Estonia, Denmark, Poland | Its dark red is often called Latvian red.<br>ጥቁር ቀዩ ቀለም ብዙ ጊዜ "የላትቪያ ቀይ" ይባላል። |
+| flag-116 | Lithuania | Estonia, Ukraine, Ghana | From top to bottom its stripes are yellow, green and red.<br>ሰንበሮቹ ከላይ ወደ ታች ቢጫ፣ አረንጓዴና ቀይ ናቸው። |
+| flag-117 | Slovakia | Czech Republic, Poland, Hungary | Its shield shows a white double cross on three blue hills.<br>ጋሻው በሦስት ሰማያዊ ኮረብቶች ላይ ነጭ ድርብ መስቀል ያሳያል። |
+| flag-118 | Slovenia | Czech Republic, Serbia, Croatia | Its shield shows Triglav, the country’s highest mountain.<br>ጋሻው የአገሪቱን ከፍተኛ ተራራ ትሪግላቭን ያሳያል። |
+| flag-119 | Bosnia and Herzegovina | Ukraine, Sweden, Kazakhstan | The three corners of the triangle stand for the country’s three main peoples.<br>የሦስት ማዕዘኑ ሦስት ጫፎች የአገሪቱን ሦስት ዋና ዋና ሕዝቦች ይወክላሉ። |
+| flag-120 | Albania | Montenegro, Serbia, Austria | It shows a black two-headed eagle on red.<br>በቀይ ላይ ባለ ሁለት ራስ ጥቁር ንስር ያሳያል። |
+| flag-121 | Montenegro | Albania, Spain, North Macedonia | A golden two-headed eagle stands on red inside a gold border.<br>በወርቃማ ጠርዝ በተከበበ ቀይ ላይ ባለ ሁለት ራስ ወርቃማ ንስር አለ። |
+| flag-122 | North Macedonia | Kyrgyzstan, Vietnam, Montenegro | A yellow sun with eight rays spreads across the red.<br>ስምንት ጨረሮች ያሏት ቢጫ ፀሐይ በቀዩ ላይ ተዘርግታለች። |
+| flag-123 | Moldova | Belgium, France, Spain | The eagle’s shield shows the head of an aurochs, a wild ox.<br>በንስሩ ላይ ያለው ጋሻ አውሮክስ የተባለ የዱር በሬን ራስ ያሳያል። |
+| flag-124 | Belarus | Portugal, Bulgaria, Hungary | A red and white woven pattern runs down the left side.<br>በግራ በኩል ቀይና ነጭ የጥልፍ ንድፍ አለው። |
+| flag-125 | Malta | Poland, Denmark, Georgia | It carries the George Cross, given to the island in 1942 for bravery.<br>በ1942 (እ.ኤ.አ.) ለደሴቲቱ ለጀግንነት የተሰጠውን የጆርጅ መስቀል ይዟል። |
+| flag-126 | Cyprus | Israel, Greece, Malta | It shows the shape of the island above two olive branches.<br>ከሁለት የወይራ ዝንጣፊዎች በላይ የደሴቲቱን ቅርጽ ያሳያል። |
+| flag-127 | Luxembourg | France, Czech Republic, Austria | Its blue is lighter than the blue of the Dutch flag.<br>ሰማያዊው ቀለም ከኔዘርላንድ ሰንደቅ ዓላማ ሰማያዊ ይልቅ ፈዛዛ ነው። |
+| flag-128 | Monaco | Austria, Denmark, Switzerland | It is almost the same as the flag of Indonesia.<br>ከኢንዶኔዥያ ሰንደቅ ዓላማ ጋር አንድ ዓይነት ነው ማለት ይቻላል። |
+| flag-129 | Israel | Greece, Finland, Cyprus | The blue star in the middle is the Star of David.<br>በመሃል ያለው ሰማያዊ ኮከብ የዳዊት ኮከብ ነው። |
+| flag-130 | Yemen | Austria, Poland, Germany | It has plain red, white and black stripes, with no emblem.<br>ምንም አርማ የሌለባቸው ቀይ፣ ነጭና ጥቁር ሰንበሮች አሉት። |
+| flag-131 | Kuwait | Lebanon, Oman, Iran | A black shape with a slanted top and bottom lies along the left side.<br>በግራ በኩል ላይና ታቹ ያዘነበለ ጥቁር ቅርጽ አለው። |
+| flag-132 | Oman | Kuwait, Bulgaria, Iran | Its emblem shows a curved dagger over two crossed swords.<br>አርማው በሁለት በተመሳቀሉ ሰይፎች ላይ ቆልማማ ጩቤ ያሳያል። |
+| flag-133 | Bahrain | Malta, Denmark, Turkey | Its five white points stand for the five pillars of Islam.<br>አምስቱ ነጭ ጫፎች አምስቱን የእስልምና ምሰሶዎች ይወክላሉ። |
+| flag-134 | Cambodia | Thailand, Laos, Myanmar | It shows the temple of Angkor Wat.<br>የአንግኮር ዋት ቤተ መቅደስን ያሳያል። |
+| flag-135 | Myanmar | Vietnam, Laos, Cambodia | This design, with one large white star, dates from 2010.<br>አንድ ትልቅ ነጭ ኮከብ ያለበት ይህ ንድፍ ከ2010 (እ.ኤ.አ.) ጀምሮ ያገለግላል። |
+| flag-136 | Laos | Cambodia, Thailand, Costa Rica | The white circle stands for the full moon over the Mekong River.<br>ነጩ ክብ በሜኮንግ ወንዝ ላይ ያለችን ሙሉ ጨረቃ ይወክላል። |
+| flag-137 | Mongolia | Kyrgyzstan, China, North Macedonia | The yellow symbol on the left is called the soyombo.<br>በግራ በኩል ያለው ቢጫ ምልክት ሶዮምቦ ይባላል። |
+| flag-138 | Uzbekistan | Azerbaijan, Turkmenistan, Tajikistan | It has a crescent moon and twelve stars.<br>ግማሽ ጨረቃና አሥራ ሁለት ኮከቦች አሉት። |
+| flag-139 | Tajikistan | Iran, Hungary, Uzbekistan | A golden crown stands under seven stars in the middle.<br>በመሃል ከሰባት ኮከቦች በታች ወርቃማ ዘውድ አለ። |
+| flag-140 | Bahamas | Jamaica, Cuba, Tanzania | The bright blue stripes stand for the sea around the islands.<br>ደማቅ ሰማያዊ ሰንበሮቹ በደሴቶቹ ዙሪያ ያለውን ባሕር ይወክላሉ። |
+| flag-141 | Turkmenistan | Uzbekistan, Pakistan, Saudi Arabia | The band on the left shows five carpet patterns.<br>በግራ በኩል ያለው ሰንበር አምስት የምንጣፍ ንድፎችን ያሳያል። |
+| flag-142 | Azerbaijan | Uzbekistan, Iran, Turkey | Its star has eight points.<br>ኮከቡ ስምንት ጫፎች አሉት። |
+| flag-143 | Armenia | Colombia, Russia, Germany | From top to bottom its stripes are red, blue and orange.<br>ሰንበሮቹ ከላይ ወደ ታች ቀይ፣ ሰማያዊና ብርቱካናማ ናቸው። |
+| flag-144 | Georgia | Malta, Denmark, Switzerland | It has one large red cross and four small ones.<br>አንድ ትልቅ ቀይ መስቀልና አራት ትናንሽ መስቀሎች አሉት። |
+| flag-145 | Peru | Canada, Austria, Denmark | Its red, white and red stripes stand upright.<br>ቀይ፣ ነጭና ቀይ ሰንበሮቹ ቀጥ ብለው የቆሙ ናቸው። |
+| flag-146 | Uruguay | Argentina, Greece, Cuba | Its nine stripes stand for the first nine regions of the country.<br>ዘጠኙ ሰንበሮች የአገሪቱን የመጀመሪያ ዘጠኝ ክፍለ ግዛቶች ይወክላሉ። |
+| flag-147 | Panama | Chile, Cuba, United States | It is divided into four rectangles, and two of them hold a star.<br>በአራት አራት ማዕዘኖች የተከፈለ ሲሆን ሁለቱ ኮከብ አላቸው። |
+| flag-148 | Venezuela | Philippines, Chile, Russia | Eight white stars form an arc in the middle.<br>በመሃል ስምንት ነጭ ኮከቦች ቅስት ይሠራሉ። |
+| flag-149 | Costa Rica | Cuba, Panama, France | A wide red stripe lies between white and blue ones.<br>ሰፊ ቀይ ሰንበር በነጭና በሰማያዊ ሰንበሮች መካከል ይገኛል። |
+| flag-150 | New Zealand | United Kingdom, Fiji, United States | Its four red stars show the Southern Cross.<br>አራቱ ቀይ ኮከቦች "ደቡባዊ መስቀል" የተባሉትን ኮከቦች ያሳያሉ። |
+
+## More capital questions (50)
+
+| Id | Question | Right answer | Wrong answers | Fact |
+| --- | --- | --- | --- | --- |
+| cap-79 | What is the capital of Cape Verde?<br>የኬፕ ቨርዴ ዋና ከተማ የትኛው ነው? | Praia<br>ፕራያ | Mindelo / ሚንዴሎ<br>Banjul / ባንጁል<br>Bissau / ቢሳው | Praia means “beach” in Portuguese.<br>ፕራያ በፖርቱጋልኛ "የባሕር ዳርቻ" ማለት ነው። |
+| cap-80 | What is the capital of the Comoros?<br>የኮሞሮስ ዋና ከተማ የትኛው ነው? | Moroni<br>ሞሮኒ | Mutsamudu / ሙትሳሙዱ<br>Port Louis / ፖርት ሉዊስ<br>Antananarivo / አንታናናሪቮ | Moroni lies at the foot of the Karthala volcano.<br>ሞሮኒ በካርታላ እሳተ ገሞራ ሥር ትገኛለች። |
+| cap-81 | What is the capital of Eswatini?<br>የኤስዋቲኒ ዋና ከተማ የትኛው ነው? | Mbabane<br>ምባባኔ | Manzini / ማንዚኒ<br>Maseru / ማሴሩ<br>Maputo / ማፑቶ | The country was called Swaziland until 2018.<br>አገሪቱ እስከ 2018 (እ.ኤ.አ.) ድረስ ስዋዚላንድ ትባል ነበር። |
+| cap-82 | What is the capital of Albania?<br>የአልባኒያ ዋና ከተማ የትኛው ነው? | Tirana<br>ቲራና | Durrës / ዱረስ<br>Skopje / ስኮፕዬ<br>Pristina / ፕሪስቲና | Its main square is named after the national hero Skanderbeg.<br>ዋናው አደባባይዋ በብሔራዊ ጀግናው ስካንደርቤግ ስም ይጠራል። |
+| cap-83 | What is the capital of Bosnia and Herzegovina?<br>የቦስኒያና ሄርዞጎቪና ዋና ከተማ የትኛው ነው? | Sarajevo<br>ሳራዬቮ | Mostar / ሞስታር<br>Banja Luka / ባንያ ሉካ<br>Zagreb / ዛግሬብ | Sarajevo hosted the 1984 Winter Olympics.<br>ሳራዬቮ የ1984ቱን (እ.ኤ.አ.) የክረምት ኦሎምፒክ አስተናግዳለች። |
+| cap-84 | What is the capital of Bulgaria?<br>የቡልጋሪያ ዋና ከተማ የትኛው ነው? | Sofia<br>ሶፊያ | Plovdiv / ፕሎቭዲቭ<br>Varna / ቫርና<br>Bucharest / ቡካሬስት | Varna is a port on the Black Sea.<br>ቫርና በጥቁር ባሕር ላይ የምትገኝ የወደብ ከተማ ናት። |
+| cap-85 | What is the capital of Croatia?<br>የክሮኤሽያ ዋና ከተማ የትኛው ነው? | Zagreb<br>ዛግሬብ | Split / ስፕሊት<br>Dubrovnik / ዱብሮቭኒክ<br>Ljubljana / ሉብሊያና | Split grew up around the palace of the Roman emperor Diocletian.<br>ስፕሊት ያደገችው በሮማው ንጉሠ ነገሥት ዲዮቅልጥያኖስ ቤተ መንግሥት ዙሪያ ነው። |
+| cap-86 | What is the capital of Iceland?<br>የአይስላንድ ዋና ከተማ የትኛው ነው? | Reykjavik<br>ሬይኪያቪክ | Akureyri / አኩሬይሪ<br>Oslo / ኦስሎ<br>Helsinki / ሄልሲንኪ | It is the northernmost capital of any independent country.<br>ከነፃ አገሮች ዋና ከተሞች ሁሉ በሰሜን ጫፍ የምትገኘው ናት። |
+| cap-87 | What is the capital of Latvia?<br>የላትቪያ ዋና ከተማ የትኛው ነው? | Riga<br>ሪጋ | Daugavpils / ዳውጋቭፒልስ<br>Tallinn / ታሊን<br>Vilnius / ቪልኒየስ | Tallinn is the capital of Estonia and Vilnius of Lithuania.<br>ታሊን የኢስቶኒያ፣ ቪልኒየስ የሊቱዌኒያ ዋና ከተሞች ናቸው። |
+| cap-88 | What is the capital of Lithuania?<br>የሊቱዌኒያ ዋና ከተማ የትኛው ነው? | Vilnius<br>ቪልኒየስ | Kaunas / ካውናስ<br>Riga / ሪጋ<br>Minsk / ሚንስክ | Kaunas was the temporary capital between the two world wars.<br>ካውናስ በሁለቱ የዓለም ጦርነቶች መካከል ጊዜያዊ ዋና ከተማ ነበረች። |
+| cap-89 | What is the capital of Malta?<br>የማልታ ዋና ከተማ የትኛው ነው? | Valletta<br>ቫሌታ | Mdina / ምዲና<br>Sliema / ስሊማ<br>Palermo / ፓሌርሞ | Mdina was the island’s old capital.<br>ምዲና የደሴቲቱ የቀድሞ ዋና ከተማ ነበረች። |
+| cap-90 | What is the capital of Moldova?<br>የሞልዶቫ ዋና ከተማ የትኛው ነው? | Chișinău<br>ኪሺናው | Tiraspol / ቲራስፖል<br>Bălți / በልትሲ<br>Iași / ያሽ | Moldova lies between Romania and Ukraine.<br>ሞልዶቫ በሮማንያና በዩክሬን መካከል ትገኛለች። |
+| cap-91 | What is the capital of Montenegro?<br>የሞንቴኔግሮ ዋና ከተማ የትኛው ነው? | Podgorica<br>ፖድጎሪጻ | Cetinje / ፀቲኜ<br>Budva / ቡድቫ<br>Tirana / ቲራና | Cetinje is the old royal capital.<br>ፀቲኜ የቀድሞዋ የነገሥታት ዋና ከተማ ናት። |
+| cap-92 | What is the capital of North Macedonia?<br>የሰሜን መቄዶንያ ዋና ከተማ የትኛው ነው? | Skopje<br>ስኮፕዬ | Ohrid / ኦህሪድ<br>Bitola / ቢቶላ<br>Sofia / ሶፊያ | Mother Teresa was born in Skopje in 1910.<br>እናት ቴሬዛ በ1910 (እ.ኤ.አ.) በስኮፕዬ ተወለዱ። |
+| cap-93 | What is the capital of Serbia?<br>የሰርቢያ ዋና ከተማ የትኛው ነው? | Belgrade<br>ቤልግሬድ | Novi Sad / ኖቪ ሳድ<br>Niš / ኒሽ<br>Zagreb / ዛግሬብ | It stands where the River Sava meets the Danube.<br>የሳቫ ወንዝ ከዳኑብ ጋር በሚገናኝበት ቦታ ላይ ትገኛለች። |
+| cap-94 | What is the capital of Slovakia?<br>የስሎቫኪያ ዋና ከተማ የትኛው ነው? | Bratislava<br>ብራቲስላቫ | Košice / ኮሺትሴ<br>Prague / ፕራግ<br>Budapest / ቡዳፔስት | It lies right on the borders with Austria and Hungary.<br>ከኦስትሪያና ከሃንጋሪ ድንበር ላይ ትገኛለች። |
+| cap-95 | What is the capital of Armenia?<br>የአርሜኒያ ዋና ከተማ የትኛው ነው? | Yerevan<br>ዬሬቫን | Gyumri / ግዩምሪ<br>Tbilisi / ትብሊሲ<br>Baku / ባኩ | Mount Ararat can be seen from the city.<br>ከከተማዋ የአራራት ተራራ ይታያል። |
+| cap-96 | What is the capital of Azerbaijan?<br>የአዘርባጃን ዋና ከተማ የትኛው ነው? | Baku<br>ባኩ | Ganja / ጋንጃ<br>Yerevan / ዬሬቫን<br>Tbilisi / ትብሊሲ | It is the lowest national capital, about 28 m below sea level.<br>ከባሕር ወለል 28 ሜትር ገደማ ዝቅ ብላ የምትገኝ የዓለም ዝቅተኛዋ ዋና ከተማ ናት። |
+| cap-97 | What is the capital of Georgia?<br>የጆርጂያ ዋና ከተማ የትኛው ነው? | Tbilisi<br>ትብሊሲ | Batumi / ባቱሚ<br>Kutaisi / ኩታይሲ<br>Yerevan / ዬሬቫን | Batumi is a port on the Black Sea.<br>ባቱሚ በጥቁር ባሕር ላይ የምትገኝ የወደብ ከተማ ናት። |
+| cap-98 | What is the capital of Bahrain?<br>የባሕሬን ዋና ከተማ የትኛው ነው? | Manama<br>ማናማ | Muharraq / ሙሐረቅ<br>Doha / ዶሃ<br>Abu Dhabi / አቡ ዳቢ | A long causeway links Bahrain to Saudi Arabia.<br>ረጅም ድልድይ ባሕሬንን ከሳዑዲ ዓረቢያ ጋር ያገናኛል። |
+| cap-99 | What is the capital of Bhutan?<br>የቡታን ዋና ከተማ የትኛው ነው? | Thimphu<br>ቲምፉ | Paro / ፓሮ<br>Punakha / ፑናካ<br>Kathmandu / ካትማንዱ | Punakha is the old capital.<br>ፑናካ የቀድሞዋ ዋና ከተማ ናት። |
+| cap-100 | What is the capital of Brunei?<br>የብሩናይ ዋና ከተማ የትኛው ነው? | Bandar Seri Begawan<br>ባንዳር ሴሪ ቤጋዋን | Kuala Belait / ኩዋላ ቤላይት<br>Kuching / ኩቺንግ<br>Kota Kinabalu / ኮታ ኪናባሉ | Kuching and Kota Kinabalu are cities in Malaysia.<br>ኩቺንግና ኮታ ኪናባሉ በማሌዥያ የሚገኙ ከተሞች ናቸው። |
+| cap-101 | What is the capital of Cambodia?<br>የካምቦዲያ ዋና ከተማ የትኛው ነው? | Phnom Penh<br>ፕኖም ፔን | Siem Reap / ሲየም ሪፕ<br>Battambang / ባታምባንግ<br>Vientiane / ቪየንቲያን | Siem Reap is the town nearest to the temples of Angkor.<br>ሲየም ሪፕ ለአንግኮር ቤተ መቅደሶች የምትቀርበው ከተማ ናት። |
+| cap-102 | What is the capital of Kazakhstan?<br>የካዛክስታን ዋና ከተማ የትኛው ነው? | Astana<br>አስታና | Almaty / አልማቲ<br>Shymkent / ሺምኬንት<br>Tashkent / ታሽከንት | Almaty was the capital until 1997.<br>እስከ 1997 (እ.ኤ.አ.) ድረስ ዋና ከተማዋ አልማቲ ነበረች። |
+| cap-103 | What is the capital of Kyrgyzstan?<br>የኪርጊስታን ዋና ከተማ የትኛው ነው? | Bishkek<br>ቢሽኬክ | Osh / ኦሽ<br>Almaty / አልማቲ<br>Dushanbe / ዱሻንቤ | In Soviet times the city was called Frunze.<br>በሶቪየት ዘመን ከተማዋ ፍሩንዜ ትባል ነበር። |
+| cap-104 | What is the capital of the Maldives?<br>የማልዲቭስ ዋና ከተማ የትኛው ነው? | Malé<br>ማሌ | Addu City / አዱ ሲቲ<br>Colombo / ኮሎምቦ<br>Victoria / ቪክቶሪያ | Malé is a small island and one of the most crowded cities in the world.<br>ማሌ ትንሽ ደሴት ስትሆን በዓለም እጅግ ከተጨናነቁ ከተሞች አንዷ ናት። |
+| cap-105 | What is the capital of Mongolia?<br>የሞንጎሊያ ዋና ከተማ የትኛው ነው? | Ulaanbaatar<br>ኡላንባታር | Erdenet / ኤርደነት<br>Darkhan / ዳርካን<br>Astana / አስታና | On average it is the coldest national capital in the world.<br>በአማካይ የዓለም ቀዝቃዛዋ ዋና ከተማ ናት። |
+| cap-106 | What is the capital of North Korea?<br>የሰሜን ኮሪያ ዋና ከተማ የትኛው ነው? | Pyongyang<br>ፒዮንግያንግ | Kaesong / ኬሶንግ<br>Hamhung / ሃምሁንግ<br>Seoul / ሴኡል | Seoul is the capital of South Korea.<br>ሴኡል የደቡብ ኮሪያ ዋና ከተማ ናት። |
+| cap-107 | What is the capital of Syria?<br>የሶሪያ ዋና ከተማ የትኛው ነው? | Damascus<br>ደማስቆ | Aleppo / አሌፖ<br>Homs / ሆምስ<br>Beirut / ቤይሩት | People have lived in Damascus without a break for thousands of years.<br>ሰዎች በደማስቆ ለሺህ ዓመታት ያለማቋረጥ ኖረዋል። |
+| cap-108 | What is the capital of Tajikistan?<br>የታጂኪስታን ዋና ከተማ የትኛው ነው? | Dushanbe<br>ዱሻንቤ | Khujand / ኩጃንድ<br>Bishkek / ቢሽኬክ<br>Tashkent / ታሽከንት | Its name means “Monday”, after a market held on that day.<br>ስሟ "ሰኞ" ማለት ሲሆን የመጣው በዚያ ቀን ከሚቆም ገበያ ነው። |
+| cap-109 | What is the capital of Timor-Leste?<br>የቲሞር ሌስቴ ዋና ከተማ የትኛው ነው? | Dili<br>ዲሊ | Baucau / ባውካው<br>Kupang / ኩፓንግ<br>Denpasar / ዴንፓሳር | Timor-Leste became independent in 2002.<br>ቲሞር ሌስቴ በ2002 (እ.ኤ.አ.) ነፃ ሆነች። |
+| cap-110 | What is the capital of Turkmenistan?<br>የቱርክሜኒስታን ዋና ከተማ የትኛው ነው? | Ashgabat<br>አሽጋባት | Mary / ማሪ<br>Türkmenbaşy / ቱርክመንባሺ<br>Samarkand / ሳማርካንድ | The city is known for its many white marble buildings.<br>ከተማዋ በብዙ ነጭ የእምነበረድ ሕንፃዎቿ ትታወቃለች። |
+| cap-111 | What is the capital of Uzbekistan?<br>የኡዝቤኪስታን ዋና ከተማ የትኛው ነው? | Tashkent<br>ታሽከንት | Samarkand / ሳማርካንድ<br>Bukhara / ቡኻራ<br>Bishkek / ቢሽኬክ | Samarkand and Bukhara were great cities on the Silk Road.<br>ሳማርካንድና ቡኻራ በሐር መንገድ ላይ የነበሩ ታላላቅ ከተሞች ናቸው። |
+| cap-112 | What is the capital of the Bahamas?<br>የባሃማስ ዋና ከተማ የትኛው ነው? | Nassau<br>ናሶ | Freeport / ፍሪፖርት<br>Kingston / ኪንግስተን<br>Bridgetown / ብሪጅታውን | Nassau is on the island of New Providence.<br>ናሶ በኒው ፕሮቪደንስ ደሴት ላይ ትገኛለች። |
+| cap-113 | What is the capital of Barbados?<br>የባርቤዶስ ዋና ከተማ የትኛው ነው? | Bridgetown<br>ብሪጅታውን | Castries / ካስትሪስ<br>Kingstown / ኪንግስታውን<br>Port of Spain / ፖርት ኦፍ ስፔን | Barbados became a republic in 2021.<br>ባርቤዶስ በ2021 (እ.ኤ.አ.) ሪፐብሊክ ሆነች። |
+| cap-114 | What is the capital of Belize?<br>የቤሊዝ ዋና ከተማ የትኛው ነው? | Belmopan<br>ቤልሞፓን | Belize City / ቤሊዝ ሲቲ<br>San Ignacio / ሳን ኢግናሲዮ<br>Guatemala City / ጓቴማላ ሲቲ | A hurricane badly damaged Belize City in 1961, so a new capital was built inland.<br>በ1961 (እ.ኤ.አ.) አውሎ ነፋስ ቤሊዝ ሲቲን ክፉኛ ስለጎዳ አዲስ ዋና ከተማ ከባሕር ርቆ ተሠራ። |
+| cap-115 | What is the capital of Costa Rica?<br>የኮስታ ሪካ ዋና ከተማ የትኛው ነው? | San José<br>ሳን ሆሴ | Limón / ሊሞን<br>Managua / ማናጓ<br>San Juan / ሳን ሁዋን | Costa Rica did away with its army in 1948.<br>ኮስታ ሪካ በ1948 (እ.ኤ.አ.) ሠራዊቷን አፈረሰች። |
+| cap-116 | What is the capital of the Dominican Republic?<br>የዶሚኒካን ሪፐብሊክ ዋና ከተማ የትኛው ነው? | Santo Domingo<br>ሳንቶ ዶሚንጎ | Santiago de los Caballeros / ሳንቲያጎ ዴ ሎስ ካባዬሮስ<br>Punta Cana / ፑንታ ካና<br>San Juan / ሳን ሁዋን | It is the oldest European-built city in the Americas that is still lived in.<br>በአሜሪካ አህጉራት አውሮፓውያን ከመሠረቷቸውና እስካሁን ሰው ከሚኖርባቸው ከተሞች ጥንታዊቷ ናት። |
+| cap-117 | What is the capital of El Salvador?<br>የኤል ሳልቫዶር ዋና ከተማ የትኛው ነው? | San Salvador<br>ሳን ሳልቫዶር | Santa Ana / ሳንታ አና<br>San José / ሳን ሆሴ<br>Tegucigalpa / ቴጉሲጋልፓ | El Salvador is the smallest country in Central America.<br>ኤል ሳልቫዶር በመካከለኛው አሜሪካ ትንሿ አገር ናት። |
+| cap-118 | What is the capital of Guyana?<br>የጋያና ዋና ከተማ የትኛው ነው? | Georgetown<br>ጆርጅታውን | Linden / ሊንደን<br>Paramaribo / ፓራማሪቦ<br>Cayenne / ካየን | Guyana is the only country in South America where English is the official language.<br>ጋያና በደቡብ አሜሪካ እንግሊዝኛ የሥራ ቋንቋዋ የሆነ ብቸኛ አገር ናት። |
+| cap-119 | What is the capital of Haiti?<br>የሄይቲ ዋና ከተማ የትኛው ነው? | Port-au-Prince<br>ፖርቶፕሪንስ | Cap-Haïtien / ካፕ ሄይሲየን<br>Santo Domingo / ሳንቶ ዶሚንጎ<br>Fort-de-France / ፎር ደ ፍራንስ | Haiti won its independence in 1804, after enslaved people rose up.<br>ሄይቲ በባርነት የነበሩ ሰዎች ካመፁ በኋላ በ1804 (እ.ኤ.አ.) ነፃነቷን አገኘች። |
+| cap-120 | What is the capital of Honduras?<br>የሆንዱራስ ዋና ከተማ የትኛው ነው? | Tegucigalpa<br>ቴጉሲጋልፓ | San Pedro Sula / ሳን ፔድሮ ሱላ<br>La Ceiba / ላ ሴይባ<br>Managua / ማናጓ | San Pedro Sula is the country’s main industrial city.<br>ሳን ፔድሮ ሱላ የአገሪቱ ዋና የኢንዱስትሪ ከተማ ናት። |
+| cap-121 | What is the capital of Nicaragua?<br>የኒካራጓ ዋና ከተማ የትኛው ነው? | Managua<br>ማናጓ | León / ሌዮን<br>Granada / ግራናዳ<br>San Salvador / ሳን ሳልቫዶር | It was chosen as a compromise between the rival cities León and Granada.<br>የተመረጠችው በተቀናቃኞቹ በሌዮንና በግራናዳ ከተሞች መካከል ለማስታረቅ ነው። |
+| cap-122 | What is the capital of Paraguay?<br>የፓራጓይ ዋና ከተማ የትኛው ነው? | Asunción<br>አሱንሲዮን | Ciudad del Este / ሲዩዳድ ዴል ኤስቴ<br>Encarnación / ኤንካርናሲዮን<br>Montevideo / ሞንቴቪዴዮ | Paraguay has no sea coast.<br>ፓራጓይ የባሕር በር የላትም። |
+| cap-123 | What is the capital of Suriname?<br>የሱሪናም ዋና ከተማ የትኛው ነው? | Paramaribo<br>ፓራማሪቦ | Nieuw Nickerie / ኒው ኒከሪ<br>Georgetown / ጆርጅታውን<br>Cayenne / ካየን | Dutch is the official language of Suriname.<br>የሱሪናም የሥራ ቋንቋ ደችኛ ነው። |
+| cap-124 | What is the capital of Trinidad and Tobago?<br>የትሪኒዳድና ቶቤጎ ዋና ከተማ የትኛው ነው? | Port of Spain<br>ፖርት ኦፍ ስፔን | San Fernando / ሳን ፈርናንዶ<br>Scarborough / ስካርቦሮ<br>Bridgetown / ብሪጅታውን | The steel drum was invented in Trinidad.<br>የብረት ከበሮ (ስቲል ድራም) የተፈለሰፈው በትሪኒዳድ ነው። |
+| cap-125 | What is the capital of Uruguay?<br>የኡራጓይ ዋና ከተማ የትኛው ነው? | Montevideo<br>ሞንቴቪዴዮ | Punta del Este / ፑንታ ዴል ኤስቴ<br>Salto / ሳልቶ<br>Asunción / አሱንሲዮን | Every match of the first World Cup, in 1930, was played in Montevideo.<br>በ1930 (እ.ኤ.አ.) የመጀመሪያው የዓለም ዋንጫ ጨዋታዎች ሁሉ የተካሄዱት በሞንቴቪዴዮ ነው። |
+| cap-126 | What is the capital of Venezuela?<br>የቬንዙዌላ ዋና ከተማ የትኛው ነው? | Caracas<br>ካራካስ | Maracaibo / ማራካይቦ<br>Valencia / ቫሌንሲያ<br>Bogotá / ቦጎታ | The independence leader Simón Bolívar was born in Caracas.<br>የነፃነት መሪው ሲሞን ቦሊቫር የተወለደው በካራካስ ነው። |
+| cap-127 | What is the capital of Fiji?<br>የፊጂ ዋና ከተማ የትኛው ነው? | Suva<br>ሱቫ | Nadi / ናንዲ<br>Lautoka / ላውቶካ<br>Apia / አፒያ | Suva is on Viti Levu, the largest island of Fiji.<br>ሱቫ በፊጂ ትልቁ ደሴት በቪቲ ሌቩ ላይ ትገኛለች። |
+| cap-128 | What is the capital of Papua New Guinea?<br>የፓፑዋ ኒው ጊኒ ዋና ከተማ የትኛው ነው? | Port Moresby<br>ፖርት ሞርስቢ | Lae / ላይ<br>Madang / ማዳንግ<br>Honiara / ሆኒያራ | More than 800 languages are spoken in Papua New Guinea.<br>በፓፑዋ ኒው ጊኒ ከ800 በላይ ቋንቋዎች ይነገራሉ። |

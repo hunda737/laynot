@@ -72,7 +72,7 @@ describe('content', () => {
       const inCat = QUESTIONS.filter((q) => q.category === id);
       // Geography's country-capital questions moved to their own category.
       const moved = id === 'geography';
-      expect(inCat).toHaveLength(moved ? 78 : 100);
+      expect(inCat).toHaveLength(moved ? 78 : id === 'flags' || id === 'capitals' ? 150 : 100);
       for (const level of DIFFICULTIES) {
         expect(inCat.filter((q) => q.difficulty === level).length).toBeGreaterThanOrEqual(moved ? 20 : 25);
       }

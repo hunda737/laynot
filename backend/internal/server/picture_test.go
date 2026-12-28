@@ -126,7 +126,7 @@ func TestPictureUploadAndServing(t *testing.T) {
 		Flags []picture.Flag `json:"flags"`
 	}
 	e.must(200, "GET", "/v1/admin/pictures/flags", ed, nil, &flags)
-	if len(flags.Flags) != 100 {
+	if len(flags.Flags) != 150 {
 		t.Fatalf("flags: %d", len(flags.Flags))
 	}
 }

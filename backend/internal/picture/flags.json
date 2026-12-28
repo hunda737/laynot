@@ -8,6 +8,22 @@
     }
   },
   {
+    "code": "al",
+    "key": "648e8af2f2c67273399923877c4bf76b",
+    "name": {
+      "en": "Albania",
+      "am": "አልባኒያ"
+    }
+  },
+  {
+    "code": "am",
+    "key": "9cd3f564282055e062b8e0edc96c4f96",
+    "name": {
+      "en": "Armenia",
+      "am": "አርሜኒያ"
+    }
+  },
+  {
     "code": "ao",
     "key": "8a26cee926677cc68d1d42b15c3b2568",
     "name": {
@@ -40,6 +56,22 @@
     }
   },
   {
+    "code": "az",
+    "key": "15d5c7f46b7f8fa098ac4546f8e96af8",
+    "name": {
+      "en": "Azerbaijan",
+      "am": "አዘርባጃን"
+    }
+  },
+  {
+    "code": "ba",
+    "key": "93783110787adc2d7e7bb315104676bf",
+    "name": {
+      "en": "Bosnia and Herzegovina",
+      "am": "ቦስኒያና ሄርዞጎቪና"
+    }
+  },
+  {
     "code": "bd",
     "key": "005c9e18d16119ba0b8bd41a5d7429c9",
     "name": {
@@ -64,6 +96,22 @@
     }
   },
   {
+    "code": "bg",
+    "key": "59b1cd906d8f245630bfce0c54004ca6",
+    "name": {
+      "en": "Bulgaria",
+      "am": "ቡልጋሪያ"
+    }
+  },
+  {
+    "code": "bh",
+    "key": "00e049c85df1bad8387ff5e0266749b7",
+    "name": {
+      "en": "Bahrain",
+      "am": "ባሕሬን"
+    }
+  },
+  {
     "code": "bi",
     "key": "3e2968e3b5d1ca6716c1eefbc1ed0703",
     "name": {
@@ -72,11 +120,27 @@
     }
   },
   {
+    "code": "bj",
+    "key": "bb43713cc848db2edf81140a05052878",
+    "name": {
+      "en": "Benin",
+      "am": "ቤኒን"
+    }
+  },
+  {
     "code": "br",
     "key": "7ec9d0cfacd13a10fb3b13134181416d",
     "name": {
       "en": "Brazil",
       "am": "ብራዚል"
+    }
+  },
+  {
+    "code": "bs",
+    "key": "658f851e39f2fdf5f208c0d8dc4b30d0",
+    "name": {
+      "en": "Bahamas",
+      "am": "ባሃማስ"
     }
   },
   {
@@ -96,6 +160,14 @@
     }
   },
   {
+    "code": "by",
+    "key": "40cad9f92704455041f40f76b8c5747b",
+    "name": {
+      "en": "Belarus",
+      "am": "ቤላሩስ"
+    }
+  },
+  {
     "code": "ca",
     "key": "8a11d832f23f6df2206656652ca765bf",
     "name": {
@@ -109,6 +181,22 @@
     "name": {
       "en": "DR Congo",
       "am": "ዲ.ሪ. ኮንጎ"
+    }
+  },
+  {
+    "code": "cf",
+    "key": "5794a7fe25f581db9156246856c438cb",
+    "name": {
+      "en": "Central African Republic",
+      "am": "የመካከለኛው አፍሪካ ሪፐብሊክ"
+    }
+  },
+  {
+    "code": "cg",
+    "key": "6edbbc73211ea0500751cf4bef1411dd",
+    "name": {
+      "en": "Republic of the Congo",
+      "am": "ኮንጎ ሪፐብሊክ"
     }
   },
   {
@@ -160,11 +248,35 @@
     }
   },
   {
+    "code": "cr",
+    "key": "4567801beb19d0ac9c6bf31db6a00b11",
+    "name": {
+      "en": "Costa Rica",
+      "am": "ኮስታ ሪካ"
+    }
+  },
+  {
     "code": "cu",
     "key": "278ae1ccc1965047e9160bbe19e72be6",
     "name": {
       "en": "Cuba",
       "am": "ኩባ"
+    }
+  },
+  {
+    "code": "cv",
+    "key": "b0d8d7952877631d7f3a9467dc0972df",
+    "name": {
+      "en": "Cape Verde",
+      "am": "ኬፕ ቨርዴ"
+    }
+  },
+  {
+    "code": "cy",
+    "key": "7c6d930f77eab69f5bbeb29d497bcead",
+    "name": {
+      "en": "Cyprus",
+      "am": "ቆጵሮስ"
     }
   },
   {
@@ -205,6 +317,14 @@
     "name": {
       "en": "Algeria",
       "am": "አልጄሪያ"
+    }
+  },
+  {
+    "code": "ee",
+    "key": "9ccda6414402b80b63f21d18e3305631",
+    "name": {
+      "en": "Estonia",
+      "am": "ኢስቶኒያ"
     }
   },
   {
@@ -272,11 +392,27 @@
     }
   },
   {
+    "code": "ge",
+    "key": "93ce85de2ff40199608ce246c375fa5c",
+    "name": {
+      "en": "Georgia",
+      "am": "ጆርጂያ"
+    }
+  },
+  {
     "code": "gh",
     "key": "60cda118c35176b67b371fb626d07eb8",
     "name": {
       "en": "Ghana",
       "am": "ጋና"
+    }
+  },
+  {
+    "code": "gm",
+    "key": "37b6aa1afe23a5ee80d9824bd215e473",
+    "name": {
+      "en": "Gambia",
+      "am": "ጋምቢያ"
     }
   },
   {
@@ -325,6 +461,14 @@
     "name": {
       "en": "Ireland",
       "am": "አየርላንድ"
+    }
+  },
+  {
+    "code": "il",
+    "key": "489a675ff5e3777c086a272ccbcd101b",
+    "name": {
+      "en": "Israel",
+      "am": "እስራኤል"
     }
   },
   {
@@ -400,6 +544,22 @@
     }
   },
   {
+    "code": "kh",
+    "key": "0b642511ee9bca145b348741b9407f81",
+    "name": {
+      "en": "Cambodia",
+      "am": "ካምቦዲያ"
+    }
+  },
+  {
+    "code": "km",
+    "key": "7138ac43154756f887f17261f39dc932",
+    "name": {
+      "en": "Comoros",
+      "am": "ኮሞሮስ"
+    }
+  },
+  {
     "code": "kp",
     "key": "5a525bb4ee13630d6cbb8f91ee84593d",
     "name": {
@@ -416,11 +576,27 @@
     }
   },
   {
+    "code": "kw",
+    "key": "fc9580e5c8bb94b6905a8dc19e0345ae",
+    "name": {
+      "en": "Kuwait",
+      "am": "ኩዌት"
+    }
+  },
+  {
     "code": "kz",
     "key": "b57c3de42af6763a119a1b4b26313d9c",
     "name": {
       "en": "Kazakhstan",
       "am": "ካዛክስታን"
+    }
+  },
+  {
+    "code": "la",
+    "key": "75b2184979407b532e861cf74eb0f9c4",
+    "name": {
+      "en": "Laos",
+      "am": "ላኦስ"
     }
   },
   {
@@ -456,6 +632,30 @@
     }
   },
   {
+    "code": "lt",
+    "key": "081a3669e9841119f16ab6653b088f70",
+    "name": {
+      "en": "Lithuania",
+      "am": "ሊቱዌኒያ"
+    }
+  },
+  {
+    "code": "lu",
+    "key": "da95893d55d2a8137a8ce39263ab8fd0",
+    "name": {
+      "en": "Luxembourg",
+      "am": "ሉክሰምበርግ"
+    }
+  },
+  {
+    "code": "lv",
+    "key": "85695e2d93fd73bc184a58e5a14550c6",
+    "name": {
+      "en": "Latvia",
+      "am": "ላትቪያ"
+    }
+  },
+  {
     "code": "ly",
     "key": "dd0cdf1642a790bc920f29395a5e0055",
     "name": {
@@ -472,6 +672,30 @@
     }
   },
   {
+    "code": "mc",
+    "key": "fde426b6a6bd2111cc863af7f36a0aea",
+    "name": {
+      "en": "Monaco",
+      "am": "ሞናኮ"
+    }
+  },
+  {
+    "code": "md",
+    "key": "91a202b312568d773f6d516e2de80d4e",
+    "name": {
+      "en": "Moldova",
+      "am": "ሞልዶቫ"
+    }
+  },
+  {
+    "code": "me",
+    "key": "901a41c35b9c22cd1d70bf3708b16d99",
+    "name": {
+      "en": "Montenegro",
+      "am": "ሞንቴኔግሮ"
+    }
+  },
+  {
     "code": "mg",
     "key": "7ce9e9614a9433f6208770be99547e3c",
     "name": {
@@ -480,11 +704,51 @@
     }
   },
   {
+    "code": "mk",
+    "key": "b6339d2b50d0c140d01c3a4d25e6600f",
+    "name": {
+      "en": "North Macedonia",
+      "am": "ሰሜን መቄዶንያ"
+    }
+  },
+  {
     "code": "ml",
     "key": "1e451db9d4d78d57f3b3508fc99928a5",
     "name": {
       "en": "Mali",
       "am": "ማሊ"
+    }
+  },
+  {
+    "code": "mm",
+    "key": "0ce942552ea27c7f2a3fb45c4e7b866a",
+    "name": {
+      "en": "Myanmar",
+      "am": "ሚያንማር"
+    }
+  },
+  {
+    "code": "mn",
+    "key": "ea06ee25d8cc41541b36bb91f4c00662",
+    "name": {
+      "en": "Mongolia",
+      "am": "ሞንጎሊያ"
+    }
+  },
+  {
+    "code": "mr",
+    "key": "71f52284be4eef2a55e5f0491b199fa0",
+    "name": {
+      "en": "Mauritania",
+      "am": "ሞሪታኒያ"
+    }
+  },
+  {
+    "code": "mt",
+    "key": "0a5508a1d2c828c4d5b3e4ed496bb99c",
+    "name": {
+      "en": "Malta",
+      "am": "ማልታ"
     }
   },
   {
@@ -576,6 +840,38 @@
     }
   },
   {
+    "code": "nz",
+    "key": "ccce295b8dee39875fe82942076a0120",
+    "name": {
+      "en": "New Zealand",
+      "am": "ኒው ዚላንድ"
+    }
+  },
+  {
+    "code": "om",
+    "key": "304b9c169dc56b957d617d89a30ff5c8",
+    "name": {
+      "en": "Oman",
+      "am": "ኦማን"
+    }
+  },
+  {
+    "code": "pa",
+    "key": "6ac994b7a143950532820d1b8922374f",
+    "name": {
+      "en": "Panama",
+      "am": "ፓናማ"
+    }
+  },
+  {
+    "code": "pe",
+    "key": "159467d6ea56fa3e4fb9c790a6d1cd2c",
+    "name": {
+      "en": "Peru",
+      "am": "ፔሩ"
+    }
+  },
+  {
     "code": "pg",
     "key": "0af540afabd07d3bfad1735d9285a078",
     "name": {
@@ -621,6 +917,14 @@
     "name": {
       "en": "Qatar",
       "am": "ኳታር"
+    }
+  },
+  {
+    "code": "ro",
+    "key": "9d67655b48ca8ee3faf95eadde198fa9",
+    "name": {
+      "en": "Romania",
+      "am": "ሮማንያ"
     }
   },
   {
@@ -688,6 +992,30 @@
     }
   },
   {
+    "code": "si",
+    "key": "4476b3e711aa1e4a72264f90772e761c",
+    "name": {
+      "en": "Slovenia",
+      "am": "ስሎቬንያ"
+    }
+  },
+  {
+    "code": "sk",
+    "key": "c7e1e4fb4c1d1f0af37cee7265520cc0",
+    "name": {
+      "en": "Slovakia",
+      "am": "ስሎቫኪያ"
+    }
+  },
+  {
+    "code": "sl",
+    "key": "83ee64550922f9e94d83c0d2b72f1a48",
+    "name": {
+      "en": "Sierra Leone",
+      "am": "ሴራሊዮን"
+    }
+  },
+  {
     "code": "sn",
     "key": "56026fd3a199f14ecdc256b2d35b15e2",
     "name": {
@@ -712,11 +1040,51 @@
     }
   },
   {
+    "code": "sz",
+    "key": "ee8002a82f62d92aea48c27f7740c6ba",
+    "name": {
+      "en": "Eswatini",
+      "am": "ኤስዋቲኒ"
+    }
+  },
+  {
+    "code": "td",
+    "key": "6f654873026815ed18de1bac5b76e5a2",
+    "name": {
+      "en": "Chad",
+      "am": "ቻድ"
+    }
+  },
+  {
+    "code": "tg",
+    "key": "ea27a2fd8ee65b9e123da39beca3180c",
+    "name": {
+      "en": "Togo",
+      "am": "ቶጎ"
+    }
+  },
+  {
     "code": "th",
     "key": "7bc3e04f671fa7734717d18746208445",
     "name": {
       "en": "Thailand",
       "am": "ታይላንድ"
+    }
+  },
+  {
+    "code": "tj",
+    "key": "d0c40d732bf634b4c3f2f221265ff6aa",
+    "name": {
+      "en": "Tajikistan",
+      "am": "ታጂኪስታን"
+    }
+  },
+  {
+    "code": "tm",
+    "key": "5959df362e90e014aa4b6ce1566fd296",
+    "name": {
+      "en": "Turkmenistan",
+      "am": "ቱርክሜኒስታን"
     }
   },
   {
@@ -768,11 +1136,43 @@
     }
   },
   {
+    "code": "uy",
+    "key": "09bdc0f106bfe1d340890bbd90d69144",
+    "name": {
+      "en": "Uruguay",
+      "am": "ኡራጓይ"
+    }
+  },
+  {
+    "code": "uz",
+    "key": "dd5e4c9d8464f4ca5222270df34a98ce",
+    "name": {
+      "en": "Uzbekistan",
+      "am": "ኡዝቤኪስታን"
+    }
+  },
+  {
+    "code": "ve",
+    "key": "d6188c71f1dc559e0741430dd0885920",
+    "name": {
+      "en": "Venezuela",
+      "am": "ቬንዙዌላ"
+    }
+  },
+  {
     "code": "vn",
     "key": "a93eb1d74536bafcc1aa70766e20cd26",
     "name": {
       "en": "Vietnam",
       "am": "ቪየትናም"
+    }
+  },
+  {
+    "code": "ye",
+    "key": "65d9befaa91e41fc7304a89b09858bfc",
+    "name": {
+      "en": "Yemen",
+      "am": "የመን"
     }
   },
   {
