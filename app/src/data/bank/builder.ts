@@ -8,7 +8,9 @@ export type CategoryId =
   | 'entertainment'
   | 'movies'
   | 'general'
-  | 'books';
+  | 'books'
+  | 'flags'
+  | 'capitals';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -23,6 +25,8 @@ export interface Question {
   fact: Localized;
   /** True if the question suits the Daily Challenge: broad appeal, not niche. */
   daily?: boolean;
+  /** Opaque key of the picture the question is about, such as a flag (see data/flagKeys.ts and QuestionPicture). */
+  picture?: string;
 }
 
 export type Pair = [en: string, am: string];

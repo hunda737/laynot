@@ -10,6 +10,7 @@ import type { Column } from '@/components/DataTable';
 import { EmptyState, ErrorBanner } from '@/components/feedback';
 import { Input, Select } from '@/components/fields';
 import { Pagination } from '@/components/Pagination';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
 import { categoryName, useCategories } from '../questions/queries';
 
@@ -75,6 +76,12 @@ export function PoolQuestions({ queryKey, load, blocked, byState, actions, empty
       className: 'min-w-[16rem] max-w-xl',
       cell: (q) => (
         <div>
+          {q.picture && (
+            <div className="mb-1 flex items-center gap-2 text-xs font-medium text-slate-700">
+              <QuestionPicture picture={q.picture} size="thumb" />
+              Answer: {q.choices[0].en}
+            </div>
+          )}
           <span className="text-slate-900">{q.text.en}</span>
           <div lang="am" className="mt-0.5 text-xs text-slate-500">
             {q.text.am}

@@ -101,7 +101,8 @@ export function ImportDialog({ pool, onClose, onImported }: Props) {
         <p>
           One row per question, up to {MAX_IMPORT_ROWS}. The <code className="rounded bg-slate-100 px-1">correct_en</code> and{' '}
           <code className="rounded bg-slate-100 px-1">correct_am</code> columns hold the right answer; the app shuffles the choices. Questions are added as drafts and
-          go through review like any other. Save from Excel or Sheets as <strong>CSV UTF-8</strong> so the Amharic text survives.
+          go through review like any other. For a flag question, put the country code (such as <code className="rounded bg-slate-100 px-1">et</code>) in the{' '}
+          <code className="rounded bg-slate-100 px-1">picture</code> column; upload other pictures in the editor afterwards. Save from Excel or Sheets as <strong>CSV UTF-8</strong> so the Amharic text survives.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">

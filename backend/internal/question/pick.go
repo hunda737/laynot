@@ -3,8 +3,18 @@ package question
 import (
 	"context"
 
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/httpx"
 )
+
+// notInOlderBundle leaves out of a duel what an older app can't show. A duel sends ids only, and the app looks
+// them up in the questions it was built with: the new Capital Cities ids ("cap-…") aren't among them.
+func notInOlderBundle(ctx context.Context) string {
+	if client.Current(ctx) {
+		return ""
+	}
+	return client.NoPictures(ctx) + ` AND q.id NOT LIKE 'cap-%'`
+}
 
 // PickIDs draws n random question ids for a game that must not leak the Daily Challenge (a duel). It
 // uses the same pool as practice and Topic Play: published, not expired, and nothing reserved for the
@@ -31,7 +41,7 @@ func (s *Service) PickIDs(ctx context.Context, category, level string, n int) ([
 		return nil, httpx.BadRequest("level_invalid", "level must be easy, medium, hard or mixed")
 	}
 	rows, err := s.pool.Query(ctx, `SELECT q.id FROM questions q
-		WHERE `+ServableSQL("$1", "$2", "$3")+`
+		WHERE `+ServableSQL("$1", "$2", "$3")+notInOlderBundle(ctx)+`
 		  AND ($4 = '' OR q.category_id = $4) AND ($5 = 'mixed' OR `+LevelSQL+` = $5)
 		ORDER BY random() LIMIT $6`, s.now(), s.Today(), ReleaseDays, category, level, n)
 	if err != nil {

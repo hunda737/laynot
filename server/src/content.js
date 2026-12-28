@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { both, esc, t } from './messages.js';
 import { addDays, bestOf, dailyNumber, MIN_DAYS_FOR_PRIZE, QUESTIONS, seeded, shuffle, weekDays } from './shared.js';
 import { localParts } from './time.js';
@@ -10,14 +13,19 @@ const MAX_EXPLANATION = 200;
 const clip = (text, max) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
 const pick = (localized, lang) => localized[lang] || localized.en;
 
+/** The app's own copy of a built-in flag. Uploaded pictures aren't in the app's bank, so none is posted. */
+const pictureFile = (key) => fileURLToPath(new URL(`../../app/assets/flags/${key}.png`, import.meta.url));
+
 /**
  * A Telegram quiz poll for one of the app's questions, or null if it doesn't fit Telegram's
  * limits. The bank always lists the right answer first, so the choices are shuffled and the
- * poll is told where the right one landed.
+ * poll is told where the right one landed. A question about a picture carries its key as `picture`, which
+ * `sendQuiz` posts above the poll.
  */
 export function buildQuizPoll(question, lang, rand = Math.random) {
   const text = pick(question.text, lang);
   if (text.length > MAX_QUESTION) return null;
+  if (question.picture && !existsSync(pictureFile(question.picture))) return null;
   const order = shuffle([0, 1, 2, 3], rand);
   const options = order.map((i) => pick(question.choices[i], lang));
   if (options.some((o) => o.length === 0 || o.length > MAX_OPTION)) return null;
@@ -28,7 +36,22 @@ export function buildQuizPoll(question, lang, rand = Math.random) {
     correct_option_id: order.indexOf(0),
     explanation: clip(pick(question.fact, lang), MAX_EXPLANATION),
     is_anonymous: true,
+    ...(question.picture ? { picture: question.picture } : {}),
   };
+}
+
+/**
+ * Posts a quiz poll to a chat. When the question is about a picture, the picture goes first and the poll
+ * replies to it; if the picture can't be sent, neither is the poll, which would have no answer to go on.
+ */
+export async function sendQuiz(sender, chatId, { picture, ...poll }, extra = {}) {
+  const reply = {};
+  if (picture) {
+    const photo = new Blob([readFileSync(pictureFile(picture))], { type: 'image/png' });
+    const sent = await sender.send('sendPhoto', { chat_id: chatId, photo });
+    reply.reply_parameters = { message_id: sent.message_id, allow_sending_without_reply: true };
+  }
+  return sender.send('sendPoll', { chat_id: chatId, ...poll, ...reply, ...extra });
 }
 
 /**
@@ -109,7 +132,7 @@ export async function runChannelJobs({ cfg, db, sender, notifier, content, now }
       reply_markup: notifier.linkMarkup(),
     });
     const poll = randomQuizPoll('en', seeded(`channel:${local.day}`));
-    if (poll) await sender.send('sendPoll', { chat_id: cfg.channelId, ...poll });
+    if (poll) await sendQuiz(sender, cfg.channelId, poll);
   }
 
   if (local.dow === 1 && local.hour >= 9 && local.hour < 12 && db.meta('channel_winners') !== local.day) {

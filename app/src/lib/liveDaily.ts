@@ -18,6 +18,7 @@ export function toPlayable(q: ServedQuestion): PlayableQuestion {
       difficulty: q.difficulty as Difficulty,
       text: q.text,
       choices: q.choices,
+      picture: q.picture,
       fact: { en: '', am: '' },
     },
     order: [0, 1, 2, 3],
@@ -31,7 +32,7 @@ export function revealed(pq: PlayableQuestion, r: { fact: LocalizedText; correct
 
 /** A Topic Play round item, shown the same way as a served Daily question. */
 export function itemToPlayable(item: RoundItem, category: string): PlayableQuestion {
-  return toPlayable({ questionId: item.questionId, category, difficulty: item.level, text: item.text, choices: item.choices } as ServedQuestion);
+  return toPlayable({ questionId: item.questionId, category, difficulty: item.level, text: item.text, choices: item.choices, picture: item.picture } as ServedQuestion);
 }
 
 /** What the play screen records for an answer. `pick` stays the served position, as `QuestionView` expects. */

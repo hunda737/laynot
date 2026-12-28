@@ -10,11 +10,13 @@ import (
 
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/broadcast"
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/config"
 	"laynot/backend/internal/dashboard"
 	"laynot/backend/internal/duel"
 	"laynot/backend/internal/httpx"
 	"laynot/backend/internal/minigame"
+	"laynot/backend/internal/picture"
 	"laynot/backend/internal/play"
 	"laynot/backend/internal/prize"
 	"laynot/backend/internal/question"
@@ -92,6 +94,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	broadcast.NewHandlers(d.Broadcast, cfg.BotAPISecret).Mount(mux, requireUser, requireAdmin)
 
 	d.Dashboard.Mount(mux, requireUser, requireEditor)
+	picture.Mount(mux, pool, requireUser, requireEditor)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -113,7 +116,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 		httpx.Recover,
 		httpx.Logging,
 		httpx.CORS(cfg.CORSOrigins),
-		httpx.RateLimit(limits, cfg.TrustProxy, d.Tokens.ParseAccess, room.IsSocket),
+		httpx.RateLimit(limits, cfg.TrustProxy, d.Tokens.ParseAccess, func(r *http.Request) bool { return room.IsSocket(r) || picture.IsPublic(r) }),
+		client.Middleware,
 	)
 }
 

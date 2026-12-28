@@ -19,6 +19,7 @@ type bankQ struct {
 	ID       string `json:"id"`
 	Category string `json:"category"`
 	Daily    bool   `json:"daily"`
+	Picture  string `json:"picture"`
 	Choices  []struct {
 		En string `json:"en"`
 	} `json:"choices"`

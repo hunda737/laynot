@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Confetti, FadeInUp, Pop, PopIn, useCountUp } from '@/components/motion';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components/quiz';
 import { CoinChip } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
@@ -360,6 +361,7 @@ function DuelResult({ duel, refresh }: { duel: ApiDuel; refresh: () => void }) {
                   {L(pq.question.text)}
                 </Txt>
               </View>
+              <QuestionPicture picture={pq.question.picture} small />
               <View style={styles.right}>
                 <Icon name="checkmark-circle" size={16} color={colors.success} />
                 <Txt variant="small" tone="success" style={{ fontWeight: '700', flex: 1 }}>

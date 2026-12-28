@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AdBanner } from '@/components/AdBanner';
 import { DifficultyBadge } from '@/components/difficulty';
 import { Confetti, FadeInUp, PopIn, useCountUp } from '@/components/motion';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { CoinChip } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { useBoard } from '@/hooks/useBoard';
@@ -201,6 +202,7 @@ export default function DailyResult() {
                   {i + 1}. {L(q.text)}
                 </Txt>
               </View>
+              <QuestionPicture picture={q.picture} small />
               <DifficultyBadge level={q.difficulty} />
               <Txt tone="success" variant="small" style={{ fontWeight: '700' }}>
                 ✓ {L(q.choices[0])}

@@ -6,6 +6,7 @@ import { MAX_BULK } from '@/api/types';
 import type { Difficulty, QuestionListItem, QuestionStatus } from '@/api/types';
 import { Badge, DifficultyBadge, STATUS_LABEL, StatusBadge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { DataTable } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
 import { DateTime } from '@/components/DateTime';
@@ -157,12 +158,17 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
       header: 'Question',
       className: 'min-w-[18rem] max-w-xl',
       cell: (q) => (
-        <div>
-          <Link to={`/questions/${q.id}`} className="text-slate-900 hover:underline">
-            {q.text.en}
-          </Link>
-          <div lang="am" className="mt-0.5 text-xs text-slate-500">
-            {q.text.am}
+        <div className="flex items-start gap-3">
+          <QuestionPicture picture={q.picture} size="thumb" />
+          <div>
+            <Link to={`/questions/${q.id}`} className="text-slate-900 hover:underline">
+              {q.text.en}
+            </Link>
+            <div lang="am" className="mt-0.5 text-xs text-slate-500">
+              {q.text.am}
+            </div>
+            {/* Every flag question asks the same thing, so the answer is what tells them apart. */}
+            {q.picture && <div className="mt-0.5 text-xs font-medium text-slate-700">Answer: {q.choices[0].en}</div>}
           </div>
         </div>
       ),

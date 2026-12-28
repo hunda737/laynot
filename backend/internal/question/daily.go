@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
 )
@@ -161,6 +162,7 @@ type ServedQuestion struct {
 	Difficulty  string       `json:"difficulty"` // the level it is scored at
 	Text        Localized    `json:"text"`
 	Choices     [4]Localized `json:"choices"`
+	Picture     string       `json:"picture,omitempty"`
 	ServedAt    time.Time    `json:"servedAt"`
 	TimeLimitMs int          `json:"timeLimitMs"`
 	RemainingMs int          `json:"remainingMs"`
@@ -288,6 +290,10 @@ func (s *Service) Next(ctx context.Context, userID int64) (*NextResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Refused before the first question, so an older app can't get stuck halfway through the day.
+	if err := s.needsPictures(ctx, set); err != nil {
+		return nil, err
+	}
 	var res *NextResult
 	err = db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO daily_attempts (user_id, day, started_at)
@@ -346,14 +352,35 @@ func (s *Service) Next(ctx context.Context, userID int64) (*NextResult, error) {
 	return res, err
 }
 
+// needsPictures refuses an older app a set with a picture question in it. Everyone plays the same set, so
+// nothing is swapped for another question.
+func (s *Service) needsPictures(ctx context.Context, set []DailyItem) error {
+	if client.Current(ctx) {
+		return nil
+	}
+	ids := make([]string, len(set))
+	for i, it := range set {
+		ids[i] = it.QuestionID
+	}
+	var pictured bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM questions WHERE id = ANY($1) AND picture <> '')`, ids).Scan(&pictured)
+	if err == nil && pictured {
+		return client.ErrUpdate()
+	}
+	return err
+}
+
 func (s *Service) serve(ctx context.Context, q db.Querier, userID int64, day string, set []DailyItem, idx int, servedAt time.Time) (*ServedQuestion, error) {
 	item := set[idx]
 	x, err := getQuestion(ctx, q, item.QuestionID, false)
 	if err != nil {
 		return nil, fmt.Errorf("daily question %s: %w", item.QuestionID, err)
 	}
+	if x.Picture != "" && !client.Current(ctx) {
+		return nil, client.ErrUpdate()
+	}
 	sq := &ServedQuestion{
-		Idx: idx, Total: len(set), QuestionID: x.ID, Category: x.Category, Difficulty: x.EffectiveLevel(), Text: x.Text,
+		Idx: idx, Total: len(set), QuestionID: x.ID, Category: client.Category(ctx, x.Category), Difficulty: x.EffectiveLevel(), Text: x.Text, Picture: x.Picture,
 		ServedAt: servedAt, TimeLimitMs: int(s.limit.Milliseconds()),
 		RemainingMs: int(max(s.limit-s.now().Sub(servedAt), 0).Milliseconds()),
 	}

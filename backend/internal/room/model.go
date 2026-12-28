@@ -89,6 +89,7 @@ type Question struct {
 	Text       question.Localized    `json:"text"`
 	Choices    [4]question.Localized `json:"choices"`
 	Fact       question.Localized    `json:"fact"`
+	Picture    string                `json:"picture,omitempty"`
 }
 
 type PlayerView struct {

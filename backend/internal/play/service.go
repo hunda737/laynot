@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
 	"laynot/backend/internal/question"
@@ -54,6 +55,7 @@ type RoundItem struct {
 	Level      string                `json:"level"`
 	Text       question.Localized    `json:"text"`
 	Choices    [4]question.Localized `json:"choices"`
+	Picture    string                `json:"picture,omitempty"`
 }
 
 // RoundView is a round from its current question onwards. Items[0] is question number Idx.
@@ -179,10 +181,11 @@ type content struct {
 	Text    question.Localized
 	Fact    question.Localized
 	Choices [4]question.Localized
+	Picture string
 }
 
 func loadContent(ctx context.Context, q db.Querier, ids []string) (map[string]*content, error) {
-	rows, err := q.Query(ctx, `SELECT id, coalesce(group_id, id), text, fact, choices FROM questions WHERE id = ANY($1)`, ids)
+	rows, err := q.Query(ctx, `SELECT id, coalesce(group_id, id), text, fact, choices, picture FROM questions WHERE id = ANY($1)`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +195,7 @@ func loadContent(ctx context.Context, q db.Querier, ids []string) (map[string]*c
 		var id string
 		var c content
 		var text, fact, choices []byte
-		if err := rows.Scan(&id, &c.SeenKey, &text, &fact, &choices); err != nil {
+		if err := rows.Scan(&id, &c.SeenKey, &text, &fact, &choices, &c.Picture); err != nil {
 			return nil, err
 		}
 		if err := errors.Join(json.Unmarshal(text, &c.Text), json.Unmarshal(fact, &c.Fact),
@@ -275,7 +278,7 @@ func (s *Service) candidates(ctx context.Context, q db.Querier, userID int64, ca
 		FROM questions q
 		LEFT JOIN question_stats st ON st.question_id = q.id
 		LEFT JOIN player_seen ps ON ps.user_id = $1 AND ps.seen_key = coalesce(q.group_id, q.id)
-		WHERE q.category_id = $5 AND `+servable, userID, now, today, ReleaseDays, category)
+		WHERE q.category_id = $5 AND `+servable+client.NoPictures(ctx), userID, now, today, ReleaseDays, category)
 	if err != nil {
 		return nil, err
 	}
@@ -459,8 +462,11 @@ func (s *Service) view(ctx context.Context, q db.Querier, r *roundRow, own strin
 		if c == nil {
 			return nil, fmt.Errorf("round %d: question %s is gone", r.ID, it.QuestionID)
 		}
+		if c.Picture != "" && !client.Current(ctx) {
+			return nil, client.ErrUpdate()
+		}
 		p := perm(r.ID, i)
-		ri := RoundItem{QuestionID: it.QuestionID, Level: it.Level, Text: c.Text}
+		ri := RoundItem{QuestionID: it.QuestionID, Level: it.Level, Text: c.Text, Picture: c.Picture}
 		for k := range p {
 			ri.Choices[k] = c.Choices[p[k]]
 		}
@@ -921,7 +927,7 @@ func (s *Service) topicStats(ctx context.Context, q db.Querier, userID int64, to
 			count(DISTINCT coalesce(q.group_id, q.id)) FILTER (WHERE ps.user_id IS NULL)
 		FROM categories c
 		LEFT JOIN player_category pc ON pc.user_id = $1 AND pc.category_id = c.id
-		LEFT JOIN questions q ON q.category_id = c.id AND `+servable+`
+		LEFT JOIN questions q ON q.category_id = c.id AND `+servable+client.NoPictures(ctx)+`
 		LEFT JOIN player_seen ps ON ps.user_id = $1 AND ps.seen_key = coalesce(q.group_id, q.id)
 		GROUP BY c.id, c.sort_order, c.icon, c.name, pc.level, pc.xp, pc.answered, pc.correct, pc.streak, pc.best_streak
 		ORDER BY c.sort_order`, userID, now, today, ReleaseDays)
@@ -945,7 +951,9 @@ func (s *Service) topicStats(ctx context.Context, q db.Querier, userID int64, to
 			t.Accuracy = float64(correct) / float64(t.Answered)
 		}
 		t.Playable = servableN >= s.minPlayable
-		out = append(out, t)
+		if client.Knows(ctx, t.ID) {
+			out = append(out, t)
+		}
 	}
 	return out, rows.Err()
 }

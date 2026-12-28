@@ -10,6 +10,10 @@ TypeScript sources of truth: `app/src/services/api/contracts.ts` (player side) a
 
 ---
 
+## Pictures on questions
+
+The app sends `?pictures=1` on every request and on the room socket. Question objects (`ServedQuestion`, round items, room `question`) may carry `picture`, a key to show with `GET /v1/pictures/{key}` or from the bundled flags. Without the parameter, picture questions are left out of new content and anything already holding one answers `410 update_required`; see "Pictures" in `backend/README.md`.
+
 ## 1. Referrals
 
 ### Rules the server must enforce

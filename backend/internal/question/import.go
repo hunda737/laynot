@@ -35,11 +35,11 @@ var ImportColumns = []string{
 	"wrong2_en", "wrong2_am",
 	"wrong3_en", "wrong3_am",
 	"fact_en", "fact_am",
-	"tags", "group_id", "expires_at",
+	"tags", "group_id", "expires_at", "picture",
 }
 
 // optionalColumns may be left out of the header.
-var optionalColumns = []string{"daily", "tags", "group_id", "expires_at"}
+var optionalColumns = []string{"daily", "tags", "group_id", "expires_at", "picture"}
 
 // RowError is one problem in an upload. Row is the line in the file (the header is line 1);
 // 0 means the problem is with the file as a whole.
@@ -185,6 +185,7 @@ func buildContent(rec []string, col map[string]int) (Content, []string) {
 	c := Content{
 		Category:   get("category"),
 		Difficulty: strings.ToLower(strings.TrimSpace(get("difficulty"))),
+		Picture:    get("picture"), // a country code for a built-in flag, or a picture's key
 		Text:       Localized{get("text_en"), get("text_am")},
 		Fact:       Localized{get("fact_en"), get("fact_am")},
 		Choices: [4]Localized{
@@ -273,11 +274,15 @@ func checkRows(ctx context.Context, q db.Querier, rows []ImportRow) ([]RowError,
 		known[id] = true
 	}
 
+	// The same words about another picture are another question: every flag question asks the same thing.
+	texts := make([]string, len(rows))
 	keys := make([]string, len(rows))
 	for i, r := range rows {
-		keys[i] = strings.ToLower(r.Text.En)
+		texts[i] = strings.ToLower(r.Text.En)
+		keys[i] = texts[i] + "\n" + r.Picture
 	}
-	found, err := q.Query(ctx, `SELECT DISTINCT lower(text->>'en') FROM questions WHERE lower(text->>'en') = ANY($1)`, keys)
+	found, err := q.Query(ctx, `SELECT DISTINCT lower(text->>'en') || chr(10) || picture FROM questions
+		WHERE lower(text->>'en') = ANY($1)`, texts)
 	if err != nil {
 		return nil, err
 	}
@@ -295,6 +300,13 @@ func checkRows(ctx context.Context, q db.Querier, rows []ImportRow) ([]RowError,
 	for i, r := range rows {
 		if !known[r.Category] {
 			errs = append(errs, RowError{r.Row, "unknown category " + strconv.Quote(r.Category)})
+		}
+		if err := checkPicture(ctx, q, r.Picture); err != nil {
+			var apiErr *httpx.Error
+			if !errors.As(err, &apiErr) {
+				return nil, err
+			}
+			errs = append(errs, RowError{r.Row, apiErr.Message})
 		}
 		if inBank[keys[i]] {
 			errs = append(errs, RowError{r.Row, "a question with this text (text_en) is already in the bank"})

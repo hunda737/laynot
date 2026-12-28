@@ -319,6 +319,44 @@ function Book({ color }: { color: string }) {
   );
 }
 
+/** Flags: a flag flying from a pole, with a second one behind it. */
+function Pennants({ color }: { color: string }) {
+  const cloth = (x: number, y: number) =>
+    `M${x} ${y} Q${x + 12} ${y - 7} ${x + 24} ${y} T${x + 46} ${y - 2} L${x + 46} ${y + 24} Q${x + 35} ${y + 31} ${x + 23} ${y + 26} T${x} ${y + 26} Z`;
+  return (
+    <G stroke={color} strokeLinecap="round" strokeLinejoin="round">
+      <Line x1={88} y1={6} x2={80} y2={52} strokeWidth={1.2} strokeOpacity={0.6} />
+      <Path d={cloth(87, 10)} fill={color} fillOpacity={0.08} strokeWidth={1} strokeOpacity={0.6} />
+      <Line x1={52} y1={12} x2={52} y2={70} strokeWidth={2.2} />
+      <Circle cx={52} cy={10} r={2.4} fill={color} strokeWidth={1} />
+      <Path d={cloth(53, 16)} fill={color} fillOpacity={0.18} strokeWidth={2} />
+      <Path d="M53 24.5 Q65 17.5 77 24.5 T99 22.5" fill="none" strokeWidth={0.9} strokeOpacity={0.6} />
+      <Path d="M53 33.5 Q65 26.5 77 33.5 T99 31.5" fill="none" strokeWidth={0.9} strokeOpacity={0.6} />
+    </G>
+  );
+}
+
+/** Capital cities: a domed hall between two towers. */
+function Skyline({ color }: { color: string }) {
+  return (
+    <G stroke={color} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M40 60 L40 34 L46 24 L52 34 L52 60" fill={color} fillOpacity={0.08} strokeWidth={1.5} />
+      <Path d="M100 60 L100 22 L112 22 L112 60" fill={color} fillOpacity={0.08} strokeWidth={1.5} />
+      <Path d="M62 34 Q62 16 76 16 Q90 16 90 34 Z" fill={color} fillOpacity={0.18} strokeWidth={2} />
+      <Line x1={76} y1={16} x2={76} y2={7} strokeWidth={1.4} />
+      <Path d="M76 7 L84 9.5 L76 12" fill={color} strokeWidth={1} />
+      <Path d="M58 34 L94 34 L94 40 L58 40 Z" fill="none" strokeWidth={1.6} />
+      {[62, 69, 76, 83, 90].map((x) => (
+        <Line key={x} x1={x} y1={40} x2={x} y2={60} strokeWidth={1.4} />
+      ))}
+      <Path d="M36 60 L116 60 M42 65 L110 65" fill="none" strokeWidth={1.8} />
+      {[30, 37, 44].map((y) => (
+        <Line key={y} x1={103} y1={y} x2={109} y2={y} strokeWidth={0.9} strokeOpacity={0.6} />
+      ))}
+    </G>
+  );
+}
+
 /** Each category's drawing, and the shape its shading is clipped to, if it has one. */
 const SKETCHES: Record<CategoryId, { clip?: ReactElement; Draw: SketchDraw }> = {
   ethiopia: { clip: <Polygon points={toPoints(ETHIOPIA)} />, Draw: EthiopiaMap },
@@ -329,6 +367,8 @@ const SKETCHES: Record<CategoryId, { clip?: ReactElement; Draw: SketchDraw }> = 
   movies: { Draw: Clapper },
   general: { Draw: Bulb },
   books: { Draw: Book },
+  flags: { Draw: Pennants },
+  capitals: { Draw: Skyline },
 };
 
 /** A category's sketch, filling its tile from behind (see `SketchLayer`). */

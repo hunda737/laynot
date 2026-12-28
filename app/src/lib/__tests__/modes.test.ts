@@ -66,13 +66,15 @@ describe('content', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('has 100 questions in every category, with at least 25 at each level', () => {
+  it('has a full bank in every category, with a good spread of levels', () => {
     expect(CATEGORIES.map((c) => c.id)).toContain('books');
     for (const { id } of CATEGORIES) {
       const inCat = QUESTIONS.filter((q) => q.category === id);
-      expect(inCat).toHaveLength(100);
+      // Geography's country-capital questions moved to their own category.
+      const moved = id === 'geography';
+      expect(inCat).toHaveLength(moved ? 78 : 100);
       for (const level of DIFFICULTIES) {
-        expect(inCat.filter((q) => q.difficulty === level).length).toBeGreaterThanOrEqual(25);
+        expect(inCat.filter((q) => q.difficulty === level).length).toBeGreaterThanOrEqual(moved ? 20 : 25);
       }
     }
     expect(QUESTIONS.every((q) => CATEGORIES.some((c) => c.id === q.category))).toBe(true);

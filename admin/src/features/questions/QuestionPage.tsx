@@ -4,6 +4,7 @@ import type { QuestionDetail, Report } from '@/api/types';
 import { useCurrentUser } from '@/auth/AuthProvider';
 import { Badge, DifficultyBadge, StatusBadge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { DateTime } from '@/components/DateTime';
 import { EmptyState, ErrorBanner, Notice, Skeleton } from '@/components/feedback';
 import { isApiError } from '@/lib/errors';
@@ -233,6 +234,7 @@ export function QuestionPage() {
               <span lang="am">አማርኛ</span>
             </div>
             <Pair label="Question" en={q.text.en} am={q.text.am} />
+            <QuestionPicture picture={q.picture} size="large" />
             {q.choices.map((c, i) => (
               <Pair key={i} label={i === 0 ? 'Choice 1' : `Choice ${i + 1}`} en={c.en} am={c.am} correct={i === 0} />
             ))}

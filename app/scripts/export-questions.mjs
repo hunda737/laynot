@@ -35,6 +35,7 @@ const seed = {
     choices: q.choices,
     fact: q.fact,
     daily: Boolean(q.daily),
+    ...(q.picture ? { picture: q.picture } : {}),
   })),
 };
 write('backend/seed/questions.json', seed);

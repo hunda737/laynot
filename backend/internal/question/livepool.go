@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"laynot/backend/internal/auth"
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
 )
@@ -411,7 +412,7 @@ func (s *Service) liveCands(ctx context.Context, sql string, args ...any) ([]liv
 
 // general is what Topic Play may serve, for one category or all of them.
 func (s *Service) general(ctx context.Context, category string) ([]liveCand, error) {
-	return s.liveCands(ctx, ServableSQL("$1", "$2", "$3")+` AND ($4 = '' OR q.category_id = $4)`,
+	return s.liveCands(ctx, ServableSQL("$1", "$2", "$3")+client.NoPictures(ctx)+` AND ($4 = '' OR q.category_id = $4)`,
 		s.now(), s.Today(), ReleaseDays, category)
 }
 

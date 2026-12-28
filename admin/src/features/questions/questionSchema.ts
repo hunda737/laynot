@@ -42,8 +42,12 @@ export const questionSchema = z
     text: localized(LIMITS.text),
     choices: z.tuple([localized(LIMITS.choice), localized(LIMITS.choice), localized(LIMITS.choice), localized(LIMITS.choice)]),
     fact: localized(LIMITS.fact),
+    picture: z.string(),
   })
   .superRefine((value, ctx) => {
+    if (value.category === 'flags' && !value.picture) {
+      ctx.addIssue({ code: 'custom', path: ['picture'], message: 'A flag question needs a picture' });
+    }
     // Duplicates are checked per language. Blank choices are left to the "Required" rule.
     for (const lang of ['en', 'am'] as const) {
       const seen = new Set<string>();
@@ -77,6 +81,7 @@ export const EMPTY_FORM: QuestionFormValues = {
     { en: '', am: '' },
   ],
   fact: { en: '', am: '' },
+  picture: '',
 };
 
 /** A question as the server returns it, or the editable content: groupId and expiresAt may be null in the first. */
@@ -94,6 +99,7 @@ export function toFormValues(q: ContentLike): QuestionFormValues {
     text: { ...q.text },
     choices: q.choices.map((c) => ({ ...c })) as QuestionFormValues['choices'],
     fact: { ...q.fact },
+    picture: q.picture ?? '',
   };
 }
 
@@ -122,6 +128,7 @@ export function normalizeContent(v: ContentLike | QuestionFormValues): Content {
     text: trimLoc(v.text),
     choices: v.choices.map(trimLoc) as Content['choices'],
     fact: trimLoc(v.fact),
+    picture: v.picture ?? '',
   };
 }
 
@@ -142,6 +149,7 @@ export function diffContent(base: ContentLike, current: ContentLike | QuestionFo
   if (!same(a.text, b.text)) patch.text = b.text;
   if (!same(a.choices, b.choices)) patch.choices = b.choices;
   if (!same(a.fact, b.fact)) patch.fact = b.fact;
+  if (a.picture !== b.picture) patch.picture = b.picture;
   return patch;
 }
 
@@ -179,6 +187,7 @@ export function parseServerErrors(message: string): FieldProblem[] {
         return (['en', 'am'] as const).map((l) => ({ path: `choices.${index}.${l}`, message: tidy(rest) }));
       }
       if (/^category\b/.test(part)) return [{ path: 'category', message: tidy(part.replace(/^category\s*/, '')) }];
+      if (/^picture\b/.test(part)) return [{ path: 'picture', message: tidy(part.replace(/^picture\s*(is (?=required))?/, '')) }];
       if (/^difficulty\b/.test(part)) return [{ path: 'difficulty', message: tidy(part.replace(/^difficulty\s*/, '')) }];
       return [{ path: null, message: part }];
     });

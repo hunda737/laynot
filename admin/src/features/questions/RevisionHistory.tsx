@@ -3,6 +3,7 @@ import type { Revision, RevisionAction } from '@/api/types';
 import { Badge } from '@/components/Badge';
 import type { Tone } from '@/components/Badge';
 import { DateTime } from '@/components/DateTime';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { userLabel } from '@/lib/format';
 import { diffSnapshots } from './snapshotDiff';
 
@@ -44,7 +45,18 @@ function Entry({ rev, prev }: { rev: Revision; prev: Revision | undefined }) {
       {open && (
         <div className="mt-2 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
           {prev ? (
-            changes.map((c) => (
+            changes.map((c) => c.picture ? (
+              <div key={c.label}>
+                <p className="text-xs font-medium text-slate-500">{c.label}</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <QuestionPicture picture={c.before} />
+                  {!c.before && <span>(none)</span>}
+                  <span aria-label="changed to">→</span>
+                  <QuestionPicture picture={c.after} />
+                  {!c.after && <span>(none)</span>}
+                </div>
+              </div>
+            ) : (
               <div key={c.label}>
                 <p className="text-xs font-medium text-slate-500">{c.label}</p>
                 <p lang={c.lang} className="whitespace-pre-wrap rounded bg-red-50 px-2 py-0.5 text-red-900 line-through decoration-red-300">
@@ -75,6 +87,7 @@ function Snapshot({ rev }: { rev: Revision }) {
         <Row key={i} label={i === 0 ? 'Correct answer' : `Wrong answer ${i}`} value={c.en} sub={c.am} />
       ))}
       <Row label="Fact" value={s.fact.en} sub={s.fact.am} />
+      <QuestionPicture picture={s.picture} />
     </dl>
   );
 }

@@ -4,6 +4,7 @@ import { getCandidates } from '@/api/daily';
 import type { Candidate, Difficulty } from '@/api/types';
 import { Badge, DifficultyBadge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { Dialog } from '@/components/Dialog';
 import { ErrorBanner, Skeleton } from '@/components/feedback';
 import { Input, Select } from '@/components/fields';
@@ -156,6 +157,12 @@ export function PickDialog({ day, room, busy, onAdd, onClose }: PickDialogProps)
                         </Badge>
                       )}
                     </span>
+                    {q.picture && (
+                      <span className="mt-1 flex items-center gap-2 text-xs font-medium text-slate-700">
+                        <QuestionPicture picture={q.picture} size="thumb" />
+                        Answer: {q.choices[0].en}
+                      </span>
+                    )}
                     <span className="mt-0.5 block text-sm text-slate-900">{q.text.en}</span>
                     <span lang="am" className="block text-xs text-slate-500">
                       {q.text.am}

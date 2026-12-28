@@ -58,7 +58,7 @@ func NewDeps(pool *pgxpool.Pool, questions *question.Service, w *wallet.Service)
 			out := make([]Question, len(list))
 			for i, q := range list {
 				out[i] = Question{ID: q.ID, Order: rand.Perm(4), Category: q.Category, Difficulty: q.Difficulty,
-					Text: q.Text, Choices: q.Choices, Fact: q.Fact}
+					Text: q.Text, Choices: q.Choices, Fact: q.Fact, Picture: q.Picture}
 			}
 			return out, nil
 		},

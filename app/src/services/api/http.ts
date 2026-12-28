@@ -3,6 +3,12 @@ import { ApiError } from './contracts';
 /** The server address. Unset means "no server": the app runs on its on-phone fake. */
 export const API_URL: string | undefined = process.env.EXPO_PUBLIC_API_URL || undefined;
 
+/**
+ * Sent with every call: this build can draw a question's picture. A server leaves picture questions out for
+ * a client that doesn't say so, such as an older copy of the app still open on someone's phone.
+ */
+export const CAN_SHOW = ['pictures', '1'] as const;
+
 let token: string | null = null;
 
 /** Gets a fresh access token (or null if the session is over). Registered by the session code; kept here so `request` needs no import of it. */
@@ -58,6 +64,7 @@ export async function request<T>(method: string, path: string, opts: Options = {
 async function send<T>(method: string, path: string, opts: Options): Promise<T> {
   if (!API_URL) throw new ApiError(0, 'no_server', 'No server is configured.');
   const url = new URL(path, API_URL);
+  url.searchParams.set(...CAN_SHOW);
   for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
   let res: Response;
   try {

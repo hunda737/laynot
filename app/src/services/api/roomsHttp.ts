@@ -9,12 +9,13 @@ import {
   type RoomsApi,
   type ServerMessage,
 } from './contracts';
-import { API_URL, getAccessToken, request } from './http';
+import { API_URL, CAN_SHOW, getAccessToken, request } from './http';
 
 /** The socket address for a room: the API's own address with ws:// or wss://. */
 export function roomSocketUrl(base: string, code: string): string {
   const url = new URL(`/v1/rooms/${encodeURIComponent(code)}/live`, base);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.searchParams.set(...CAN_SHOW);
   return url.toString();
 }
 

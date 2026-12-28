@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"laynot/backend/internal/auth"
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
 )
@@ -59,6 +60,9 @@ func (s *Service) Categories(ctx context.Context) ([]Category, error) {
 			return nil, err
 		}
 		c.Playable = c.Servable >= MinPlayable
+		if !client.Knows(ctx, c.ID) {
+			continue
+		}
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -79,7 +83,7 @@ func (s *Service) Practice(ctx context.Context, category, level string, n int) (
 	// The same rule as Topic Play: questions reserved for the Daily Challenge stay out of it until they
 	// are released, and so does anything an editor has scheduled for today or later.
 	rows, err := s.pool.Query(ctx, `SELECT `+questionCols+` FROM questions q
-		WHERE `+ServableSQL("$1", "$2", "$3")+`
+		WHERE `+ServableSQL("$1", "$2", "$3")+client.NoPictures(ctx)+`
 		  AND ($4 = '' OR q.category_id = $4) AND ($5 = 'mixed' OR q.difficulty = $5)
 		ORDER BY random() LIMIT $6`, s.now(), s.Today(), ReleaseDays, category, level, n)
 	if err != nil {
@@ -92,6 +96,7 @@ func (s *Service) Practice(ctx context.Context, category, level string, n int) (
 	out := make([]PlayQuestion, len(list))
 	for i, q := range list {
 		out[i] = q.Play()
+		out[i].Category = client.Category(ctx, q.Category)
 	}
 	return out, nil
 }
@@ -333,6 +338,9 @@ func (s *Service) Create(ctx context.Context, actor auth.Principal, c Content, p
 // insertDraft adds one validated question as a draft and logs its first revision. The caller holds
 // the advisory lock and has checked the category.
 func insertDraft(ctx context.Context, tx pgx.Tx, actor auth.Principal, c Content, note string) (*Question, error) {
+	if err := checkPicture(ctx, tx, c.Picture); err != nil {
+		return nil, err
+	}
 	id, err := nextID(ctx, tx, c.Category)
 	if err != nil {
 		return nil, err
@@ -340,11 +348,11 @@ func insertDraft(ctx context.Context, tx pgx.Tx, actor auth.Principal, c Content
 	text, choices, fact := marshalContent(c)
 	if _, err := tx.Exec(ctx, `INSERT INTO questions
 		(id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, created_by, updated_by,
-		 tags, group_id, expires_at, level_locked)
+		 tags, group_id, expires_at, level_locked, picture)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', (SELECT COALESCE(max(ord), -1) + 1 FROM questions), $8, $8,
-		 $9, NULLIF($10, ''), $11, $12)`,
+		 $9, NULLIF($10, ''), $11, $12, $13)`,
 		id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID,
-		c.Tags, c.GroupID, c.ExpiresAt, c.LevelLocked); err != nil {
+		c.Tags, c.GroupID, c.ExpiresAt, c.LevelLocked, c.Picture); err != nil {
 		return nil, err
 	}
 	q, err := getQuestion(ctx, tx, id, false)
@@ -385,6 +393,7 @@ type ContentPatch struct {
 	Choices    *[4]Localized `json:"choices"`
 	Fact       *Localized    `json:"fact"`
 	Daily      *bool         `json:"daily"`
+	Picture    *string       `json:"picture"` // "" takes the picture away
 
 	Tags        *[]string  `json:"tags"`
 	GroupID     *string    `json:"groupId"`
@@ -429,6 +438,9 @@ func (s *Service) Update(ctx context.Context, actor auth.Principal, id string, p
 		if p.Fact != nil {
 			c.Fact = *p.Fact
 		}
+		if p.Picture != nil {
+			c.Picture = *p.Picture
+		}
 		if p.Daily != nil {
 			c.Daily = *p.Daily
 		}
@@ -464,12 +476,15 @@ func (s *Service) Update(ctx context.Context, actor auth.Principal, id string, p
 				return httpx.Conflict("in_live_pool", "take it out of the live question pools first")
 			}
 		}
+		if err := checkPicture(ctx, tx, c.Picture); err != nil {
+			return err
+		}
 		text, choices, fact := marshalContent(c)
 		if _, err := tx.Exec(ctx, `UPDATE questions SET category_id = $2, difficulty = $3, text = $4, choices = $5,
 			fact = $6, daily_eligible = $7, version = version + 1, updated_by = $8, updated_at = now(),
-			tags = $9, group_id = NULLIF($10, ''), expires_at = $11, level_locked = $12
+			tags = $9, group_id = NULLIF($10, ''), expires_at = $11, level_locked = $12, picture = $13
 			WHERE id = $1`, id, c.Category, c.Difficulty, text, choices, fact, c.Daily, actor.UserID,
-			c.Tags, c.GroupID, c.ExpiresAt, c.LevelLocked); err != nil {
+			c.Tags, c.GroupID, c.ExpiresAt, c.LevelLocked, c.Picture); err != nil {
 			return err
 		}
 		if q, err = getQuestion(ctx, tx, id, false); err != nil {

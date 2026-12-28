@@ -8,13 +8,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"laynot/backend/internal/db"
+	"laynot/backend/internal/httpx"
+	"laynot/backend/internal/picture"
 )
 
 var errNoQuestion = errors.New("question not found")
 
 const questionCols = `id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, version,
 	created_by, updated_by, reviewed_by, created_at, updated_at, published_at,
-	tags, group_id, expires_at, level_locked, measured_level, last_daily_day::text`
+	tags, group_id, expires_at, level_locked, measured_level, last_daily_day::text, picture`
 
 func scanQuestion(row pgx.Row) (*Question, error) { return scanQuestionExtra(row) }
 
@@ -24,7 +26,7 @@ func scanQuestionExtra(row pgx.Row, extra ...any) (*Question, error) {
 	var text, choices, fact []byte
 	dest := append([]any{&q.ID, &q.Category, &q.Difficulty, &text, &choices, &fact, &q.Daily, &q.Status, &q.Ord,
 		&q.Version, &q.CreatedBy, &q.UpdatedBy, &q.ReviewedBy, &q.CreatedAt, &q.UpdatedAt, &q.PublishedAt,
-		&q.Tags, &q.GroupID, &q.ExpiresAt, &q.LevelLocked, &q.MeasuredLevel, &q.LastDailyDay}, extra...)
+		&q.Tags, &q.GroupID, &q.ExpiresAt, &q.LevelLocked, &q.MeasuredLevel, &q.LastDailyDay, &q.Picture}, extra...)
 	err := row.Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoQuestion
@@ -88,6 +90,18 @@ func categoryExists(ctx context.Context, q db.Querier, id string) (bool, error) 
 	var ok bool
 	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)`, id).Scan(&ok)
 	return ok, err
+}
+
+// checkPicture refuses a picture key nothing is stored under.
+func checkPicture(ctx context.Context, q db.Querier, key string) error {
+	if key == "" {
+		return nil
+	}
+	ok, err := picture.Exists(ctx, q, key)
+	if err == nil && !ok {
+		return httpx.BadRequest("question_invalid", "picture is not a picture we have")
+	}
+	return err
 }
 
 func writeRevision(ctx context.Context, q db.Querier, x *Question, action string, actor int64, note string) error {

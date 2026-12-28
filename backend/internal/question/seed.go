@@ -25,6 +25,7 @@ type SeedQuestion struct {
 	Choices    [4]Localized `json:"choices"`
 	Fact       Localized    `json:"fact"`
 	Daily      bool         `json:"daily"`
+	Picture    string       `json:"picture"`
 }
 
 type SeedResult struct {
@@ -48,7 +49,7 @@ func Seed(ctx context.Context, pool *pgxpool.Pool, path string, overwrite bool) 
 		return res, fmt.Errorf("parse %s: %w", path, err)
 	}
 	for _, q := range file.Questions {
-		c := Content{Category: q.Category, Difficulty: q.Difficulty, Text: q.Text, Choices: q.Choices, Fact: q.Fact}
+		c := Content{Category: q.Category, Difficulty: q.Difficulty, Text: q.Text, Choices: q.Choices, Fact: q.Fact, Picture: q.Picture}
 		c.Normalize()
 		if err := c.Validate(); err != nil {
 			return res, fmt.Errorf("question %s: %w", q.ID, err)
@@ -84,16 +85,16 @@ func Seed(ctx context.Context, pool *pgxpool.Pool, path string, overwrite bool) 
 				res.Skipped++
 			case exists:
 				if _, err := tx.Exec(ctx, `UPDATE questions SET category_id = $2, difficulty = $3, text = $4,
-					choices = $5, fact = $6, daily_eligible = $7, version = version + 1, updated_at = now()
-					WHERE id = $1`, q.ID, q.Category, q.Difficulty, text, choices, fact, q.Daily); err != nil {
+					choices = $5, fact = $6, daily_eligible = $7, picture = $8, version = version + 1, updated_at = now()
+					WHERE id = $1`, q.ID, q.Category, q.Difficulty, text, choices, fact, q.Daily, q.Picture); err != nil {
 					return fmt.Errorf("question %s: %w", q.ID, err)
 				}
 				res.Updated++
 			default:
 				if _, err := tx.Exec(ctx, `INSERT INTO questions
-					(id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, published_at)
-					VALUES ($1, $2, $3, $4, $5, $6, $7, 'published', $8, now())`,
-					q.ID, q.Category, q.Difficulty, text, choices, fact, q.Daily, nextOrd); err != nil {
+					(id, category_id, difficulty, text, choices, fact, daily_eligible, status, ord, published_at, picture)
+					VALUES ($1, $2, $3, $4, $5, $6, $7, 'published', $8, now(), $9)`,
+					q.ID, q.Category, q.Difficulty, text, choices, fact, q.Daily, nextOrd, q.Picture); err != nil {
 					return fmt.Errorf("question %s: %w", q.ID, err)
 				}
 				nextOrd++

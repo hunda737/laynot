@@ -1,3 +1,4 @@
+import { sendQuiz } from './content.js';
 import { COMMANDS, LANGS, t } from './messages.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -157,7 +158,7 @@ export class Bot {
     const poll = this.content.quizPoll(user.lang, undefined, await this.backend.pooledQuestions());
     if (!poll) return void (await this.#reply(user, t(user.lang, 'quizFallback')));
     try {
-      await this.sender.send('sendPoll', { chat_id: user.chat_id, ...poll, reply_markup: this.notifier.playMarkup(user.lang) });
+      await sendQuiz(this.sender, user.chat_id, poll, { reply_markup: this.notifier.playMarkup(user.lang) });
     } catch (e) {
       console.error(`Quiz poll failed: ${e.message}`);
       await this.#reply(user, t(user.lang, 'quizFallback'));

@@ -54,6 +54,8 @@ export interface Question {
   text: Localized;
   choices: Choices; // choices[0] IS ALWAYS THE CORRECT ANSWER
   fact: Localized; // shown after answering
+  /** The key of the picture the question is about, or "". */
+  picture: string;
   daily: boolean; // eligible for the Daily Challenge pool
   status: QuestionStatus;
   ord: number;
@@ -99,6 +101,7 @@ export interface Content {
   text: Localized;
   choices: Choices;
   fact: Localized;
+  picture: string;
   daily: boolean;
   tags: string[];
   groupId: string;

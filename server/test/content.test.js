@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildQuizPoll, randomQuizPoll, runChannelJobs, weeklyBoard } from '../src/content.js';
+import { buildQuizPoll, randomQuizPoll, runChannelJobs, sendQuiz, weeklyBoard } from '../src/content.js';
 import { createBackend } from '../src/backend.js';
 import { QUESTIONS, seeded } from '../src/shared.js';
 import { makeBot, person } from './helpers.js';
@@ -165,4 +165,25 @@ test('the bot keeps the last list of pooled questions when the API is down', asy
   assert.deepEqual([...(await backend.pooledQuestions())], ['sci-001']);
   up = false;
   assert.deepEqual([...(await backend.pooledQuestions())], ['sci-001']);
+});
+
+const flag = () => QUESTIONS.find((q) => q.id === 'flag-01');
+
+test('a flag question is posted with its flag first, and the poll replies to it', async () => {
+  const calls = [];
+  const sender = { send: async (method, params) => (calls.push({ method, params }), { message_id: 77 }) };
+  await sendQuiz(sender, 5, buildQuizPoll(flag(), 'en', seeded('flag')));
+  assert.deepEqual(calls.map((c) => c.method), ['sendPhoto', 'sendPoll']);
+  assert.ok(calls[0].params.photo instanceof Blob && calls[0].params.photo.size > 0);
+  assert.equal(calls[0].params.caption, undefined); // nothing that could name the country
+  assert.equal(calls[1].params.reply_parameters.message_id, 77);
+  assert.equal(calls[1].params.picture, undefined);
+});
+
+test('a flag that cannot be sent is not asked about, and a picture we do not have is skipped', async () => {
+  const calls = [];
+  const sender = { send: async (method) => (calls.push(method), Promise.reject(new Error('no'))) };
+  await assert.rejects(sendQuiz(sender, 5, buildQuizPoll(flag(), 'en')));
+  assert.deepEqual(calls, ['sendPhoto']);
+  assert.equal(buildQuizPoll({ ...flag(), picture: '0'.repeat(32) }, 'en'), null);
 });

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { useT, type StringKey } from '@/i18n';
 import type { PlayableQuestion } from '@/lib/daily';
 import type { AnswerMark } from '@/lib/scoring';
@@ -88,6 +89,7 @@ export function QuestionView({
           <DifficultyBadge level={pq.question.difficulty} />
         </View>
         <Txt variant="question">{L(pq.question.text)}</Txt>
+        <QuestionPicture picture={pq.question.picture} />
       </FadeInUp>
       <View style={{ gap: space.sm }}>
         {pq.order.map((choiceIndex, pos) => {

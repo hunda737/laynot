@@ -86,8 +86,8 @@ export function liveRoom(code: string, mode: RoomMode, today: DayKey): LiveRoom 
  * not built with; the on-phone room sends only the id of one in the shared bank.
  */
 export function playable(q: RoomQuestion): PlayableQuestion | null {
-  const { id, category, difficulty, text, choices, fact } = q;
-  const question = category && difficulty && text && choices && fact ? { id, category, difficulty, text, choices, fact } : QUESTION_BY_ID[id];
+  const { id, category, difficulty, text, choices, fact, picture } = q;
+  const question = category && difficulty && text && choices && fact ? { id, category, difficulty, text, choices, fact, ...(picture ? { picture } : {}) } : QUESTION_BY_ID[id];
   return question ? { question, order: [...q.order] } : null;
 }
 

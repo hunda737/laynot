@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Confetti, FadeInUp, Pop, PopIn, useCountUp } from '@/components/motion';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { ProgressDots, QuestionView, RevealPanel, TimerBar } from '@/components/quiz';
 import { CoinChip } from '@/components/status';
 import { ChoiceBars } from '@/components/StreetStats';
@@ -290,6 +291,7 @@ function Game({ code }: { code: string }) {
         {locked ? (
           <Card style={{ gap: space.md }}>
             <Txt variant="question">{L(pq.question.text)}</Txt>
+            <QuestionPicture picture={pq.question.picture} />
             <View style={[styles.locked, { backgroundColor: colors.surfaceAlt }]}>
               <PopIn style={[styles.lockIcon, { backgroundColor: modeColors.live }]}>
                 <Icon name="lock-closed" size={16} color={colors.onAccent} />

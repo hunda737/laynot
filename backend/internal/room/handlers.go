@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"laynot/backend/internal/auth"
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/httpx"
 	"laynot/backend/internal/question"
 )
@@ -195,6 +196,9 @@ func (h *Handlers) putSettings(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handlers) lookup(w http.ResponseWriter, r *http.Request) error {
+	if !client.Current(r.Context()) && h.hub.HasPictures(r.PathValue("code")) {
+		return client.ErrUpdate()
+	}
 	info, refusal := h.hub.Lookup(r.PathValue("code"), me(r))
 	switch refusal {
 	case "":
@@ -360,6 +364,7 @@ func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
 			id.Name = n
 		}
 	}
+	id.Old = !client.Current(r.Context())
 	if !h.hub.Attach(code, id, conn, join.Compact) {
 		conn.Close()
 		<-writerDone

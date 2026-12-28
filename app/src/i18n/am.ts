@@ -441,6 +441,9 @@ export const am: Record<StringKey, string> = {
   'cat.movies': 'ፊልምና ተከታታይ ድራማ',
   'cat.general': 'አጠቃላይ ዕውቀት',
   'cat.books': 'መጻሕፍት',
+  'cat.flags': 'ሰንደቅ ዓላማዎች',
+  'cat.capitals': 'ዋና ከተሞች',
+  'picture.alt': 'የጥያቄው ምስል',
 
   'home.friendsTitle': 'ከጓደኞች ጋር ተጫወት',
   'duel.title': 'የጓደኛ ፍልሚያ',

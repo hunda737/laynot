@@ -187,7 +187,7 @@ func TestPoolHealthAndPlayableCategories(t *testing.T) {
 		} `json:"daily"`
 	}
 	e.must(200, "GET", "/v1/admin/pool/health", ed, nil, &h)
-	if h.RunwayTargetDays != 14 || len(h.Categories) != 8 {
+	if h.RunwayTargetDays != 14 || len(h.Categories) != 10 {
 		t.Fatalf("health: %+v", h)
 	}
 	for _, c := range h.Categories {

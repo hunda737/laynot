@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"laynot/backend/internal/httpx"
+	"laynot/backend/internal/picture"
 )
 
 type Localized struct {
@@ -33,6 +34,7 @@ type Question struct {
 	Text        Localized    `json:"text"`
 	Choices     [4]Localized `json:"choices"`
 	Fact        Localized    `json:"fact"`
+	Picture     string       `json:"picture"` // a picture's key, or ""
 	Daily       bool         `json:"daily"`
 	Status      string       `json:"status"`
 	Ord         int          `json:"ord"`
@@ -86,6 +88,7 @@ type PlayQuestion struct {
 	Text       Localized    `json:"text"`
 	Choices    [4]Localized `json:"choices"`
 	Fact       Localized    `json:"fact"`
+	Picture    string       `json:"picture,omitempty"`
 }
 
 type Category struct {
@@ -106,6 +109,8 @@ type Content struct {
 	Choices    [4]Localized `json:"choices"`
 	Fact       Localized    `json:"fact"`
 	Daily      bool         `json:"daily"`
+	// Picture is the key of the picture the question is about (see package picture), or "". Flags need one.
+	Picture string `json:"picture"`
 
 	// Game metadata, all optional. The first tag is the subtopic: two questions in a row never share it.
 	Tags        []string   `json:"tags"`
@@ -135,6 +140,7 @@ func (c *Content) Normalize() {
 		trim(&c.Choices[i])
 	}
 	c.Category = strings.TrimSpace(c.Category)
+	c.Picture = picture.Resolve(c.Picture)
 	c.Difficulty = strings.TrimSpace(c.Difficulty)
 	c.GroupID = strings.TrimSpace(c.GroupID)
 	c.Tags = normalizeTags(c.Tags)
@@ -187,6 +193,12 @@ func (c *Content) Validate() error {
 		}
 		seenEn[en], seenAm[am] = true, true
 	}
+	switch {
+	case c.Picture != "" && !picture.ValidKey(c.Picture):
+		add("picture is not a picture we have")
+	case c.Picture == "" && c.Category == "flags":
+		add("picture is required for a flag question")
+	}
 	if len(c.Tags) > maxTags {
 		add("at most %d tags", maxTags)
 	}
@@ -207,7 +219,7 @@ func (c *Content) Validate() error {
 
 func (q *Question) Content() Content {
 	c := Content{Category: q.Category, Difficulty: q.Difficulty, Text: q.Text, Choices: q.Choices, Fact: q.Fact,
-		Daily: q.Daily, Tags: q.Tags, ExpiresAt: q.ExpiresAt, LevelLocked: q.LevelLocked}
+		Picture: q.Picture, Daily: q.Daily, Tags: q.Tags, ExpiresAt: q.ExpiresAt, LevelLocked: q.LevelLocked}
 	if q.GroupID != nil {
 		c.GroupID = *q.GroupID
 	}
@@ -218,7 +230,7 @@ func (q *Question) Content() Content {
 }
 
 func (q *Question) Play() PlayQuestion {
-	return PlayQuestion{ID: q.ID, Category: q.Category, Difficulty: q.Difficulty, Text: q.Text, Choices: q.Choices, Fact: q.Fact}
+	return PlayQuestion{ID: q.ID, Category: q.Category, Difficulty: q.Difficulty, Text: q.Text, Choices: q.Choices, Fact: q.Fact, Picture: q.Picture}
 }
 
 func contains(list []string, s string) bool {

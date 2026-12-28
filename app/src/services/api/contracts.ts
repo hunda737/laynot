@@ -268,6 +268,7 @@ export interface RoomQuestion {
   text?: Question['text'];
   choices?: Question['choices'];
   fact?: Question['fact'];
+  picture?: string;
 }
 
 /** What anyone can learn about a room from its code, before joining. */
@@ -461,6 +462,8 @@ export interface ServedQuestion {
   category: string;
   difficulty: 'easy' | 'medium' | 'hard';
   text: LocalizedText;
+  /** Opaque key of the question's picture, when it has one. */
+  picture?: string;
   choices: [LocalizedText, LocalizedText, LocalizedText, LocalizedText];
   servedAt: string;
   timeLimitMs: number;
@@ -555,6 +558,7 @@ export interface RoundItem {
   level: 'easy' | 'medium' | 'hard';
   text: LocalizedText;
   choices: [LocalizedText, LocalizedText, LocalizedText, LocalizedText];
+  picture?: string;
 }
 
 /** A round from its current question onwards: `items[0]` is question number `idx`. */

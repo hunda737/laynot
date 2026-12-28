@@ -6,6 +6,8 @@ export interface FieldChange {
   after: string;
   /** Set for Amharic values so they render with the Ethiopic font. */
   lang?: 'en' | 'am';
+  /** before and after are picture keys. */
+  picture?: boolean;
 }
 
 function localized(changes: FieldChange[], label: string, a: Localized, b: Localized) {
@@ -27,5 +29,8 @@ export function diffSnapshots(prev: Content, next: Content): FieldChange[] {
     localized(out, i === 0 ? 'Correct answer' : `Wrong answer ${i}`, before, choice);
   });
   localized(out, 'Fact', prev.fact, next.fact);
+  // Snapshots from before questions had pictures have none.
+  const [before, after] = [prev.picture ?? '', next.picture ?? ''];
+  if (before !== after) out.push({ label: 'Picture', before, after, picture: true });
   return out;
 }

@@ -21,10 +21,11 @@ export const IMPORT_COLUMNS = [
   'tags',
   'group_id',
   'expires_at',
+  'picture',
 ] as const;
 
 /** Columns a file may leave out; the server fills in nothing, no tags, no group and no expiry. */
-export const OPTIONAL_COLUMNS = ['daily', 'tags', 'group_id', 'expires_at'] as const;
+export const OPTIONAL_COLUMNS = ['daily', 'tags', 'group_id', 'expires_at', 'picture'] as const;
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 500;
@@ -48,6 +49,7 @@ const EXAMPLE: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   tags: 'cities|ethiopia', // separated by | or ; because commas belong to the CSV
   group_id: '',
   expires_at: '', // a date like 2026-12-31, or empty for never
+  picture: '', // a country code such as et for that flag, or empty
 };
 
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);

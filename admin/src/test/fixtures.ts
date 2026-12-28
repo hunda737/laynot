@@ -18,6 +18,7 @@ export function makeQuestion(over: Partial<Question> = {}): Question {
       { en: 'Adama', am: 'አዳማ' },
     ],
     fact: { en: 'Addis Ababa means "new flower".', am: 'አዲስ አበባ ማለት አዲስ አበባ ማለት ነው።' },
+    picture: '',
     daily: false,
     status: 'draft',
     ord: 0,

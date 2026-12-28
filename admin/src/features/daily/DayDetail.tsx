@@ -5,6 +5,7 @@ import { approveDay, autofillDay, getDay, replaceDay } from '@/api/daily';
 import type { DayView, Question } from '@/api/types';
 import { Badge, DifficultyBadge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { QuestionPicture } from '@/components/QuestionPicture';
 import { ConfirmDialog } from '@/components/Dialog';
 import { EmptyState, ErrorBanner, Notice, Skeleton } from '@/components/feedback';
 import { Input } from '@/components/fields';
@@ -97,6 +98,7 @@ function QuestionRow({ index, last, level, question: q, editable, onRemove, onMo
           </span>
         )}
       </div>
+      <QuestionPicture picture={q.picture} />
       <p className="text-sm font-medium text-slate-900">{q.text.en}</p>
       <p lang="am" className="text-sm text-slate-600">
         {q.text.am}

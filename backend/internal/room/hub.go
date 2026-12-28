@@ -29,6 +29,7 @@ type Identity struct {
 	Code   string // the player's public id (their referral code)
 	Name   string // what is shown; "Player" when they have not set one
 	Named  bool   // the name is the player's own
+	Old    bool   // on an older copy of the app, which can't show pictures or name the newest categories
 }
 
 // Payout is coins a finished game owes a player. GameID and UserID make the wallet's idempotency key
@@ -239,6 +240,9 @@ func (r *room) snapshot(p *player, now time.Time) Snapshot {
 	}
 	if r.phase != PhaseLobby && r.phase != PhaseFinal {
 		q := r.questions[r.index]
+		if p.Old && q.Category == "capitals" {
+			q.Category = "geography" // see package client
+		}
 		s.Question = &q
 		end := ms(r.phaseEnd)
 		s.EndsAtServer = &end
@@ -495,6 +499,18 @@ func (r *room) add(id Identity, host bool) *player {
 	return p
 }
 
+func (r *room) hasPictures() bool {
+	return slices.ContainsFunc(r.questions, func(q Question) bool { return q.Picture != "" })
+}
+
+// HasPictures reports whether an open room asks a picture question.
+func (h *Hub) HasPictures(code string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r := h.rooms[code]
+	return r != nil && r.hasPictures()
+}
+
 // Lookup describes a room without joining it. code is "" when the room can be joined or the caller is
 // already in it; otherwise it is why not: ErrNotFound, ErrFull, ErrStarted, ErrKicked, or closed (the
 // room has closed recently).
@@ -545,6 +561,9 @@ func (h *Hub) Attach(code string, id Identity, conn Conn, compact bool) bool {
 	h.advance(r, now)
 	p := r.players[id.UserID]
 	switch {
+	case id.Old && r.hasPictures():
+		send(conn, ErrNotFound) // the one refusal every older app ends on; its lookup already said "closed"
+		return false
 	case r.kicked[id.UserID]:
 		send(conn, ErrKicked)
 		return false
@@ -563,7 +582,7 @@ func (h *Hub) Attach(code string, id Identity, conn Conn, compact bool) bool {
 		p.conn.Close()
 	}
 	p.conn, p.compact = conn, compact
-	p.Name = id.Name
+	p.Name, p.Old = id.Name, id.Old
 	if !r.started() {
 		r.lastActive = now
 	}

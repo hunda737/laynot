@@ -191,6 +191,9 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** A full address on the API, for things the browser loads itself, such as a picture. */
+export const apiUrl = (path: string): string => BASE + path;
+
 function buildUrl(path: string, query?: RequestOptions['query']): string {
   const url = new URL(BASE + path);
   if (query) {

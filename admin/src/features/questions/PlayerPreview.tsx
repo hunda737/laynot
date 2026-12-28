@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Content, Lang } from '@/api/types';
 import { Button } from '@/components/Button';
+import { QuestionPicture } from '@/components/QuestionPicture';
 
 function shuffled(): number[] {
   const order = [0, 1, 2, 3];
@@ -12,7 +13,7 @@ function shuffled(): number[] {
 }
 
 /** The question as a player sees it: one language, shuffled choices, answer and fact after a tap. */
-export function PlayerPreview({ question }: { question: Pick<Content, 'text' | 'choices' | 'fact'> }) {
+export function PlayerPreview({ question }: { question: Pick<Content, 'text' | 'choices' | 'fact'> & { picture?: string } }) {
   const [lang, setLang] = useState<Lang>('en');
   const [order, setOrder] = useState(shuffled);
   const [picked, setPicked] = useState<number | null>(null); // index into question.choices
@@ -50,6 +51,11 @@ export function PlayerPreview({ question }: { question: Pick<Content, 'text' | '
       <p lang={lang} className="mb-3 text-base font-medium text-slate-900">
         {question.text[lang]}
       </p>
+      {question.picture && (
+        <div className="mb-3 flex justify-center">
+          <QuestionPicture picture={question.picture} size="large" />
+        </div>
+      )}
       <ul className="space-y-2">
         {order.map((idx, position) => {
           const isCorrect = idx === 0;

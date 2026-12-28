@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"laynot/backend/internal/auth"
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
 	"laynot/backend/internal/question"
@@ -134,10 +135,26 @@ func answers(turns []Turn) []Answer {
 }
 
 // view is the duel as userID sees it. They must be one of its players.
+// needsUpdate reports whether an older app can't play this duel: it has a picture question, or one whose id
+// that app's own bank doesn't have (see question.PickIDs).
+func needsUpdate(ctx context.Context, q db.Querier, ids []string) (bool, error) {
+	if client.Current(ctx) {
+		return false, nil
+	}
+	var yes bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM questions WHERE id = ANY($1) AND (picture <> '' OR id LIKE 'cap-%'))`, ids).Scan(&yes)
+	return yes, err
+}
+
 func (s *Service) view(ctx context.Context, q db.Querier, d *stored, userID int64) (*Duel, error) {
+	if old, err := needsUpdate(ctx, q, d.Questions); err != nil {
+		return nil, err
+	} else if old {
+		return nil, client.ErrUpdate()
+	}
 	role := d.role(userID)
 	v := &Duel{
-		ID: strconv.FormatInt(d.ID, 10), Questions: d.Questions, Category: d.Category, Level: d.Level, Role: role,
+		ID: strconv.FormatInt(d.ID, 10), Questions: d.Questions, Category: client.Category(ctx, d.Category), Level: d.Level, Role: role,
 		CreatedAt: d.CreatedAt.UnixMilli(), UpdatedAt: d.UpdatedAt.UnixMilli(), ExpiresAt: d.ExpiresAt.UnixMilli(),
 	}
 	mineTurns, theirTurns, minePlayed := d.CAnswers, d.OAnswers, d.CPlayed != nil
@@ -240,6 +257,12 @@ func (s *Service) List(ctx context.Context, userID int64) ([]Duel, error) {
 	}
 	out := make([]Duel, 0, len(all))
 	for _, d := range all {
+		// Left off an older app's list, so one new duel doesn't take the whole list away.
+		if old, err := needsUpdate(ctx, s.pool, d.Questions); err != nil {
+			return nil, err
+		} else if old {
+			continue
+		}
 		v, err := s.view(ctx, s.pool, d, userID)
 		if err != nil {
 			return nil, err

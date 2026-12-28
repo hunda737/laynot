@@ -438,6 +438,9 @@ export const en = {
   'cat.movies': 'Movies & TV',
   'cat.general': 'General',
   'cat.books': 'Books',
+  'cat.flags': 'Flags',
+  'cat.capitals': 'Capital Cities',
+  'picture.alt': 'Picture for this question',
 
   'home.friendsTitle': 'Play with friends',
   'duel.title': 'Friend Duel',

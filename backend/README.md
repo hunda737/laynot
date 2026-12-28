@@ -14,7 +14,7 @@ createdb -h localhost -U postgres laynot_test      # for go test
 cp .env.example .env                              # then fill in the password, JWT_SECRET, BOT_TOKEN
 
 go run ./cmd/laynot migrate up
-go run ./cmd/laynot seed seed/questions.json      # 8 categories, 800 questions; safe to re-run
+go run ./cmd/laynot seed seed/questions.json      # 10 categories, 978 questions; safe to re-run
 go run ./cmd/laynot serve                         # also applies pending migrations
 go run ./cmd/laynot promote <userID> admin        # first admin (or list them in ADMIN_PHONES / ADMIN_TELEGRAM_IDS)
 go run ./cmd/laynot set-password admin            # a portal login; asks for the password
@@ -76,6 +76,8 @@ node --import ./server/src/register.js app/scripts/export-questions.mjs
 
 This rewrites `seed/questions.json`. The server no longer mirrors the app's daily picker, so there is nothing else to keep in step. Then run `seed` again, adding `--overwrite` to replace existing questions' content. Once editors work in the admin API, the database becomes the source of truth instead.
 
+A release only runs migrations, so questions added to the bank later reach a live database through one (`0016_pictures` does this for Flags and Capital Cities).
+
 ## Tests
 
 ```sh
@@ -117,6 +119,21 @@ A session is `{accessToken (15 min), refreshToken (30 days), user, isNew}`.
 | POST | `/v1/daily/answer` | `{idx, pick, clientMs?}`, where `pick` is the display index or null. Returns the mark, `correctPick`, points, the time that was scored, and the fact |
 | GET | `/v1/daily/leaderboard?day=` | Top 50 for the day (default today) and the caller's own rank. Ordered by score, then total time. Flagged attempts are left out, but a flagged player still sees a rank so the flag isn't given away |
 | GET | `/v1/weekly/leaderboard?week=` | The weekly board: each player's best 5 daily scores added together (so one missed day doesn't ruin a week), then ordered by the time those days took. `week` is any `YYYY-MM-DD` inside the wanted Monday-to-Sunday week (default this week); a week that hasn't started is `400 week_invalid`. Returns `weekStart`, `weekEnd`, `final` (the week is over), `players`, the top 50 and the caller's own line. Each line carries `daysPlayed` (finished days, counted or not). Flagged attempts and banned players are left out, but a flagged player still sees a rank, worked out from their own full record. Each line also says `prizeEligible` (see [Prizes](#prizes-)), but only to staff and on the caller's own line, so players can't read each other's age declaration |
+
+### Pictures
+
+A question can carry one picture, named by `picture`: a key made from the image's bytes, so no file name or URL gives the answer away. Alt text is the same generic sentence everywhere. A Flags question can't be published without one.
+
+- **Built-in flags** (100) come from [flag-icons](https://github.com/lipis/flag-icons) (MIT, `internal/picture/flags/LICENSE`), rendered to 640px PNGs by `app/scripts/build-flags.mjs`. The app keeps the same files in `app/assets/flags`.
+- **Uploads** are JPG or PNG, read from the bytes, at most 2 MB, each side 100 to 4000px, no more than 4:1. The file name is dropped. The portal and the app show them; the bot never posts them.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/v1/pictures/{key}` | No sign-in (`<img>` can't send headers). Cached for good |
+| GET 🔒 | `/v1/admin/pictures/flags` | Editor or admin. The built-in flags and their keys |
+| POST 🔒 | `/v1/admin/pictures` | Editor or admin. The image as the raw body → `{key}` |
+
+**Older apps.** An app says it can show pictures with `?pictures=1` on every call and on the room socket. Without it, Topic Play, practice and new duels and rooms leave picture questions out, Flags isn't listed, and `capitals` is sent as `geography`. A Daily, duel, room or round that already holds a picture question answers `410 update_required`; no other question is swapped in.
 
 ### Topic Play 🔒
 
@@ -222,7 +239,7 @@ All the numbers above are starting values to tune with real data. They are const
 | GET | `/v1/admin/questions?status=&category=&difficulty=&daily=true\|false&q=&page=` | `daily=true` is the Daily Challenge reserve, `daily=false` the category questions |
 | POST | `/v1/admin/questions/bulk` | `{ids, action, note?}` for up to 500 questions → `{done, failed: [{id, code, message}]}`. The workflow actions plus `publish` (approves; for admins, drafts too) |
 | POST | `/v1/admin/questions` | Creates a draft. The id continues the category's numbering |
-| POST | `/v1/admin/questions/import?dryRun=true` | Bulk-create drafts from a CSV sent as the raw body (`Content-Type: text/csv`, up to 2 MB and 500 rows). All or nothing. Always answers `{rows, created, dryRun, errors: [{row, message}]}`. A dry run checks the file and always answers 200. A real run with problems answers 422 and creates nothing. See [CSV import](#csv-import) |
+| POST | `/v1/admin/questions/import?dryRun=true` | Bulk-create drafts from a CSV sent as the raw body (`Content-Type: text/csv`, up to 2 MB and 500 rows). All or nothing. Always answers `{rows, created, dryRun, errors: [{row, message}]}`. A dry run checks the file and always answers 200. A real run with problems answers 422 and creates nothing. See [CSV import](#csv-import). The optional `picture` column takes a country code with a built-in flag (such as `et`); two rows are duplicates when text and picture both match |
 | GET | `/v1/admin/questions/attention` | Questions that need a look (see above) |
 | GET | `/v1/admin/questions/{id}` | Includes revisions, open reports and `stats` (null until someone has seen it) |
 | PATCH | `/v1/admin/questions/{id}` | Send `version` to detect conflicting edits. Published and retired questions can only be edited by an admin. Also takes `tags`, `groupId`, `expiresAt` (`clearExpiry: true` removes it) and `levelLocked`. Setting `daily` on a question players have already seen adds `exposure: {players}` to the response |
@@ -430,13 +447,15 @@ internal/social/     friends and private leagues: lists, invites, boards over th
 internal/duel/       async friend duels: server-picked questions, scoring, hidden answers, claims, staff void
 internal/room/       Live Rooms: in-memory hub, phase clock, WebSocket, payouts through the wallet, staff close/kick
 internal/scoring/    the points rule shared by duels and rooms
+internal/picture/    question pictures: built-in flags, uploads, serving
+internal/client/     what an older app can and can't show
 internal/staffalert/ reminders to editors and admins through the bot
 internal/server/     routing + end-to-end tests
 ```
 
 ## App cutover notes
 
-The Mini App still plays offline: it ships all 800 questions with the right answer first, and it scores, keeps lives and coins, and builds the leaderboard on the phone. Moving it onto this API means:
+The Mini App still plays offline: it ships all its questions with the right answer first, and it scores, keeps lives and coins, and builds the leaderboard on the phone. Moving it onto this API means:
 
 - Sign in with `POST /v1/auth/telegram` and send the access token (the app's only call today is `/api/event` to the Node server).
 - Stop using bundled answers. Daily play uses `/v1/daily*`, category play uses `/v1/topics/*` and `/v1/rounds/*`, and everything is answered by option position (the choices are shuffled per player), never by "correct".

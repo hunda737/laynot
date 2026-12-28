@@ -20,4 +20,4 @@ export const logout = (refreshToken: string) =>
 export const me = () => request<User>('GET', '/v1/me');
 
 export const categories = () =>
-  request<{ categories: Category[] }>('GET', '/v1/categories').then((r) => r.categories);
+  request<{ categories: Category[] }>('GET', '/v1/categories', { query: { pictures: '1' } }).then((r) => r.categories);

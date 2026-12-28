@@ -83,8 +83,11 @@ export const HAND_STATEMENTS: Statement[] = [
     ['Geladas live in the highlands, often above 2,000 m.', 'ጭላዳዎች በደጋማ ቦታዎች፣ ብዙ ጊዜ ከ2,000 ሜትር በላይ ይኖራሉ።']),
 ];
 
-/** Quiz questions turned into statements: easy and medium only, so a statement can be read in a second or two. */
-const SOURCE: Question[] = QUESTIONS.filter((q) => q.difficulty !== 'hard');
+/**
+ * Quiz questions turned into statements: easy and medium only, so a statement can be read in a second or two.
+ * A question about a picture makes no sense without it, so those are left out.
+ */
+const SOURCE: Question[] = QUESTIONS.filter((q) => q.difficulty !== 'hard' && !q.picture);
 
 /** A question as a statement: its right answer (true) or one of its wrong answers (false). */
 function fromQuestion(q: Question, truth: boolean): Statement {

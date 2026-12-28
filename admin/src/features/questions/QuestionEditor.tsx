@@ -16,6 +16,7 @@ import { Input, Select } from '@/components/fields';
 import { useToast } from '@/components/Toast';
 import { friendlyMessage, isApiError } from '@/lib/errors';
 import { ChoicesEditor } from './ChoicesEditor';
+import { PictureField } from './PictureField';
 import { TagsField } from './TagsField';
 import { categoryName, invalidateQuestions, useCategories, useQuestion } from './queries';
 import {
@@ -383,6 +384,14 @@ export function QuestionEditor({ question }: { question?: Question }) {
         amError={errors.text?.am?.message}
         enProps={register('text.en')}
         amProps={register('text.am')}
+      />
+
+      <Controller
+        control={control}
+        name="picture"
+        render={({ field, fieldState }) => (
+          <PictureField value={field.value} onChange={field.onChange} disabled={readOnly} error={fieldState.error?.message} />
+        )}
       />
 
       <ChoicesEditor register={register} errors={errors} values={values?.choices ?? EMPTY_FORM.choices} readOnly={readOnly} />

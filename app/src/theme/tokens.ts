@@ -152,6 +152,8 @@ const SOLID: Record<CategoryId, string> = {
   entertainment: '#BE185D',
   general: '#475569',
   books: '#0F766E',
+  flags: '#B91C1C',
+  capitals: '#4D7C0F',
 };
 
 export const categoryColors: Record<'light' | 'dark', Record<CategoryId, CategoryColor>> = {
@@ -164,6 +166,8 @@ export const categoryColors: Record<'light' | 'dark', Record<CategoryId, Categor
     entertainment: { solid: SOLID.entertainment, soft: '#FCE7F3', fg: '#BE185D' },
     general: { solid: SOLID.general, soft: '#E2E8F0', fg: '#475569' },
     books: { solid: SOLID.books, soft: '#CCFBF1', fg: '#0F766E' },
+    flags: { solid: SOLID.flags, soft: '#FEE2E2', fg: '#B91C1C' },
+    capitals: { solid: SOLID.capitals, soft: '#ECFCCB', fg: '#4D7C0F' },
   },
   dark: {
     ethiopia: { solid: SOLID.ethiopia, soft: '#33270B', fg: '#FBBF24' },
@@ -174,6 +178,8 @@ export const categoryColors: Record<'light' | 'dark', Record<CategoryId, Categor
     entertainment: { solid: SOLID.entertainment, soft: '#3B1529', fg: '#F472B6' },
     general: { solid: SOLID.general, soft: '#262B33', fg: '#CBD5E1' },
     books: { solid: SOLID.books, soft: '#0D2F2C', fg: '#2DD4BF' },
+    flags: { solid: SOLID.flags, soft: '#3A1414', fg: '#FCA5A5' },
+    capitals: { solid: SOLID.capitals, soft: '#1F2D0C', fg: '#A3E635' },
   },
 };
 

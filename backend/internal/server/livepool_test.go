@@ -82,7 +82,7 @@ func (e *env) categoryIDs(category, level string, n int) []string {
 // bigCategory is a category Topic Play offers, with more than the minimum to spare.
 func (e *env) bigCategory() string {
 	e.t.Helper()
-	got := e.column(`SELECT category_id FROM questions WHERE status = 'published' AND NOT daily_eligible
+	got := e.column(`SELECT category_id FROM questions WHERE status = 'published' AND NOT daily_eligible AND picture = '' AND category_id <> 'capitals'
 		GROUP BY 1 HAVING count(*) BETWEEN 40 AND 500 ORDER BY count(*) DESC, 1`)
 	if len(got) == 0 {
 		e.t.Fatal("no category big enough")
