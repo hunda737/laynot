@@ -8,7 +8,7 @@ https://APP_DOMAIN/v1/     nginx -> Go API on 127.0.0.1:8090
 https://APP_DOMAIN/ADMIN_PATH/   nginx -> static files (admin portal)
 ```
 
-`ADMIN_PATH` is a name you choose. Use one that is hard to guess, and don't write it in this public repo. It only keeps the page out of sight: what protects the portal is the sign-in code.
+`ADMIN_PATH` is a name you choose. Use one that is hard to guess, and don't write it in this public repo. It only keeps the page out of sight: what protects the portal is the password (or the sign-in code from the bot), so choose a strong one.
 
 ## If other services run on this server
 
@@ -68,7 +68,7 @@ The Node server needs Node 24, or 22.22 or newer in the 22 line. Only one copy o
 - [ ] `curl https://APP_DOMAIN/v1/categories` answers `401` with JSON, not an HTML page
 - [ ] `curl -X POST https://APP_DOMAIN/v1/internal/telegram/contact` answers `404`
 - [ ] Open the Mini App from the bot: you are signed in without a form
-- [ ] Share your phone; then sign in to the admin portal with the code the bot sends
+- [ ] Set the portal password (below), then sign in to the admin portal with it
 - [ ] Fill and approve at least 7 days of the Daily Challenge (see [the launch checklist](../docs/launch-checklist.md)), then check:
 
   ```sh
@@ -76,6 +76,16 @@ The Node server needs Node 24, or 22.22 or newer in the 22 line. Only one copy o
   ```
 
 - [ ] The hand tests listed in issues #1, #2, #3 and #6
+
+## The portal password
+
+On the server. It asks for the password twice and doesn't show it. `admin` is the username:
+
+```sh
+sudo -u laynot bash -c 'cd /opt/laynot; set -a; . ./backend.env; ./bin/laynot set-password admin'
+```
+
+The first time, this creates a new admin account. After that it changes the password, for example when it is forgotten. Give other staff their own login on the portal's Users page.
 
 ## Backups
 

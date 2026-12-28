@@ -486,6 +486,9 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM identities WHERE user_id = $1`, id); err != nil {
 			return err
 		}
+		if err := deleteLogin(ctx, tx, id); err != nil {
+			return err
+		}
 		return revokeAllTokens(ctx, tx, id)
 	})
 }
@@ -690,6 +693,10 @@ func mergeInto(ctx context.Context, tx pgx.Tx, src, dst *User) error {
 		args []any
 	}{
 		{`UPDATE identities SET user_id = $2 WHERE user_id = $1`, two},
+		// A portal login comes along unless dst has its own.
+		{`UPDATE staff_logins SET user_id = $2 WHERE user_id = $1
+			AND NOT EXISTS (SELECT 1 FROM staff_logins WHERE user_id = $2)`, two},
+		{`DELETE FROM staff_logins WHERE user_id = $1`, []any{src.ID}},
 		// Daily attempts move for days dst hasn't played; the rest stay with the closed account.
 		{`UPDATE daily_attempts SET user_id = $2 WHERE user_id = $1
 			AND day NOT IN (SELECT day FROM daily_attempts WHERE user_id = $2)`, two},
@@ -729,7 +736,7 @@ func (s *Service) List(ctx context.Context, query string, page int) ([]*User, er
 	rows, err := s.pool.Query(ctx, `SELECT `+userCols+userFrom+`
 		WHERE u.status <> 'deleted' AND (
 			$1 = '' OR u.display_name ILIKE '%' || $1 || '%' OR u.phone LIKE '%' || $1 || '%'
-			OR u.id::text = $1 OR i.subject = $1 OR i.profile->>'username' ILIKE $1)
+			OR u.id::text = $1 OR i.subject = $1 OR i.profile->>'username' ILIKE $1 OR l.username ILIKE $1)
 		ORDER BY u.id DESC LIMIT $2 OFFSET $3`, query, size, (page-1)*size)
 	if err != nil {
 		return nil, err
@@ -770,6 +777,11 @@ func (s *Service) AdminUpdate(ctx context.Context, actor auth.Principal, id int6
 		if tag.RowsAffected() == 0 {
 			return httpx.NotFound("user not found")
 		}
+		if p.Role != nil && *p.Role == auth.RolePlayer {
+			if err := deleteLogin(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 		if p.Status != nil && *p.Status == "banned" {
 			return revokeAllTokens(ctx, tx, id)
 		}
@@ -789,6 +801,9 @@ func (s *Service) Promote(ctx context.Context, id int64, role string) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("no user with id %d", id)
+	}
+	if role == auth.RolePlayer {
+		return deleteLogin(ctx, s.pool, id)
 	}
 	return nil
 }

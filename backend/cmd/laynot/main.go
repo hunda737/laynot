@@ -4,6 +4,7 @@
 //	laynot migrate [up|status]           apply or list schema migrations
 //	laynot seed <file> [--overwrite]     load the question bank exported from the app
 //	laynot promote <userID> <role>       set a user's role (player, editor, admin)
+//	laynot set-password <name> [userID]  set a portal password (asks for it); a new name becomes an admin
 //	laynot daily-check [--send]          say which coming days are approved; --send also tells the staff
 package main
 
@@ -35,6 +36,7 @@ const usage = `usage:
   laynot migrate [up|status]
   laynot seed <file> [--overwrite]
   laynot promote <userID> <player|editor|admin>
+  laynot set-password <username> [userID]
   laynot daily-check [--send]`
 
 func main() {
@@ -130,6 +132,38 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Printf("user %d is now %s\n", id, role)
+		return nil
+
+	case "set-password":
+		if len(args) != 2 && len(args) != 3 {
+			return errors.New(usage)
+		}
+		name, ok := auth.NormalizeUsername(args[1])
+		if !ok {
+			return errors.New("the username must be 3 to 32 letters, digits, dots, dashes or underscores")
+		}
+		var userID int64
+		if len(args) == 3 {
+			if userID, err = strconv.ParseInt(args[2], 10, 64); err != nil || userID < 1 {
+				return errors.New("the user id must be a number")
+			}
+		}
+		if _, err := db.Migrate(ctx, pool); err != nil {
+			return err
+		}
+		password, err := askPassword(ctx)
+		if err != nil {
+			return err
+		}
+		id, created, err := server.NewDeps(pool, cfg, nil).Users.SetPasswordCLI(ctx, name, password, userID)
+		if err != nil {
+			return err
+		}
+		if created {
+			fmt.Printf("created admin account %q (user %d). Sign in to the portal with it.\n", name, id)
+		} else {
+			fmt.Printf("password set for %q (user %d). Its other sessions were ended.\n", name, id)
+		}
 		return nil
 
 	case "daily-check":

@@ -19,6 +19,8 @@ export interface User {
   role: Role;
   status: UserStatus;
   telegram: { id: number; username?: string } | null;
+  /** The portal username. Missing for players and for staff who only use Telegram codes. */
+  username?: string;
   createdAt: string;
   lastSeenAt: string;
 }

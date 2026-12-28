@@ -17,8 +17,18 @@ go run ./cmd/laynot migrate up
 go run ./cmd/laynot seed seed/questions.json      # 8 categories, 800 questions; safe to re-run
 go run ./cmd/laynot serve                         # also applies pending migrations
 go run ./cmd/laynot promote <userID> admin        # first admin (or list them in ADMIN_PHONES / ADMIN_TELEGRAM_IDS)
+go run ./cmd/laynot set-password admin            # a portal login; asks for the password
 go run ./cmd/laynot daily-check                   # which of the next 7 days are approved, and the questions left
 ```
+
+### Portal logins
+
+Editors and admins sign in to the admin portal with a username and password, or with a code from the bot (below). Players never have a password.
+
+- `laynot set-password admin` asks for a password without showing it. A new username becomes a new admin account; an existing one gets the new password, which is also how you recover a forgotten one. `laynot set-password hanna 42` gives the staff account 42 the login instead. There is no default password.
+- Admins set, change and remove other people's logins on the Users page. Everyone can change their own at the top of the portal.
+- Passwords are 10 to 128 characters and stored as PBKDF2-SHA256 with 600,000 rounds. Five wrong ones for a username from one address mean a 15 minute wait there; the wider limits are 20 per address and 50 per username.
+- Changing a password ends the account's other sessions: they can't be renewed, so they stop within 15 minutes. Demoting someone to player, or closing the account, removes the login. A ban blocks it.
 
 ### Sign-in codes (no SMS)
 
@@ -85,9 +95,11 @@ Every endpoint takes and returns JSON. Errors look like `{"error": {"code": "...
 | POST | `/v1/auth/telegram` | `{initData}` from the Mini App → session |
 | POST | `/v1/auth/otp/request` | For staff. `{phone}` (Ethiopian mobile, any common format) → 204 whether or not a code was sent, see [Sign-in codes](#sign-in-codes-no-sms). Limits: 1/min and 5/hour per phone, 20/hour per IP |
 | POST | `/v1/auth/otp/verify` | `{phone, code}` → session. With `LOGIN_CODES=telegram`, staff only and never a new account; with `console` the account is created on first sign-in |
+| POST | `/v1/auth/password` | For staff. `{username, password}` → session. `401 login_invalid` for every wrong combination, `429 rate_limited` after too many |
 | POST | `/v1/auth/refresh` | `{refreshToken}` → new session. The old token stops working, and replaying it revokes the whole session family |
 | POST | `/v1/auth/logout` | `{refreshToken}` |
 | GET/PATCH/DELETE 🔒 | `/v1/me` | PATCH `{displayName, lang, tzOffset, adult}`. DELETE closes the account and clears personal data |
+| PUT 🔒 | `/v1/me/password` | Editors and admins. `{currentPassword, newPassword}`, or `{username, newPassword}` the first time → new session; all others end. `400 password_wrong`, `password_weak` or `username_invalid`, `409 username_taken` |
 | POST 🔒 | `/v1/me/phone/request`, `/v1/me/phone/verify` | Link a phone. If an account without Telegram already owns the phone, this Telegram sign-in moves onto it (`merged: true`). On an account with a Telegram sign-in a saved number is final: `409 phone_locked`. Off with `LOGIN_CODES=telegram`: `403 phone_codes_off` |
 | POST | `/v1/internal/telegram/contact` | For the bot only: `{telegramId, phone}` with `Authorization: Bearer <BOT_API_SECRET>` → `{status: linked \| already_linked \| merged}`. Same merge rule as above; never creates an account. `400 phone_invalid`, `403 banned`, `404 account_not_found`, `409 phone_in_use` or `phone_locked`, `503` when the secret is not set |
 
@@ -230,6 +242,7 @@ All the numbers above are starting values to tune with real data. They are const
 | GET | `/v1/admin/pool/health` | Runway by category and level, and the daily reserve (see above) |
 | GET | `/v1/admin/users?q=` | Admin only. Search by name, phone, id or Telegram id or username |
 | PATCH | `/v1/admin/users/{id}` | Admin only. `{role, status: active\|banned}` |
+| PUT/DELETE | `/v1/admin/users/{id}/login` | Admin only, for other active editors and admins. PUT `{username, password}` sets both; DELETE removes the login. Both sign the person out. `409 not_staff` or `username_taken`, `400 self_edit` for your own |
 
 #### CSV import
 
@@ -435,7 +448,7 @@ The Mini App still plays offline: it ships all 800 questions with the right answ
 
 ## Known limits
 
-- **Staff sign-in depends on Telegram.** A member of staff who blocks the bot gets no codes. `laynot promote` changes roles, but there is no other way into the portal in production.
+- **A portal password has no second step.** There is no e-mail to reset it either: an admin sets a new one, or `laynot set-password` does.
 - **Someone who knows a staff number can use up its 5 codes an hour**, which keeps that person from getting a fresh one meanwhile. Staff stay signed in for 30 days, so this rarely matters.
 
 - **The bank is small for what the rules ask.** The 160 daily questions (56 easy, 59 medium, 45 hard) last about 14 days before easy and medium ones repeat, so the "running low" reminder starts about a week after launch. A week of ten uses about 40% of the easy ones, so editors need to keep flagging new questions as they add them. General holds 100 of the 160, and Football, Music and Books have only 2 to 4 each, so a week leans on General and the day says so. General has no category questions until its daily ones are released, so it is hidden from Topic Play. Pool health shows all of this; the fix is more questions, not code.

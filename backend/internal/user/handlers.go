@@ -28,6 +28,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireAdmin func(http
 	public("POST /v1/auth/telegram", h.loginTelegram)
 	public("POST /v1/auth/otp/request", h.requestOTP)
 	public("POST /v1/auth/otp/verify", h.verifyOTP)
+	public("POST /v1/auth/password", h.loginPassword)
 	public("POST /v1/auth/refresh", h.refresh)
 	public("POST /v1/auth/logout", h.logout)
 
@@ -37,12 +38,17 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireAdmin func(http
 	user("POST /v1/me/phone/request", h.requestLink)
 	user("POST /v1/me/phone/verify", h.verifyLink)
 
+	// Editors and admins only: anyone else is refused by the service.
+	user("PUT /v1/me/password", h.setOwnPassword)
+
 	// Called by our Telegram bot only, never by the app.
 	public("POST /v1/internal/telegram/contact", h.telegramContact)
 	public("POST /v1/internal/telegram/phones", h.telegramPhones)
 
 	admin("GET /v1/admin/users", h.adminList)
 	admin("PATCH /v1/admin/users/{id}", h.adminUpdate)
+	admin("PUT /v1/admin/users/{id}/login", h.adminSetLogin)
+	admin("DELETE /v1/admin/users/{id}/login", h.adminRemoveLogin)
 }
 
 func (h *Handlers) loginTelegram(w http.ResponseWriter, r *http.Request) error {
@@ -236,6 +242,67 @@ func (h *Handlers) adminUpdate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	u, err := h.svc.AdminUpdate(r.Context(), auth.MustPrincipal(r.Context()), id, body)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, u)
+}
+
+func (h *Handlers) loginPassword(w http.ResponseWriter, r *http.Request) error {
+	var body loginBody
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	sess, err := h.svc.LoginPassword(r.Context(), body.Username, body.Password, httpx.ClientIP(r, h.trustProxy), r.UserAgent())
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, sess)
+}
+
+type loginBody struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+func (h *Handlers) setOwnPassword(w http.ResponseWriter, r *http.Request) error {
+	p := auth.MustPrincipal(r.Context())
+	if p.Role != auth.RoleEditor && p.Role != auth.RoleAdmin {
+		return httpx.Forbidden("only staff can have a password")
+	}
+	var body OwnPassword
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	sess, err := h.svc.SetOwnPassword(r.Context(), p.UserID, body, httpx.ClientIP(r, h.trustProxy), r.UserAgent())
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, sess)
+}
+
+func (h *Handlers) adminSetLogin(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathInt64(r, "id", "user")
+	if err != nil {
+		return err
+	}
+	var body loginBody
+	if err := httpx.Decode(r, &body); err != nil {
+		return err
+	}
+	u, err := h.svc.SetLogin(r.Context(), auth.MustPrincipal(r.Context()), id, body.Username, body.Password)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, u)
+}
+
+func (h *Handlers) adminRemoveLogin(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathInt64(r, "id", "user")
+	if err != nil {
+		return err
+	}
+	u, err := h.svc.RemoveLogin(r.Context(), auth.MustPrincipal(r.Context()), id)
 	if err != nil {
 		return err
 	}

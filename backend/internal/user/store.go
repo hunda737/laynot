@@ -29,6 +29,7 @@ type User struct {
 	Role        string        `json:"role"`
 	Status      string        `json:"status"`
 	Telegram    *TelegramLink `json:"telegram"`
+	Username    *string       `json:"username,omitempty"` // staff who can sign in to the portal with a password
 	CreatedAt   time.Time     `json:"createdAt"`
 	LastSeenAt  time.Time     `json:"lastSeenAt"`
 }
@@ -36,16 +37,17 @@ type User struct {
 var errNoUser = errors.New("user not found")
 
 const userCols = `u.id, u.display_name, u.phone, u.lang, u.tz_offset, u.adult, u.role, u.status,
-	u.created_at, u.last_seen_at, i.subject, i.profile->>'username'`
+	u.created_at, u.last_seen_at, i.subject, i.profile->>'username', l.username`
 
 const userFrom = ` FROM users u
-	LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'telegram'`
+	LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'telegram'
+	LEFT JOIN staff_logins l ON l.user_id = u.id`
 
 func scanUser(row pgx.Row) (*User, error) {
 	var u User
 	var tgID, tgUser *string
 	err := row.Scan(&u.ID, &u.DisplayName, &u.Phone, &u.Lang, &u.TZOffset, &u.Adult, &u.Role, &u.Status,
-		&u.CreatedAt, &u.LastSeenAt, &tgID, &tgUser)
+		&u.CreatedAt, &u.LastSeenAt, &tgID, &tgUser, &u.Username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoUser
 	}

@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { useCurrentUser, useAuth } from '@/auth/AuthProvider';
+import { PasswordDialog } from '@/auth/PasswordDialog';
 import { Button } from '@/components/Button';
 import { RoleBadge } from '@/components/Badge';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -8,6 +10,7 @@ import { navFor } from './nav';
 export function Layout() {
   const user = useCurrentUser();
   const { signOut } = useAuth();
+  const [password, setPassword] = useState(false);
 
   return (
     <div className="flex h-full min-h-screen">
@@ -41,9 +44,12 @@ export function Layout() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-6 py-2.5">
-          <span className="text-sm text-slate-700">{user.displayName || user.phone || `User #${user.id}`}</span>
+          <span className="text-sm text-slate-700">{user.displayName || user.username || user.phone || `User #${user.id}`}</span>
           <RoleBadge role={user.role} />
           <ThemeToggle />
+          <Button size="sm" onClick={() => setPassword(true)}>
+            {user.username ? 'Change password' : 'Set a password'}
+          </Button>
           <Button size="sm" onClick={() => void signOut()}>
             Sign out
           </Button>
@@ -52,6 +58,7 @@ export function Layout() {
           <Outlet />
         </main>
       </div>
+      {password && <PasswordDialog onClose={() => setPassword(false)} />}
     </div>
   );
 }

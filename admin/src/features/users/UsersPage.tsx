@@ -16,6 +16,7 @@ import { Pagination } from '@/components/Pagination';
 import { useToast } from '@/components/Toast';
 import { friendlyMessage } from '@/lib/errors';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
+import { LoginDialog } from './LoginDialog';
 
 type Pending = { user: User; role: Role } | { user: User; status: 'active' | 'banned' };
 
@@ -34,6 +35,7 @@ export function UsersPage() {
   const pageNum = Number.parseInt(params.get('page') ?? '1', 10);
   const page = Number.isFinite(pageNum) && pageNum > 0 ? pageNum : 1;
   const [pending, setPending] = useState<Pending | null>(null);
+  const [login, setLogin] = useState<User | null>(null);
 
   function update(changes: Record<string, string | number | null>) {
     setParams(
@@ -54,12 +56,16 @@ export function UsersPage() {
 
   const list = useQuery({ queryKey: ['users', { q, page }], queryFn: () => listUsers({ q: q || undefined, page }), placeholderData: (prev) => prev });
 
+  // Swap the saved user into every cached page so the row updates without a refetch.
+  function saved(u: User) {
+    qc.setQueriesData<UserList>({ queryKey: ['users'] }, (old) => old && { ...old, users: old.users.map((x) => (x.id === u.id ? u : x)) });
+    toast.success(`${who(u)} updated`);
+  }
+
   const change = useMutation({
     mutationFn: ({ user, ...patch }: Pending) => updateUser(user.id, patch),
-    onSuccess: (saved) => {
-      // Swap the saved user into every cached page so the row updates without a refetch.
-      qc.setQueriesData<UserList>({ queryKey: ['users'] }, (old) => old && { ...old, users: old.users.map((u) => (u.id === saved.id ? saved : u)) });
-      toast.success(`${who(saved)} updated`);
+    onSuccess: (u) => {
+      saved(u);
       setPending(null);
     },
     onError: (err) => {
@@ -97,6 +103,24 @@ export function UsersPage() {
                 </option>
               ))}
             </Select>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'login',
+      header: 'Login',
+      cell: (u) => {
+        // A player can't have one, and your own is under "Change password" at the top.
+        if (u.role === 'player') return <span className="text-slate-400">—</span>;
+        return (
+          <div className="flex items-center gap-2">
+            {u.username && <span className="font-mono">{u.username}</span>}
+            {u.id !== me.id && u.status === 'active' && (
+              <Button size="sm" className="whitespace-nowrap" aria-label={`${u.username ? 'Change' : 'Set'} login for ${who(u)}`} onClick={() => setLogin(u)}>
+                {u.username ? 'Change' : 'Set login'}
+              </Button>
+            )}
           </div>
         );
       },
@@ -139,7 +163,7 @@ export function UsersPage() {
 
   return (
     <div>
-      <PageHeader title="Users" subtitle="Change roles and ban accounts. Admins only." />
+      <PageHeader title="Users" subtitle="Change roles and logins, and ban accounts. Admins only." />
       <div className="mb-4 max-w-sm">
         <Input label="Search" type="search" placeholder="Name, phone, user ID or Telegram" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
@@ -158,6 +182,18 @@ export function UsersPage() {
           />
           {list.data && <Pagination page={page} count={list.data.users.length} onPage={(p) => update({ page: p })} />}
         </>
+      )}
+
+      {login && (
+        <LoginDialog
+          user={login}
+          name={who(login)}
+          onClose={() => setLogin(null)}
+          onSaved={(u) => {
+            saved(u);
+            setLogin(null);
+          }}
+        />
       )}
 
       <ConfirmDialog

@@ -37,6 +37,7 @@ function renderLogin(route = '/login') {
 }
 
 async function signInWithCode(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Use a Telegram code instead' }));
   await user.type(screen.getByLabelText('Phone number'), '0911234567');
   await user.click(screen.getByRole('button', { name: 'Send code' }));
   await user.type(await screen.findByLabelText('Code'), '123456');
@@ -88,6 +89,7 @@ describe('<LoginPage>', () => {
     mockFetch(() => apiError(429, 'rate_limited', 'wait a minute before asking for another code'));
     renderLogin();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Use a Telegram code instead' }));
     await user.type(screen.getByLabelText('Phone number'), '0911234567');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('wait a minute before asking for another code');
@@ -97,6 +99,7 @@ describe('<LoginPage>', () => {
     mockFetch(() => json(204));
     renderLogin();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Use a Telegram code instead' }));
     await user.type(screen.getByLabelText('Phone number'), '0911234567');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
     const resend = await screen.findByRole('button', { name: /resend code in/i });
@@ -105,11 +108,49 @@ describe('<LoginPage>', () => {
   });
 });
 
+describe('username and password', () => {
+  const fill = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByLabelText('Username'), 'hanna');
+    await user.type(screen.getByLabelText('Password'), 'coffee-ceremony-7');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+  };
+
+  it('is what the page opens with, and signs staff in', async () => {
+    const api = mockFetch((call) => json(200, call.path === '/v1/auth/password' ? makeSession(1) : makeUser()));
+    const router = renderLogin('/login?next=%2Freports');
+    await fill(userEvent.setup());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reports'));
+    expect(api.calls.find((c) => c.path === '/v1/auth/password')?.body).toEqual({ username: 'hanna', password: 'coffee-ceremony-7' });
+    expect(getRefreshToken()).toBe('refresh-1');
+  });
+
+  it('says when they are wrong, and stays on the page', async () => {
+    mockFetch(() => apiError(401, 'login_invalid', 'Wrong username or password'));
+    const router = renderLogin();
+    await fill(userEvent.setup());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password');
+    expect(router.state.location.pathname).toBe('/login');
+    expect(getRefreshToken()).toBeNull();
+  });
+
+  it('can switch to a Telegram code and back', async () => {
+    mockFetch(() => json(204));
+    renderLogin();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Use a Telegram code instead' }));
+    expect(screen.getByLabelText('Phone number')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use a username and password' }));
+    expect(screen.getByLabelText('Password')).toBeInTheDocument();
+  });
+});
+
 describe('the code step', () => {
   it('points to Telegram and does not say whether the number has an account', async () => {
     mockFetch(() => json(204));
     renderLogin();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Use a Telegram code instead' }));
     await user.type(screen.getByLabelText('Phone number'), '0911234567');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
     await screen.findByLabelText('Code');

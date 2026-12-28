@@ -21,7 +21,9 @@ export function LoginPage() {
   const navigate = useNavigate();
   const next = safeNext(params.get('next'));
 
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
+  const [step, setStep] = useState<'password' | 'phone' | 'code'>('password');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +55,27 @@ export function LoginPage() {
     }
   }
 
+  function show(next: 'password' | 'phone') {
+    setStep(next);
+    setPassword('');
+    setError(null);
+  }
+
+  async function signInWithPassword(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    clearEndedReason();
+    setBusy(true);
+    try {
+      await signIn(await authApi.loginPassword(username.trim(), password));
+      navigate(next, { replace: true });
+    } catch (err) {
+      setError(friendlyMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function verify(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -72,7 +95,7 @@ export function LoginPage() {
     <main className="flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <h1 className="text-xl font-semibold text-slate-900">Laynot Admin</h1>
-        <p className="mt-1 text-sm text-slate-500">Sign in with the phone number you shared with the Laynot bot.</p>
+        <p className="mt-1 text-sm text-slate-500">{step === 'password' ? 'Sign in to continue.' : 'Sign in with the phone number you shared with the Laynot bot.'}</p>
 
         <div className="mt-4 space-y-3">
           {endedReason && !error && <Notice tone="warning">{endedReason}</Notice>}
@@ -83,7 +106,17 @@ export function LoginPage() {
           )}
         </div>
 
-        {step === 'phone' ? (
+        {step === 'password' && (
+          <form onSubmit={signInWithPassword} className="mt-4 space-y-4">
+            <Input label="Username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
+            <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <Button type="submit" variant="primary" className="w-full" loading={busy} disabled={!username.trim() || !password}>
+              Sign in
+            </Button>
+          </form>
+        )}
+
+        {step === 'phone' && (
           <form onSubmit={sendCode} className="mt-4 space-y-4">
             <Input
               label="Phone number"
@@ -101,12 +134,14 @@ export function LoginPage() {
               Send code
             </Button>
           </form>
-        ) : (
+        )}
+
+        {step === 'code' && (
           <form onSubmit={verify} className="mt-4 space-y-4">
             <p className="text-sm text-slate-600">
               If <span className="font-medium">{phone}</span> belongs to a staff account, the Laynot bot has sent a 6-digit code in
               Telegram.{' '}
-              <button type="button" className="text-indigo-600 underline" onClick={() => { setStep('phone'); setError(null); }}>
+              <button type="button" className="text-indigo-600 underline" onClick={() => show('phone')}>
                 Change
               </button>
             </p>
@@ -135,7 +170,13 @@ export function LoginPage() {
           </form>
         )}
 
-        {import.meta.env.DEV && (
+        <p className="mt-4 text-center text-sm">
+          <button type="button" className="text-indigo-600 underline" disabled={busy} onClick={() => show(step === 'password' ? 'phone' : 'password')}>
+            {step === 'password' ? 'Use a Telegram code instead' : 'Use a username and password'}
+          </button>
+        </p>
+
+        {import.meta.env.DEV && step !== 'password' && (
           <p className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-400">
             Local dev: with <code>LOGIN_CODES=console</code> (the default) the code is printed in the backend's log, not sent in Telegram.
           </p>

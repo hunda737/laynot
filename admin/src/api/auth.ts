@@ -7,6 +7,13 @@ export const requestOtp = (phone: string) =>
 export const verifyOtp = (phone: string, code: string) =>
   request<Session>('POST', '/v1/auth/otp/verify', { body: { phone, code }, auth: false });
 
+export const loginPassword = (username: string, password: string) =>
+  request<Session>('POST', '/v1/auth/password', { body: { username, password }, auth: false });
+
+/** Ends every session of the account. The answer is a new one for this browser. */
+export const setOwnPassword = (body: { username?: string; currentPassword?: string; newPassword: string }) =>
+  request<Session>('PUT', '/v1/me/password', { body });
+
 export const logout = (refreshToken: string) =>
   request<undefined>('POST', '/v1/auth/logout', { body: { refreshToken }, auth: false });
 
