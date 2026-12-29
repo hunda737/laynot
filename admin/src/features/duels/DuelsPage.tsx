@@ -13,6 +13,7 @@ import { notServedYet } from '@/lib/errors';
 import { personLabel } from '@/lib/format';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
 import { DUEL_STATUS, STATUS_FILTERS } from './labels';
+import { topicName, useCategories } from '@/features/questions/queries';
 
 const STATUS_VALUES = new Set<string>(Object.keys(DUEL_STATUS));
 
@@ -47,6 +48,7 @@ export function DuelsPage() {
   const [search, setSearch] = useDebouncedSearch(q, (value) => update({ q: value }));
   const list = useQuery({ queryKey: ['duels', { q, status, page }], queryFn: () => listDuels({ q: q || undefined, status, page }), placeholderData: (prev) => prev });
 
+  const categories = useCategories();
   const columns: Column<AdminDuel>[] = [
     {
       key: 'players',
@@ -57,7 +59,7 @@ export function DuelsPage() {
         </Link>
       ),
     },
-    { key: 'topic', header: 'Topic', cell: (d) => <span className="capitalize">{d.category}</span> },
+    { key: 'topic', header: 'Topic', cell: (d) => topicName(categories.data, d.category) },
     { key: 'score', header: 'Score', cell: (d) => scoreLine(d), className: 'tabular-nums' },
     { key: 'status', header: 'Status', cell: (d) => <Badge tone={DUEL_STATUS[d.status].tone}>{DUEL_STATUS[d.status].label}</Badge> },
     { key: 'created', header: 'Started', cell: (d) => <DateTime value={d.createdAt} /> },

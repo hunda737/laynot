@@ -138,12 +138,12 @@ func answers(turns []Turn) []Answer {
 // needsUpdate reports whether an older app can't play this duel: it has a picture question, or one whose id
 // that app's own bank doesn't have (see question.PickIDs).
 func needsUpdate(ctx context.Context, q db.Querier, ids []string) (bool, error) {
-	if client.Current(ctx) {
+	if client.AnyCategory(ctx) {
 		return false, nil
 	}
-	var yes bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM questions WHERE id = ANY($1) AND (picture <> '' OR id LIKE 'cap-%'))`, ids).Scan(&yes)
-	return yes, err
+	var playable int
+	err := q.QueryRow(ctx, `SELECT count(*) FROM questions q WHERE q.id = ANY($1)`+client.OwnBank(ctx), ids).Scan(&playable)
+	return playable < len(ids), err
 }
 
 func (s *Service) view(ctx context.Context, q db.Querier, d *stored, userID int64) (*Duel, error) {
@@ -420,6 +420,24 @@ func (s *Service) Join(ctx context.Context, userID int64, invite string) (*Duel,
 		return err
 	})
 	return out, err
+}
+
+// QuestionsOf is the content of a duel's questions, in play order, for one of its players. It is apart from the
+// list because the app reloads that every few seconds.
+func (s *Service) QuestionsOf(ctx context.Context, userID, id int64) ([]question.PlayQuestion, error) {
+	d, err := load(ctx, s.pool, id, false)
+	if err != nil {
+		return nil, err
+	}
+	if d.role(userID) == "" || d.VoidedAt != nil {
+		return nil, notFound()
+	}
+	if old, err := needsUpdate(ctx, s.pool, d.Questions); err != nil {
+		return nil, err
+	} else if old {
+		return nil, client.ErrUpdate()
+	}
+	return s.questions.Contents(ctx, d.Questions)
 }
 
 // --- Player: turn and claim ------------------------------------------------------------------

@@ -70,7 +70,8 @@ function CategoryRows({ categories }: { categories: CategoryHealth[] }) {
                 {c.name.en}
                 <div className="mt-0.5 flex items-center gap-1.5 text-xs font-normal text-slate-500">
                   {c.servable} questions
-                  {!c.playable && (
+                  {c.hidden && <Badge title="An admin has hidden this category">Hidden</Badge>}
+                  {!c.hidden && !c.playable && (
                     <Badge tone="red" title="Topic Play hides a category with fewer than 30 questions">
                       Hidden from players
                     </Badge>

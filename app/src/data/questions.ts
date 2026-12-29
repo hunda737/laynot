@@ -35,16 +35,19 @@ export const DAILY_POOL: Question[] = QUESTIONS.filter((x) => x.daily);
 
 export const QUESTION_BY_ID: Record<string, Question> = Object.fromEntries(QUESTIONS.map((x) => [x.id, x]));
 
-// Append new categories at the end. Duel share codes store a category as its index in this list.
-export const CATEGORIES: { id: CategoryId; icon: string }[] = [
-  { id: 'ethiopia', icon: 'flag' },
-  { id: 'geography', icon: 'earth' },
-  { id: 'football', icon: 'football' },
-  { id: 'science', icon: 'flask' },
-  { id: 'movies', icon: 'film' },
-  { id: 'entertainment', icon: 'musical-notes' },
-  { id: 'general', icon: 'bulb' },
-  { id: 'books', icon: 'book' },
-  { id: 'flags', icon: 'earth' },
-  { id: 'capitals', icon: 'business' },
+/**
+ * The built-in list, in the order it is shown. Demo uses it as it is; Live mode takes the list from the server
+ * (store/useCategoriesStore) and falls back to this one. The order is free: duel codes have their own (lib/duel).
+ */
+export const CATEGORIES: { id: CategoryId; icon: string; color: string }[] = [
+  { id: 'ethiopia', icon: 'flag', color: 'amber' },
+  { id: 'geography', icon: 'earth', color: 'blue' },
+  { id: 'football', icon: 'football', color: 'green' },
+  { id: 'science', icon: 'flask', color: 'cyan' },
+  { id: 'movies', icon: 'film', color: 'purple' },
+  { id: 'entertainment', icon: 'musical-notes', color: 'pink' },
+  { id: 'general', icon: 'bulb', color: 'slate' },
+  { id: 'books', icon: 'book', color: 'teal' },
+  { id: 'flags', icon: 'earth', color: 'red' },
+  { id: 'capitals', icon: 'business', color: 'lime' },
 ];

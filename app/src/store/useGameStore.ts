@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import type { CategoryId } from '@/data/questions';
 import type { Language } from '@/i18n';
 import { DAY_MS, dayKey, type DayKey } from '@/lib/clock';
 import { DAILY_COUNT } from '@/lib/daily';
@@ -97,7 +96,7 @@ interface PersistedState {
   lives: number;
   livesAnchor: number;
   ads: { day: DayKey; count: number };
-  topicStats: Partial<Record<CategoryId, TopicStat>>;
+  topicStats: Partial<Record<string, TopicStat>>;
   /** First result per Beat the Street episode. Replays do not overwrite it or earn coins. */
   streetResults: Record<string, { correct: number; total: number; day: DayKey }>;
   /** Ids of questions answered wrong, newest first. */
@@ -147,7 +146,7 @@ interface Actions {
   addCoins: (amount: number) => void;
   /** Pay a social reward once per key (see applyReward). Returns the coins added, zero on a repeat. */
   grantReward: (key: string, amount: number) => number;
-  finishTopicRound: (category: CategoryId, answers: AnswerLog[], coins: number) => void;
+  finishTopicRound: (category: string, answers: AnswerLog[], coins: number) => void;
   /** Returns the coins earned (zero on a replay). */
   finishStreet: (episodeId: string, answers: AnswerLog[]) => number;
   resolveMissed: (questionId: string) => void;

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -123,7 +124,9 @@ type TopicStat struct {
 	ID         string             `json:"id"`
 	SortOrder  int                `json:"sortOrder"`
 	Icon       string             `json:"icon"`
+	Color      string             `json:"color"`
 	Name       question.Localized `json:"name"`
+	Hidden     bool               `json:"hidden"` // in no new round; listed because the player has played it
 	Level      string             `json:"level"`
 	XP         int                `json:"xp"`
 	Answered   int                `json:"answered"`
@@ -454,7 +457,7 @@ func (s *Service) view(ctx context.Context, q db.Querier, r *roundRow, own strin
 	if err != nil {
 		return nil, err
 	}
-	v := &RoundView{RoundID: r.ID, Category: r.Category, Mode: r.Mode, Level: own, Idx: r.Cursor,
+	v := &RoundView{RoundID: r.ID, Category: client.Category(ctx, r.Category), Mode: r.Mode, Level: own, Idx: r.Cursor,
 		Total: len(r.Items), Wallet: wv, Items: []RoundItem{}}
 	for i := r.Cursor; i < len(r.Items); i++ {
 		it := r.Items[i]
@@ -914,13 +917,15 @@ func (s *Service) Double(ctx context.Context, userID, roundID int64, requestID s
 
 // --- The category list ---------------------------------------------------------------------------
 
-// Topics lists the categories with this player's standing in each.
+// Topics lists the categories with this player's standing in each. A hidden one is only there for a player who
+// has played it, whose results stay.
 func (s *Service) Topics(ctx context.Context, userID int64) ([]TopicStat, error) {
-	return s.topicStats(ctx, s.pool, userID, s.wallet.Today(), s.now())
+	list, err := s.topicStats(ctx, s.pool, userID, s.wallet.Today(), s.now())
+	return slices.DeleteFunc(list, func(t TopicStat) bool { return t.Hidden && t.Answered == 0 }), err
 }
 
 func (s *Service) topicStats(ctx context.Context, q db.Querier, userID int64, today string, now time.Time) ([]TopicStat, error) {
-	rows, err := q.Query(ctx, `SELECT c.id, c.sort_order, c.icon, c.name,
+	rows, err := q.Query(ctx, `SELECT c.id, c.sort_order, c.icon, c.color, c.name, c.hidden,
 			coalesce(pc.level, 'easy'), coalesce(pc.xp, 0), coalesce(pc.answered, 0), coalesce(pc.correct, 0),
 			coalesce(pc.streak, 0), coalesce(pc.best_streak, 0),
 			count(DISTINCT coalesce(q.group_id, q.id)),
@@ -929,7 +934,7 @@ func (s *Service) topicStats(ctx context.Context, q db.Querier, userID int64, to
 		LEFT JOIN player_category pc ON pc.user_id = $1 AND pc.category_id = c.id
 		LEFT JOIN questions q ON q.category_id = c.id AND `+servable+client.NoPictures(ctx)+`
 		LEFT JOIN player_seen ps ON ps.user_id = $1 AND ps.seen_key = coalesce(q.group_id, q.id)
-		GROUP BY c.id, c.sort_order, c.icon, c.name, pc.level, pc.xp, pc.answered, pc.correct, pc.streak, pc.best_streak
+		GROUP BY c.id, pc.level, pc.xp, pc.answered, pc.correct, pc.streak, pc.best_streak
 		ORDER BY c.sort_order`, userID, now, today, ReleaseDays)
 	if err != nil {
 		return nil, err
@@ -940,7 +945,7 @@ func (s *Service) topicStats(ctx context.Context, q db.Querier, userID int64, to
 		var t TopicStat
 		var name []byte
 		var correct, servableN int
-		if err := rows.Scan(&t.ID, &t.SortOrder, &t.Icon, &name, &t.Level, &t.XP, &t.Answered, &correct,
+		if err := rows.Scan(&t.ID, &t.SortOrder, &t.Icon, &t.Color, &name, &t.Hidden, &t.Level, &t.XP, &t.Answered, &correct,
 			&t.Streak, &t.BestStreak, &servableN, &t.UnseenLeft); err != nil {
 			return nil, err
 		}

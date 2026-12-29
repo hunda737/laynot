@@ -1,4 +1,4 @@
-import { useId, type ReactElement } from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { ClipPath, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -42,12 +42,15 @@ export function SketchLayer({
   color,
   bg,
   wide,
+  children,
 }: {
   Draw: SketchDraw;
   clip?: ReactElement;
   color: string;
   bg: string;
   wide?: boolean;
+  /** Drawn over the sketch and under the fade, for what an SVG can't hold, such as an icon. */
+  children?: ReactNode;
 }) {
   const uid = useId().replace(/:/g, '');
   const clipId = `sketchClip${uid}`;
@@ -70,6 +73,7 @@ export function SketchLayer({
           <Draw color={color} clipId={clipId} />
         </Svg>
       </View>
+      {children}
       <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">

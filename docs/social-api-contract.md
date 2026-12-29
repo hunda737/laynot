@@ -204,13 +204,14 @@ A duel is five questions, played by two players at different times. **The server
 | `GET /v1/duels` | `{duels: ApiDuel[]}`, newest activity first (`updatedAt`) |
 | `POST /v1/duels` body `{category, level, opponent}` | `201 ApiDuel`. `opponent` is `{friendId}` or `{open: true}`. **404 `unknown_friend`** if not a friend |
 | `POST /v1/duels/join` body `{invite}` | `200 ApiDuel` for the accepted duel. `invite` is the `share.code` from the challenger's `ApiDuel`. Refusals: **400 `bad_invite`**, **404** not found, **409** `own` / `already` / `taken`, **410** expired |
+| `GET /v1/duels/{id}/questions` | `{questions}`: the content of the duel's five questions, first choice right, for its two players only. Staff may have written them after the app was built, so the app doesn't look them up in its own bank. **410 `update_required`** for an app too old to show them |
 | `POST /v1/duels/{id}/turn` body `{answers: [{pick, ms}]}` | `ApiDuel` with `mine` filled in (and `theirs` if the opponent has played) |
 | `POST /v1/duels/{id}/claim` | `ApiDuel` with `claimed: true` and `coins` |
 
 The app polls `GET /v1/duels` about every 15 seconds while it is open (and on screen focus) to see a reply arrive. Push notifications are a later option.
 
 ```ts
-type DuelCategory = 'mixed' | CategoryId;   // category ids as in the question bank
+type DuelCategory = string;   // 'mixed' or a category id from GET /v1/categories
 type DuelStatus = 'yourTurn' | 'waiting' | 'finished' | 'expired';   // from the caller's point of view
 
 type DuelOpponent =

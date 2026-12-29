@@ -14,6 +14,7 @@ import { friendlyMessage, isApiError, notServedYet } from '@/lib/errors';
 import { personLabel } from '@/lib/format';
 import { scoreLine } from './DuelsPage';
 import { DUEL_STATUS, MARK_LABEL } from './labels';
+import { topicName, useCategories } from '@/features/questions/queries';
 
 export function DuelDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -21,6 +22,7 @@ export function DuelDetailPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [voiding, setVoiding] = useState(false);
+  const categories = useCategories();
 
   const query = useQuery({ queryKey: ['duel', id], queryFn: () => getDuel(id), enabled: id !== '' });
 
@@ -78,7 +80,7 @@ export function DuelDetailPage() {
         title={`${challenger} vs ${duel.opponentId === null ? 'anyone' : opponent}`}
         subtitle={
           <>
-            <span className="capitalize">{duel.category}</span> · {duel.level} · started <DateTime value={duel.createdAt} />
+            {topicName(categories.data, duel.category)} · {duel.level} · started <DateTime value={duel.createdAt} />
           </>
         }
       >

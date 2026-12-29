@@ -1,4 +1,4 @@
-import type { CategoryId, Difficulty, Question } from '@/data/bank/builder';
+import type { Difficulty, Question } from '@/data/bank/builder';
 import type { AnswerLog } from '@/store/useGameStore';
 import type { DailyAnswerResult, LocalizedText, RoundItem, ServedQuestion, ServerBoardRow } from '@/services/api/contracts';
 import type { BoardEntry } from './leaderboard';
@@ -14,7 +14,7 @@ export function toPlayable(q: ServedQuestion): PlayableQuestion {
   return {
     question: {
       id: q.questionId,
-      category: q.category as CategoryId,
+      category: q.category,
       difficulty: q.difficulty as Difficulty,
       text: q.text,
       choices: q.choices,

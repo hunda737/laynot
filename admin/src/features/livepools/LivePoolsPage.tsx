@@ -43,7 +43,7 @@ export function LivePoolsPage() {
         </span>
       ),
     },
-    { key: 'usable', header: 'Usable', cell: (p) => `${p.usable} of ${p.questions}`, className: 'tabular-nums' },
+    { key: 'usable', header: 'Usable', cell: (p) => `${p.usable} of ${p.questions}${p.paused > 0 ? ` (${p.paused} paused)` : ''}`, className: 'tabular-nums' },
     { key: 'levels', header: 'Easy / medium / hard', cell: (p) => `${p.levels.easy} / ${p.levels.medium} / ${p.levels.hard}`, className: 'tabular-nums' },
     {
       key: 'warnings',

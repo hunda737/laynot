@@ -15,7 +15,7 @@ const routes = [
 
 function server(question = makeDetail(), onPatch?: () => Response) {
   const api = mockFetch((call) => {
-    if (call.path === '/v1/categories') return json(200, { categories: CATEGORIES });
+    if (call.path === '/v1/admin/categories') return json(200, { categories: CATEGORIES });
     if (call.path === '/v1/admin/questions/gen-1' && call.method === 'GET') return json(200, question);
     if (call.path === '/v1/admin/questions/gen-1' && call.method === 'PATCH') return onPatch ? onPatch() : json(200, question);
     return apiError(404, 'not_found');

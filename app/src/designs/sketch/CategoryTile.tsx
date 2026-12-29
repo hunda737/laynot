@@ -3,24 +3,21 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Icon, Txt, type IconName } from '@/components/ui';
-import { CATEGORIES, type CategoryId } from '@/data/questions';
-import { useT, type StringKey } from '@/i18n';
+import { useCategoryLook } from '@/hooks/useCategories';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import type { CategoryTileProps } from '../types';
 import { CategorySketch } from './CategorySketch';
 
-const ICONS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) as Record<CategoryId, string>;
-
 /** A category as a sketch card: `md` is the fixed-size tile in a sideways scroller, `grid` fills a grid cell. */
 export function CategoryTile({ id, size = 'md', caption, badge, onPress, style }: CategoryTileProps) {
   const { colors } = useTheme();
-  const { t } = useT();
+  const { name, icon } = useCategoryLook()(id);
   return (
     <SketchCard
-      sketch={<CategorySketch id={id} color={colors.primaryStrong} bg={colors.bg} />}
-      icon={ICONS[id] as IconName}
-      title={t(`cat.${id}` as StringKey)}
+      sketch={<CategorySketch id={id} icon={icon} color={colors.primaryStrong} bg={colors.bg} />}
+      icon={icon}
+      title={name}
       caption={caption}
       badge={badge}
       onPress={onPress}

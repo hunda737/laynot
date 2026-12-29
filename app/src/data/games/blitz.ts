@@ -108,13 +108,13 @@ const HAND_PER_RUN = 6;
 
 /**
  * A run of `count` statements, the same for the same key, about half true and half false.
- * The daily run uses `blitz:<day>`; practice uses a random key.
+ * The daily run uses `blitz:<day>`; practice uses a random key. Questions from `closed` categories are left out.
  */
-export function blitzRun(key: string, count: number): Statement[] {
+export function blitzRun(key: string, count: number, closed: readonly string[] = []): Statement[] {
   const rand = seeded(key);
   const hand = shuffle(HAND_STATEMENTS, rand).slice(0, Math.min(HAND_PER_RUN, count));
   const trueLeft = Math.max(0, Math.round(count / 2) - hand.filter((x) => x.answer).length);
-  const made = shuffle(SOURCE, rand)
+  const made = shuffle(SOURCE.filter((q) => !closed.includes(q.category)), rand)
     .slice(0, count - hand.length)
     .map((q, i) => fromQuestion(q, i < trueLeft));
   return shuffle([...hand, ...made], rand);

@@ -20,7 +20,7 @@ function server(opts: { question?: QuestionDetail; onPatch?: (call: RecordedCall
   const state = { question: opts.question ?? makeDetail() };
   let patches = 0;
   const api = mockFetch((call) => {
-    if (call.path === '/v1/categories') return json(200, { categories: CATEGORIES });
+    if (call.path === '/v1/admin/categories') return json(200, { categories: CATEGORIES });
     if (call.path === '/v1/admin/questions/gen-1' && call.method === 'GET') return json(200, state.question);
     if (call.path === '/v1/admin/questions/gen-1' && call.method === 'PATCH') {
       patches += 1;
@@ -173,7 +173,7 @@ describe('<QuestionEditor> version conflict', () => {
 
 describe('<QuestionEditor> creating', () => {
   it('validates in the browser and sends nothing when fields are missing', async () => {
-    const api = mockFetch((call) => (call.path === '/v1/categories' ? json(200, { categories: CATEGORIES }) : apiError(500, 'internal')));
+    const api = mockFetch((call) => (call.path === '/v1/admin/categories' ? json(200, { categories: CATEGORIES }) : apiError(500, 'internal')));
     const user = userEvent.setup();
     renderRoutes({ route: '/questions/new', routes, user: makeUser({ role: 'editor' }) });
 
@@ -186,7 +186,7 @@ describe('<QuestionEditor> creating', () => {
   });
 
   it('labels the first choice as the correct answer and shows a counter against each limit', async () => {
-    mockFetch((call) => (call.path === '/v1/categories' ? json(200, { categories: CATEGORIES }) : apiError(500, 'internal')));
+    mockFetch((call) => (call.path === '/v1/admin/categories' ? json(200, { categories: CATEGORIES }) : apiError(500, 'internal')));
     renderRoutes({ route: '/questions/new', routes, user: makeUser({ role: 'editor' }) });
     expect(await screen.findByRole('group', { name: /correct answer/i })).toBeInTheDocument();
     for (const n of [1, 2, 3]) expect(screen.getByRole('group', { name: new RegExp(`wrong answer ${n}`, 'i') })).toBeInTheDocument();

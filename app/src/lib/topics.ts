@@ -1,4 +1,4 @@
-import { QUESTIONS, type CategoryId } from '@/data/questions';
+import { QUESTIONS } from '@/data/questions';
 import { SPONSORED_QUESTIONS, type SponsoredQuestion } from '@/data/sponsors';
 import type { PlayableQuestion } from './daily';
 import { pickByDifficulty, type LevelChoice } from './difficulty';
@@ -20,7 +20,7 @@ export interface TopicRoundOptions {
  * one sponsored question in second place, where attention is still high.
  */
 export function topicRound(
-  category: CategoryId,
+  category: string,
   { level = 'mixed', sponsorId }: TopicRoundOptions = {},
   rand: () => number = Math.random,
 ): TopicQuestion[] {

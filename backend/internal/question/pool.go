@@ -11,11 +11,16 @@ const (
 	MinPlayable = 30
 )
 
-// ServableSQL is the condition for "category play may serve this question" on a questions row aliased q:
+// ServableSQL is readySQL for a category players can see: no new game picks from a hidden one.
+func ServableSQL(now, today, release string) string {
+	return readySQL(now, today, release) + ` AND ` + NotHidden
+}
+
+// readySQL is the condition for "category play may serve this question" on a questions row aliased q:
 // published, not expired, not held back for the Daily Challenge, and not reserved for Live Rooms. A daily
 // question joins the pool ReleaseDays after its day, unless it is scheduled again. The arguments are the placeholders to use
 // for now (timestamptz), today (text YYYY-MM-DD) and ReleaseDays (int).
-func ServableSQL(now, today, release string) string {
+func readySQL(now, today, release string) string {
 	return fmt.Sprintf(`q.status = 'published'
 	AND (q.expires_at IS NULL OR q.expires_at > %[1]s)
 	AND (NOT q.daily_eligible OR (q.last_daily_day IS NOT NULL AND q.last_daily_day <= %[2]s::text::date - %[3]s::int))

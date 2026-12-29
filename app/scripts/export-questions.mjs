@@ -24,6 +24,7 @@ const seed = {
   categories: CATEGORIES.map((c, i) => ({
     id: c.id,
     icon: c.icon,
+    color: c.color,
     sortOrder: i,
     name: { en: en[`cat.${c.id}`], am: am[`cat.${c.id}`] },
   })),

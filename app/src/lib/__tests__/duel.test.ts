@@ -1,3 +1,4 @@
+import { QUESTIONS } from '@/data/questions';
 import { dailyIds } from '../daily';
 import {
   applyDuelCode,
@@ -64,6 +65,45 @@ describe('duel codes', () => {
     expect(decodeDuel(code.slice(0, -2))).toBeNull();
     expect(decodeDuel(code.replace('LAYNOT:1.', 'LAYNOT:2.'))).toBeNull();
     expect(decodeDuel(code.replace('Hana', 'Hanna'))).toBeNull();
+  });
+});
+
+/** Real codes, made before the category list could be reordered. They must mean the same for ever. */
+const OLD_CODES: [string, string, string][] = [
+  ['mixed', 'LAYNOT:1.ab12.0hc.030a0h0o0v.pwtza.Hana.5', 'eth-04'],
+  ['ethiopia', 'LAYNOT:1.ab12.1hc.030a0h0o0v.pwtza.Hana.e', 'eth-04'],
+  ['geography', 'LAYNOT:1.ab12.2hc.2v32393g3n.pwtza.Hana.6', 'geo-05'],
+  ['football', 'LAYNOT:1.ab12.3hc.51585f5m5t.pwtza.Hana.a', 'fb-04'],
+  ['science', 'LAYNOT:1.ab12.4hc.979e9l9s9z.pwtza.Hana.e', 'sci-04'],
+  ['movies', 'LAYNOT:1.ab12.5hc.ereyf5fcfj.pwtza.Hana.8', 'mov-04'],
+  ['entertainment', 'LAYNOT:1.ab12.6hc.bzc6cdckcr.pwtza.Hana.f', 'ent-04'],
+  ['general', 'LAYNOT:1.ab12.7hc.hjhqhxi4ib.pwtza.Hana.q', 'gen-04'],
+  ['books', 'LAYNOT:1.ab12.8hc.kbkikpkwl3.pwtza.Hana.5', 'bks-004'],
+  ['flags', 'LAYNOT:1.ab12.9hc.n3nanhnonv.pwtza.Hana.4', 'flag-04'],
+  ['capitals', 'LAYNOT:1.ab12.ahc.r9rgrnrus1.pwtza.Hana.0', 'geo-17'],
+];
+
+describe('codes already shared', () => {
+  it.each(OLD_CODES)('still open as %s', (category, code, first) => {
+    const d = decodeDuel(code)!;
+    expect(d).toMatchObject({ category, id: 'ab12', level: 'hard', kind: 'challenge', name: 'Hana' });
+    expect(d.questions[0]).toBe(first);
+    expect(encodeDuel(d, d.answers, d.name, d.kind)).toBe(code);
+  });
+
+  it('sends a category without a place in the list as mixed', () => {
+    const d = decodeDuel(OLD_CODES[1][1])!;
+    expect(decodeDuel(encodeDuel({ ...d, category: 'space' }, d.answers, d.name))).toMatchObject({ category: 'mixed', questions: d.questions });
+  });
+});
+
+describe("a server's questions", () => {
+  it('plays the content it sent, in the same order on both phones', () => {
+    const own = { ...QUESTIONS[0], id: 'space-0001', category: 'space' };
+    const duel = { id: '77', questions: [own.id, QUESTIONS[1].id] };
+    const a = duelQuestions(duel, [QUESTIONS[1], own]);
+    expect(a.map((pq) => pq.question)).toEqual([own, QUESTIONS[1]]);
+    expect(duelQuestions(duel, [own, QUESTIONS[1]])).toEqual(a);
   });
 });
 

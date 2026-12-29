@@ -13,6 +13,7 @@ import (
 type SeedCategory struct {
 	ID        string    `json:"id"`
 	Icon      string    `json:"icon"`
+	Color     string    `json:"color"`
 	SortOrder int       `json:"sortOrder"`
 	Name      Localized `json:"name"`
 }
@@ -32,7 +33,8 @@ type SeedResult struct {
 	Categories, Inserted, Updated, Skipped int
 }
 
-// Seed loads the bank exported by app/scripts/export-questions.mjs. Categories are always upserted.
+// Seed loads the bank exported by app/scripts/export-questions.mjs. Categories are only added:
+// one that exists keeps the name, look and place staff gave it.
 // Questions are inserted as published in file order; ones that already exist are skipped unless
 // overwrite is set, in which case their content is replaced (status and history are kept).
 func Seed(ctx context.Context, pool *pgxpool.Pool, path string, overwrite bool) (SeedResult, error) {
@@ -59,9 +61,10 @@ func Seed(ctx context.Context, pool *pgxpool.Pool, path string, overwrite bool) 
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		for _, c := range file.Categories {
 			name, _ := json.Marshal(c.Name)
-			if _, err := tx.Exec(ctx, `INSERT INTO categories (id, sort_order, icon, name) VALUES ($1, $2, $3, $4)
-				ON CONFLICT (id) DO UPDATE SET sort_order = EXCLUDED.sort_order, icon = EXCLUDED.icon, name = EXCLUDED.name`,
-				c.ID, c.SortOrder, c.Icon, name); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO categories (id, sort_order, icon, color, name, shown_at)
+				VALUES ($1, CASE WHEN EXISTS (SELECT 1 FROM categories WHERE sort_order = $2)
+					THEN (SELECT max(sort_order) + 1 FROM categories) ELSE $2 END, $3, coalesce(NULLIF($4, ''), 'slate'), $5, now())
+				ON CONFLICT (id) DO NOTHING`, c.ID, c.SortOrder, c.Icon, c.Color, name); err != nil {
 				return fmt.Errorf("category %s: %w", c.ID, err)
 			}
 			res.Categories++

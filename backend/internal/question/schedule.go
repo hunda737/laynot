@@ -41,7 +41,7 @@ func DailyMixFor(n int) []LevelCount {
 
 // Warning is something an editor should look at in a set. None of them stop it being played.
 type Warning struct {
-	Code     string `json:"code"` // size | mix | category | subtopic | reuse | released | retired | expired
+	Code     string `json:"code"` // size | mix | category | subtopic | reuse | released | retired | expired | hidden
 	Message  string `json:"message"`
 	Question string `json:"question,omitempty"`
 }

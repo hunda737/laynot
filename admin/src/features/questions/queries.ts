@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import * as authApi from '@/api/auth';
+import { listCategories } from '@/api/categories';
 import * as api from '@/api/questions';
 import type { Category, WorkflowAction } from '@/api/types';
 import { useToast } from '@/components/Toast';
@@ -8,12 +8,15 @@ import { friendlyMessage } from '@/lib/errors';
 import { ACTION_DONE } from './workflow';
 
 export function useCategories() {
-  return useQuery({ queryKey: ['categories'], queryFn: authApi.categories, staleTime: Infinity });
+  return useQuery({ queryKey: ['categories'], queryFn: listCategories, staleTime: 60_000 });
 }
 
 export function categoryName(categories: Category[] | undefined, id: string): string {
   return categories?.find((c) => c.id === id)?.name.en ?? id;
 }
+
+/** What a duel or a live room was about: a category, or a mix. */
+export const topicName = (categories: Category[] | undefined, id: string) => (id === 'mixed' ? 'Mixed' : categoryName(categories, id));
 
 /** Anything that changes a question can change lists, tab counts and the detail page. */
 export function invalidateQuestions(qc: QueryClient, id?: string) {

@@ -1,8 +1,26 @@
 import type { Category, Question, QuestionDetail } from '@/api/types';
 
+export function makeCategory(over: Partial<Category> = {}): Category {
+  return {
+    id: 'gen',
+    sortOrder: 1,
+    icon: 'bulb',
+    color: 'slate',
+    name: { en: 'General', am: 'አጠቃላይ' },
+    hidden: false,
+    servable: 60,
+    playable: true,
+    needed: 30,
+    counts: { draft: 2, in_review: 1, published: 60, retired: 0 },
+    used: true,
+    updatedAt: '2026-11-01T08:00:00Z',
+    ...over,
+  };
+}
+
 export const CATEGORIES: Category[] = [
-  { id: 'gen', sortOrder: 1, icon: '🌍', name: { en: 'General', am: 'አጠቃላይ' }, servable: 60, playable: true },
-  { id: 'bks', sortOrder: 2, icon: '📚', name: { en: 'Books', am: 'መጻሕፍት' }, servable: 12, playable: false },
+  makeCategory(),
+  makeCategory({ id: 'bks', sortOrder: 2, icon: 'book', color: 'teal', name: { en: 'Books', am: 'መጻሕፍት' }, servable: 12, playable: false }),
 ];
 
 export function makeQuestion(over: Partial<Question> = {}): Question {

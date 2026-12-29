@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { QuestionPicture } from '@/components/QuestionPicture';
+import { useCategoryLook } from '@/hooks/useCategories';
 import { useT, type StringKey } from '@/i18n';
 import type { PlayableQuestion } from '@/lib/daily';
 import type { AnswerMark } from '@/lib/scoring';
@@ -75,16 +76,17 @@ export function QuestionView({
   hidden?: number[];
   label?: string;
 }) {
-  const { colors, cat } = useTheme();
-  const { L, t } = useT();
+  const { colors } = useTheme();
+  const { L } = useT();
+  const topic = useCategoryLook()(pq.question.category);
   const id = pq.question.id;
 
   return (
     <View style={{ gap: space.lg }}>
       <FadeInUp key={id} style={{ gap: space.sm }}>
         <View style={styles.labelRow}>
-          <Txt variant="tiny" style={{ flexShrink: 1, color: label ? colors.sponsor : cat[pq.question.category]?.fg ?? colors.textMuted }}>
-            {(label ?? t(`cat.${pq.question.category}` as StringKey)).toUpperCase()}
+          <Txt variant="tiny" style={{ flexShrink: 1, color: label ? colors.sponsor : topic.fg }}>
+            {(label ?? topic.name).toUpperCase()}
           </Txt>
           <DifficultyBadge level={pq.question.difficulty} />
         </View>

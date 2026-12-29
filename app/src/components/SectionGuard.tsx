@@ -3,10 +3,11 @@ import { useEffect } from 'react';
 
 import { sectionOfPath } from '@/lib/sections';
 import { useWantsLive } from '@/services/api';
+import { useCategoriesStore } from '@/store/useCategoriesStore';
 import { useSections, useSectionsStore } from '@/store/useSectionsStore';
 
 /**
- * Learns which sections an admin has hidden, and sends a player who follows an old link into one to Home.
+ * Learns the categories, and which sections an admin has hidden, and sends a player who follows an old link into one to Home.
  * It asks at launch and on Home only, so nobody is taken out of a game that has started. Renders nothing.
  */
 export function SectionGuard() {
@@ -18,7 +19,9 @@ export function SectionGuard() {
   const atHome = path === '/home';
 
   useEffect(() => {
-    if (live) void useSectionsStore.getState().refresh();
+    if (!live) return;
+    void useSectionsStore.getState().refresh();
+    void useCategoriesStore.getState().refresh();
   }, [live, atHome]);
 
   useEffect(() => {

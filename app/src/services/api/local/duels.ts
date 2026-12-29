@@ -6,6 +6,7 @@ import {
   applyDuelCode,
   botById,
   decodeDuel,
+  duelQuestions,
   DUEL_COINS,
   DUEL_EXPIRY_MS,
   duelStatus,
@@ -96,6 +97,10 @@ export const localDuels: DuelsApi = {
       .map((d) => toApi(d, now))
       .filter((d) => d.status !== 'expired')
       .sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+
+  async questions(id) {
+    return duelQuestions(find(id, nowTs())).map((pq) => pq.question);
   },
 
   async create({ category, level, opponent }) {

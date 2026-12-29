@@ -41,10 +41,13 @@ var errNotFound = httpx.NotFound("question not found")
 
 // --- Player ----------------------------------------------------------------------------------
 
+// Categories is what players see, in order. An app that takes its list from here is also told about hidden
+// categories that were once shown, so it can still name the games already played in them.
 func (s *Service) Categories(ctx context.Context) ([]Category, error) {
-	rows, err := s.pool.Query(ctx, `SELECT c.id, c.sort_order, c.icon, c.name, count(DISTINCT coalesce(q.group_id, q.id))
+	rows, err := s.pool.Query(ctx, `SELECT c.id, c.sort_order, c.icon, c.color, c.name, c.hidden, count(DISTINCT coalesce(q.group_id, q.id))
 		FROM categories c LEFT JOIN questions q ON q.category_id = c.id AND `+ServableSQL("$1", "$2", "$3")+`
-		GROUP BY c.id, c.sort_order, c.icon, c.name ORDER BY c.sort_order`, s.now(), s.Today(), ReleaseDays)
+		WHERE NOT c.hidden OR c.shown_at IS NOT NULL
+		GROUP BY c.id ORDER BY c.sort_order`, s.now(), s.Today(), ReleaseDays)
 	if err != nil {
 		return nil, err
 	}
@@ -53,14 +56,14 @@ func (s *Service) Categories(ctx context.Context) ([]Category, error) {
 	for rows.Next() {
 		var c Category
 		var name []byte
-		if err := rows.Scan(&c.ID, &c.SortOrder, &c.Icon, &name, &c.Servable); err != nil {
+		if err := rows.Scan(&c.ID, &c.SortOrder, &c.Icon, &c.Color, &name, &c.Hidden, &c.Servable); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(name, &c.Name); err != nil {
 			return nil, err
 		}
 		c.Playable = c.Servable >= MinPlayable
-		if !client.Knows(ctx, c.ID) {
+		if !client.Knows(ctx, c.ID) || (c.Hidden && !client.AnyCategory(ctx)) {
 			continue
 		}
 		out = append(out, c)

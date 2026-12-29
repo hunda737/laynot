@@ -209,7 +209,7 @@ export const am: Record<StringKey, string> = {
   'live.dailyError': 'አገልጋዩን ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡ።',
   'live.dailySubmitError': 'መልስዎ አልደረሰም። እንደገና ለመሞከር መልስ ይንኩ።',
   'live.topicRest': 'ለዛሬ ከዚህ ርዕስ በቂ ተጫውተዋል። ሌላ ይሞክሩ።',
-  'live.topicUnavailable': 'ይህ ርዕስ ገና በቂ ጥያቄዎች የሉትም።',
+  'live.topicUnavailable': 'ይህን ርዕስ አሁን መጫወት አይቻልም።',
   'live.topicBusy': 'ዙሩን መጀመር አልተቻለም። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።',
   'live.answerFailed': 'መልስዎ አልደረሰም። እንደገና ለመሞከር መልስ ይንኩ።',
   'prizes.claimTitle': '{amount} አሸንፈዋል!',

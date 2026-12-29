@@ -18,6 +18,7 @@ import { friendlyMessage, isApiError } from '@/lib/errors';
 import { ChoicesEditor } from './ChoicesEditor';
 import { PictureField } from './PictureField';
 import { TagsField } from './TagsField';
+import { CategoryOptions } from '../categories/CategoryOptions';
 import { categoryName, invalidateQuestions, useCategories, useQuestion } from './queries';
 import {
   EMPTY_FORM,
@@ -308,11 +309,7 @@ export function QuestionEditor({ question }: { question?: Question }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Select label="Category" disabled={readOnly} error={errors.category?.message} {...register('category')}>
           <option value="">Choose…</option>
-          {categories.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name.en}
-            </option>
-          ))}
+          <CategoryOptions categories={categories.data} />
         </Select>
         <Select label="Difficulty" disabled={readOnly} error={errors.difficulty?.message} {...register('difficulty')}>
           <option value="">Choose…</option>

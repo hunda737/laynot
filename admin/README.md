@@ -81,6 +81,7 @@ After that, admins can change anyone's role on the **Users** page.
 | --- | --- | --- |
 | `/login` | anyone | Phone, then code. 60 s before "Resend code" |
 | `/questions` | editor, admin | List with status tabs (each with a count), category, difficulty and search. Filters live in the URL |
+| `/categories` | editor, admin | The categories players choose from, with question counts by status. Admins add, rename, pick an icon and colour, reorder, hide and show; delete only one never used |
 | `/review` | editor, admin | Questions in review, oldest first, with Approve and Reject on each row |
 | `/questions/:id` | editor, admin | Content, player preview, workflow buttons, open reports, revision history with diffs |
 | `/questions/new`, `/questions/:id/edit` | editor, admin | The editor. Read-only for editors on published and retired questions |

@@ -63,6 +63,11 @@ func (e *env) dialRoom(code, origin string) (*rSocket, *http.Response, error) {
 	if err != nil {
 		return nil, res, err
 	}
+	return e.readRoom(ws), res, nil
+}
+
+// readRoom collects what a player's socket is sent.
+func (e *env) readRoom(ws *websocket.Conn) *rSocket {
 	s := &rSocket{t: e.t, ws: ws, in: make(chan map[string]any, 256), dead: make(chan struct{})}
 	go func() {
 		defer close(s.dead)
@@ -77,7 +82,7 @@ func (e *env) dialRoom(code, origin string) (*rSocket, *http.Response, error) {
 		}
 	}()
 	e.t.Cleanup(func() { _ = ws.CloseNow() })
-	return s, res, nil
+	return s
 }
 
 func (s *rSocket) send(m map[string]any) {

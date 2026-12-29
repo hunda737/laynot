@@ -3,6 +3,7 @@
     {
       "id": "ethiopia",
       "icon": "flag",
+      "color": "amber",
       "sortOrder": 0,
       "name": {
         "en": "Ethiopia",
@@ -12,6 +13,7 @@
     {
       "id": "geography",
       "icon": "earth",
+      "color": "blue",
       "sortOrder": 1,
       "name": {
         "en": "Geography",
@@ -21,6 +23,7 @@
     {
       "id": "football",
       "icon": "football",
+      "color": "green",
       "sortOrder": 2,
       "name": {
         "en": "Football",
@@ -30,6 +33,7 @@
     {
       "id": "science",
       "icon": "flask",
+      "color": "cyan",
       "sortOrder": 3,
       "name": {
         "en": "Science",
@@ -39,6 +43,7 @@
     {
       "id": "movies",
       "icon": "film",
+      "color": "purple",
       "sortOrder": 4,
       "name": {
         "en": "Movies & TV",
@@ -48,6 +53,7 @@
     {
       "id": "entertainment",
       "icon": "musical-notes",
+      "color": "pink",
       "sortOrder": 5,
       "name": {
         "en": "Music",
@@ -57,6 +63,7 @@
     {
       "id": "general",
       "icon": "bulb",
+      "color": "slate",
       "sortOrder": 6,
       "name": {
         "en": "General",
@@ -66,6 +73,7 @@
     {
       "id": "books",
       "icon": "book",
+      "color": "teal",
       "sortOrder": 7,
       "name": {
         "en": "Books",
@@ -75,6 +83,7 @@
     {
       "id": "flags",
       "icon": "earth",
+      "color": "red",
       "sortOrder": 8,
       "name": {
         "en": "Flags",
@@ -84,6 +93,7 @@
     {
       "id": "capitals",
       "icon": "business",
+      "color": "lime",
       "sortOrder": 9,
       "name": {
         "en": "Capital Cities",

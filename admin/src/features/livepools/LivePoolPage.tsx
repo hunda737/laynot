@@ -82,6 +82,7 @@ export function LivePoolPage() {
             {p.active && <Badge tone="green">Active</Badge>}
             <span className="text-sm text-slate-500">
               {p.usable} usable of {p.questions} · {p.levels.easy} easy, {p.levels.medium} medium, {p.levels.hard} hard
+              {p.paused > 0 && ` · ${p.paused} paused: their category is hidden`}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">

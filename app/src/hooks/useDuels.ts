@@ -1,14 +1,12 @@
 import { useMemo } from 'react';
 
-import { translate, type Language, type StringKey } from '@/i18n';
-import { outcome, type DuelCategory, type Outcome } from '@/lib/duel';
+import { translate, type Language } from '@/i18n';
+import { duelQuestions, outcome, type Outcome } from '@/lib/duel';
 import { getApi, useIsLive, type ApiDuel } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
 import { useSocial } from '@/store/useSocialStore';
 import { useApiData } from './useApiData';
 import { useNow } from './useNow';
-
-export const topicKey = (c: DuelCategory): StringKey => (c === 'mixed' ? 'level.mixed' : (`cat.${c}` as StringKey));
 
 export function opponentName(duel: ApiDuel, lang: Language): string {
   return duel.opponent.kind === 'open' ? translate(lang, 'duel.anyone') : duel.opponent.name;
@@ -35,4 +33,20 @@ export function useDuels(tickMs = 5000) {
   const duels = api.data;
   const yourTurn = duels ? duels.filter((d) => d.status === 'yourTurn').length : 0;
   return { duels, now, yourTurn, loading: api.loading, failed: api.failed, refresh: api.refresh };
+}
+
+/**
+ * A duel's questions, ready to play or look back on. Live: their content comes from the server, since staff may have
+ * written them after this app was built. It is asked for once, not with every reload of the list. Null until known.
+ */
+export function useDuelQuestions(duel: ApiDuel) {
+  const { id, questions } = duel;
+  const api = useApiData(`duel-questions:${id}`, () => getApi().duels.questions(id));
+  // The ids never change during a duel, but each reload of the list makes a new array of them.
+  const ids = questions.join(' ');
+  const list = useMemo(() => {
+    const all = api.data ? duelQuestions({ id, questions: ids.split(' ') }, api.data) : null;
+    return all && all.length === ids.split(' ').length ? all : null;
+  }, [api.data, id, ids]);
+  return { list, failed: api.failed || (api.data !== null && list === null), refresh: api.refresh };
 }

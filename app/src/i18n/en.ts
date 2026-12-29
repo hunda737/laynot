@@ -206,7 +206,7 @@ export const en = {
   'live.dailyError': 'Could not reach the server. Check your connection.',
   'live.dailySubmitError': 'Your answer did not go through. Tap an answer to try again.',
   'live.topicRest': 'That’s plenty of this topic for today. Try another one.',
-  'live.topicUnavailable': 'This topic doesn’t have enough questions yet.',
+  'live.topicUnavailable': 'This topic can’t be played right now.',
   'live.topicBusy': 'Could not start the round. Check your connection and try again.',
   'live.answerFailed': 'Your answer did not go through. Tap an answer to try again.',
   'prizes.claimTitle': 'You won {amount}!',

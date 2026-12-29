@@ -222,6 +222,8 @@ export type JoinDuelResult =
 export interface DuelsApi {
   /** The caller's duels, newest activity first. Expired ones are left out. */
   list(): Promise<ApiDuel[]>;
+  /** The content of the duel's five questions, as they were when it was made. For its two players only. */
+  questions(id: string): Promise<Question[]>;
   create(input: { category: DuelCategory; level: LevelChoice; opponent: DuelOpponentInput }): Promise<ApiDuel>;
   /** Accept an open challenge, or (fake only) enter a pasted duel code. */
   join(invite: string): Promise<JoinDuelResult>;

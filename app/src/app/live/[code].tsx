@@ -15,13 +15,14 @@ import { CoinChip } from '@/components/status';
 import { ChoiceBars } from '@/components/StreetStats';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { requireSignIn } from '@/components/RequireSignIn';
+import { useCategoryLook } from '@/hooks/useCategories';
 import { useRoom, type RoomHandle } from '@/hooks/useRoom';
 import { useRoomOptions } from '@/hooks/useRoomOptions';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
 import { lobbyPlayers, topRows, TOP_SHOWN } from '@/lib/lobby';
 import { myMarks, myStanding, type GoneReason } from '@/lib/roomClient';
-import { getApi, useIsLive, type RoomPlayerView, type RoomStandingRow, type RoomTopic } from '@/services/api';
+import { ApiError, getApi, useIsLive, type RoomPlayerView, type RoomStandingRow, type RoomTopic } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { roomLink, shareMessage } from '@/services/share';
 import { type AnswerLog } from '@/store/useGameStore';
@@ -42,6 +43,7 @@ function Game({ code }: { code: string }) {
   const live = useIsLive();
   const { colors } = useTheme();
   const { t, L } = useT();
+  const look = useCategoryLook();
   const room = useRoom(code);
   const s = room.snapshot;
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -142,7 +144,7 @@ function Game({ code }: { code: string }) {
         {banner}
         <PopIn>
           <HeroCard color={modeColors.live} align="center" pattern="rings">
-            {s.topic?.category ? <Txt tone="onAccent">{t('live.lobbyTopic', { name: t(`cat.${s.topic.category}` as StringKey) })}</Txt> : null}
+            {s.topic?.category ? <Txt tone="onAccent">{t('live.lobbyTopic', { name: look(s.topic.category).name })}</Txt> : null}
             <Txt variant="tiny" tone="onAccent" style={{ opacity: 0.85 }}>
               {t('live.codeLabel').toUpperCase()}
             </Txt>
@@ -453,7 +455,13 @@ function PlayAgain({ onBefore, maxPlayers, topic }: { onBefore: () => void; maxP
           setBusy(true);
           setFailed(false);
           try {
-            const next = await getApi().rooms.create(options.canChoose ? { ...topic, maxPlayers: Math.min(maxPlayers, options.maxPlayers) } : undefined);
+            const size = { maxPlayers: Math.min(maxPlayers, options.maxPlayers) };
+            const { create } = getApi().rooms;
+            // The topic may have been hidden or removed since. Then play any topic rather than not at all.
+            const next = await create(options.canChoose ? { ...topic, ...size } : undefined).catch((e: unknown) => {
+              if (e instanceof ApiError && e.code === 'topic_invalid') return create(size);
+              throw e;
+            });
             onBefore();
             router.replace({ pathname: '/live/[code]', params: { code: next.code } });
           } catch {

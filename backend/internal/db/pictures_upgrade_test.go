@@ -103,7 +103,7 @@ func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 5 || ran[0] != "0016_pictures" || ran[1] != "0017_more_flags_capitals" || ran[2] != "0018_more_football" || ran[3] != "0019_room_history" || ran[4] != "0020_event_room" {
+	if len(ran) != 6 || ran[0] != "0016_pictures" || ran[1] != "0017_more_flags_capitals" || ran[2] != "0018_more_football" || ran[3] != "0019_room_history" || ran[4] != "0020_event_room" || ran[5] != "0021_flexible_categories" {
 		t.Fatalf("applied %v", ran)
 	}
 

@@ -4,10 +4,15 @@ import { ApiError } from './contracts';
 export const API_URL: string | undefined = process.env.EXPO_PUBLIC_API_URL || undefined;
 
 /**
- * Sent with every call: this build can draw a question's picture. A server leaves picture questions out for
- * a client that doesn't say so, such as an older copy of the app still open on someone's phone.
+ * Sent with every call: this build can draw a question's picture, and takes the categories from the server. For a
+ * client that doesn't say so, such as an older copy of the app still open on someone's phone, a server leaves out
+ * picture questions and categories that copy has no name for.
  */
-export const CAN_SHOW = ['pictures', '1'] as const;
+const CAN_SHOW = { pictures: '1', categories: '1' };
+
+export function addCanShow(url: URL): void {
+  for (const [k, v] of Object.entries(CAN_SHOW)) url.searchParams.set(k, v);
+}
 
 let token: string | null = null;
 
@@ -64,7 +69,7 @@ export async function request<T>(method: string, path: string, opts: Options = {
 async function send<T>(method: string, path: string, opts: Options): Promise<T> {
   if (!API_URL) throw new ApiError(0, 'no_server', 'No server is configured.');
   const url = new URL(path, API_URL);
-  url.searchParams.set(...CAN_SHOW);
+  addCanShow(url);
   for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
   let res: Response;
   try {

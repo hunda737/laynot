@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { FlashCard as Card } from '@/data/flashcards';
-import { useT, type StringKey } from '@/i18n';
+import { useCategoryLook } from '@/hooks/useCategories';
+import { useT } from '@/i18n';
 import { duration, NATIVE_DRIVER, spring, useReducedMotion } from '@/theme/motion';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -38,7 +39,8 @@ export function FlashCard({
   onSwipe?: (known: boolean) => void;
   again?: boolean;
 }) {
-  const { colors, cat } = useTheme();
+  const { colors } = useTheme();
+  const topic = useCategoryLook()(card.topic);
   const { t, L } = useT();
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
@@ -126,8 +128,8 @@ export function FlashCard({
           ]}
         >
           <View style={styles.row}>
-            <Txt variant="tiny" style={{ color: cat[card.topic].fg, flexShrink: 1 }} numberOfLines={1}>
-              {t(`cat.${card.topic}` as StringKey).toUpperCase()}
+            <Txt variant="tiny" style={{ color: topic.fg, flexShrink: 1 }} numberOfLines={1}>
+              {topic.name.toUpperCase()}
             </Txt>
             <View style={styles.row}>
               {again && <Badge label={t('flash.again').toUpperCase()} icon="refresh" bg={colors.goldSoft} fg={colors.gold} />}

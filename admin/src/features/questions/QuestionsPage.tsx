@@ -17,6 +17,7 @@ import { formatNumber } from '@/lib/format';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
 import { BulkActions } from './BulkActions';
 import { ImportDialog } from './ImportDialog';
+import { CategoryOptions } from '../categories/CategoryOptions';
 import { categoryName, useCategories } from './queries';
 import { WorkflowActions } from './WorkflowActions';
 
@@ -261,11 +262,7 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
         <Input label="Search" type="search" placeholder="Question text or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select label="Category" value={filters.category} onChange={(e) => update({ category: e.target.value })}>
           <option value="">All categories</option>
-          {categories.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name.en}
-            </option>
-          ))}
+          <CategoryOptions categories={categories.data} />
         </Select>
         <Select label="Difficulty" value={filters.difficulty} onChange={(e) => update({ difficulty: e.target.value })}>
           <option value="">All difficulties</option>

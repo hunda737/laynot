@@ -1,16 +1,16 @@
 import { useColorScheme } from 'react-native';
 
-import type { CategoryId } from '@/data/questions';
+import type { CategoryColorName } from '@/lib/categories';
 import { useTelegramScheme } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
-import { categoryColors, dark, light, shadow, type CategoryColor, type Palette, type Shadows } from './tokens';
+import { dark, light, shadow, tints, type CategoryColor, type Palette, type Shadows } from './tokens';
 
 export interface Theme {
   colors: Palette;
   scheme: 'light' | 'dark';
   shadow: Shadows;
-  /** One accent per quiz category. */
-  cat: Record<CategoryId, CategoryColor>;
+  /** Accents by colour name. For a category's own, use `useCategoryLook`. */
+  tints: Record<CategoryColorName, CategoryColor>;
 }
 
 export function useTheme(): Theme {
@@ -24,6 +24,6 @@ export function useTheme(): Theme {
     colors: scheme === 'dark' ? dark : light,
     scheme,
     shadow: shadow[scheme],
-    cat: categoryColors[scheme],
+    tints: tints[scheme],
   };
 }

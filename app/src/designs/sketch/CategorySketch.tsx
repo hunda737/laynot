@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
+import { Icon, type IconName } from '@/components/ui';
 import type { CategoryId } from '@/data/questions';
 import { polar, SketchLayer, toPoints, type Point, type SketchDraw } from './sketch';
 
@@ -357,7 +359,38 @@ function Skyline({ color }: { color: string }) {
   );
 }
 
-/** Each category's drawing, and the shape its shading is clipped to, if it has one. */
+/** A category without a drawing of its own: rays behind its icon, which `Medal` draws on top. */
+function Rays({ color }: { color: string }) {
+  return (
+    <G stroke={color} strokeLinecap="round">
+      {Array.from({ length: 24 }, (_, i) => {
+        const [x1, y1] = polar(100, 0, 74, 90 + i * 4);
+        const [x2, y2] = polar(100, 0, i % 2 ? 84 : 92, 90 + i * 4);
+        return <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth={1.2} strokeOpacity={i % 2 ? 0.45 : 0.7} />;
+      })}
+    </G>
+  );
+}
+
+/** The icon large, in a hand-inked double ring, running off the corner like the other drawings. */
+function Medal({ icon, color }: { icon: IconName; color: string }) {
+  return (
+    <View style={styles.medal}>
+      <View style={[styles.ring, styles.echo, { borderColor: color }]} />
+      <View style={[styles.ring, { borderColor: color, backgroundColor: `${color}1F` }]}>
+        <Icon name={icon} size={52} color={color} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  medal: { position: 'absolute', top: -8, right: -8, width: 88, height: 88, opacity: 0.7 },
+  ring: { ...StyleSheet.absoluteFill, borderRadius: 44, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  echo: { borderWidth: 1, opacity: 0.45, transform: [{ translateX: 1.5 }, { translateY: 1.5 }] },
+});
+
+/** Each built-in category's drawing, and the shape its shading is clipped to, if it has one. */
 const SKETCHES: Record<CategoryId, { clip?: ReactElement; Draw: SketchDraw }> = {
   ethiopia: { clip: <Polygon points={toPoints(ETHIOPIA)} />, Draw: EthiopiaMap },
   geography: { Draw: Globe },
@@ -371,8 +404,18 @@ const SKETCHES: Record<CategoryId, { clip?: ReactElement; Draw: SketchDraw }> = 
   capitals: { Draw: Skyline },
 };
 
-/** A category's sketch, filling its tile from behind (see `SketchLayer`). */
-export function CategorySketch({ id, color, bg }: { id: CategoryId; color: string; bg: string }) {
-  const { clip, Draw } = SKETCHES[id];
+/**
+ * A category's sketch, filling its tile from behind (see `SketchLayer`). A category added in the portal has none, so
+ * it gets the general one with its icon.
+ */
+export function CategorySketch({ id, icon, color, bg }: { id: string; icon: IconName; color: string; bg: string }) {
+  if (!Object.hasOwn(SKETCHES, id)) {
+    return (
+      <SketchLayer Draw={Rays} color={color} bg={bg}>
+        <Medal icon={icon} color={color} />
+      </SketchLayer>
+    );
+  }
+  const { clip, Draw } = SKETCHES[id as CategoryId];
   return <SketchLayer Draw={Draw} clip={clip} color={color} bg={bg} />;
 }

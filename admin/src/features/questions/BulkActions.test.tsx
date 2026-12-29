@@ -16,7 +16,7 @@ const BANK = [
 /** Two pages: the bank above, then gen-51. */
 function setup(role: Role, failed: { id: string; code: string; message: string }[] = []) {
   const api = mockFetch((call) => {
-    if (call.path === '/v1/categories') return json(200, { categories: CATEGORIES });
+    if (call.path === '/v1/admin/categories') return json(200, { categories: CATEGORIES });
     if (call.path === '/v1/admin/questions/bulk') {
       const ids = (call.body as { ids: string[] }).ids;
       return json(200, { done: ids.filter((id) => !failed.some((f) => f.id === id)), failed });

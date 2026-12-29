@@ -1,22 +1,17 @@
 import { StyleSheet, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { Icon, Txt, type IconName } from '@/components/ui';
-import { CATEGORIES, type CategoryId } from '@/data/questions';
-import { useT, type StringKey } from '@/i18n';
+import { Icon, Txt } from '@/components/ui';
+import { useCategoryLook } from '@/hooks/useCategories';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import type { CategoryTileProps } from '../types';
 
-const ICONS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) as Record<CategoryId, string>;
-
 /** A category as a block of its own colour: `md` is the fixed-size tile in a sideways scroller, `grid` fills a grid cell. */
 export function CategoryTile({ id, size = 'md', caption, badge, onPress, style }: CategoryTileProps) {
-  const { cat, scheme, colors } = useTheme();
-  const { t } = useT();
-  const name = t(`cat.${id}` as StringKey);
+  const { scheme, colors } = useTheme();
+  const { name, icon, solid } = useCategoryLook()(id);
   const edge = scheme === 'dark' && { borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' };
-  const icon = ICONS[id] as IconName;
 
   const body = (
     <>
@@ -40,7 +35,7 @@ export function CategoryTile({ id, size = 'md', caption, badge, onPress, style }
     </>
   );
 
-  const base = [styles.tile, size === 'md' ? styles.medium : styles.grid, { backgroundColor: cat[id].solid }, edge, style];
+  const base = [styles.tile, size === 'md' ? styles.medium : styles.grid, { backgroundColor: solid }, edge, style];
   if (!onPress) return <View style={base}>{body}</View>;
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={name} style={base} scaleTo={0.95} tapHaptic>

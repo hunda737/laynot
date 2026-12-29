@@ -9,6 +9,7 @@ import { Dialog } from '@/components/Dialog';
 import { ErrorBanner, Skeleton } from '@/components/feedback';
 import { Input, Select } from '@/components/fields';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
+import { CategoryOptions } from '../categories/CategoryOptions';
 import { categoryName, useCategories } from '../questions/queries';
 
 const PAGE_SIZE = 30;
@@ -115,11 +116,7 @@ export function PickDialog({ day, room, busy, onAdd, onClose }: PickDialogProps)
           }}
         >
           <option value="">All categories</option>
-          {categories.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name.en}
-            </option>
-          ))}
+          <CategoryOptions categories={categories.data} />
         </Select>
       </div>
 

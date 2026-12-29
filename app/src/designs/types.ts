@@ -1,7 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import type { CategoryId } from '@/data/questions';
 import type { StringKey } from '@/i18n';
 import type { DayGames } from '@/lib/games/common';
 
@@ -9,7 +8,8 @@ import type { DayGames } from '@/lib/games/common';
 export type DesignId = 'sketch' | 'classic';
 
 export interface CategoryTileProps {
-  id: CategoryId;
+  /** Any category, built in or from the server. */
+  id: string;
   size?: 'md' | 'grid';
   caption?: string;
   /** Shown in the top-right corner, e.g. a "Sponsored" badge. */

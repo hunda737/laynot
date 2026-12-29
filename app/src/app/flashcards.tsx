@@ -11,6 +11,7 @@ import type { FlashCard as FlashCardData } from '@/data/flashcards';
 import { useT } from '@/i18n';
 import { flashDeck, knownFirstTry, markCard, missedCards, runFinished, startRun, type FlashRun } from '@/lib/flash';
 import { haptic } from '@/services/haptics';
+import { closedNow } from '@/store/useCategoriesStore';
 import { useGame } from '@/store/useGameStore';
 import { modeColors, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -30,7 +31,7 @@ function FlashRound({ onNewDeck }: { onNewDeck: () => void }) {
   const setLevel = useGame((s) => s.setTopicLevel);
   const finishFlashRound = useGame((s) => s.finishFlashRound);
 
-  const [deck] = useState(() => flashDeck(useGame.getState().topicLevel));
+  const [deck] = useState(() => flashDeck(useGame.getState().topicLevel, Math.random, closedNow()));
   const [run, setRun] = useState<FlashRun>(() => startRun(deck));
   const [flipped, setFlipped] = useState(false);
   /** Bumped on every mark, so a card that comes back remounts face-down. */

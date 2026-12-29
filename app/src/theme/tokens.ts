@@ -1,4 +1,4 @@
-import type { CategoryId } from '@/data/questions';
+import type { CategoryColorName } from '@/lib/categories';
 
 export interface Palette {
   bg: string;
@@ -143,43 +143,35 @@ export interface CategoryColor {
   fg: string;
 }
 
-const SOLID: Record<CategoryId, string> = {
-  ethiopia: '#925B06',
-  geography: '#1D4ED8',
-  football: '#15803D',
-  science: '#0E7490',
-  movies: '#7E22CE',
-  entertainment: '#BE185D',
-  general: '#475569',
-  books: '#0F766E',
-  flags: '#B91C1C',
-  capitals: '#4D7C0F',
-};
-
-export const categoryColors: Record<'light' | 'dark', Record<CategoryId, CategoryColor>> = {
+/** The colours a category can have, by name (see `CATEGORY_COLORS`), each as readable on a light page as on a dark one. */
+export const tints: Record<'light' | 'dark', Record<CategoryColorName, CategoryColor>> = {
   light: {
-    ethiopia: { solid: SOLID.ethiopia, soft: '#FEF3C7', fg: '#925B06' },
-    geography: { solid: SOLID.geography, soft: '#DBEAFE', fg: '#1D4ED8' },
-    football: { solid: SOLID.football, soft: '#DCFCE7', fg: '#15803D' },
-    science: { solid: SOLID.science, soft: '#CFFAFE', fg: '#0E7490' },
-    movies: { solid: SOLID.movies, soft: '#F3E8FF', fg: '#7E22CE' },
-    entertainment: { solid: SOLID.entertainment, soft: '#FCE7F3', fg: '#BE185D' },
-    general: { solid: SOLID.general, soft: '#E2E8F0', fg: '#475569' },
-    books: { solid: SOLID.books, soft: '#CCFBF1', fg: '#0F766E' },
-    flags: { solid: SOLID.flags, soft: '#FEE2E2', fg: '#B91C1C' },
-    capitals: { solid: SOLID.capitals, soft: '#ECFCCB', fg: '#4D7C0F' },
+    amber: { solid: '#925B06', soft: '#FEF3C7', fg: '#925B06' },
+    orange: { solid: '#C2410C', soft: '#FFEDD5', fg: '#C2410C' },
+    red: { solid: '#B91C1C', soft: '#FEE2E2', fg: '#B91C1C' },
+    pink: { solid: '#BE185D', soft: '#FCE7F3', fg: '#BE185D' },
+    purple: { solid: '#7E22CE', soft: '#F3E8FF', fg: '#7E22CE' },
+    indigo: { solid: '#4338CA', soft: '#E0E7FF', fg: '#4338CA' },
+    blue: { solid: '#1D4ED8', soft: '#DBEAFE', fg: '#1D4ED8' },
+    cyan: { solid: '#0E7490', soft: '#CFFAFE', fg: '#0E7490' },
+    teal: { solid: '#0F766E', soft: '#CCFBF1', fg: '#0F766E' },
+    green: { solid: '#15803D', soft: '#DCFCE7', fg: '#15803D' },
+    lime: { solid: '#4D7C0F', soft: '#ECFCCB', fg: '#4D7C0F' },
+    slate: { solid: '#475569', soft: '#E2E8F0', fg: '#475569' },
   },
   dark: {
-    ethiopia: { solid: SOLID.ethiopia, soft: '#33270B', fg: '#FBBF24' },
-    geography: { solid: SOLID.geography, soft: '#162449', fg: '#8FB0FF' },
-    football: { solid: SOLID.football, soft: '#12301D', fg: '#4ADE80' },
-    science: { solid: SOLID.science, soft: '#0C2F38', fg: '#22D3EE' },
-    movies: { solid: SOLID.movies, soft: '#2B1846', fg: '#C99BFF' },
-    entertainment: { solid: SOLID.entertainment, soft: '#3B1529', fg: '#F472B6' },
-    general: { solid: SOLID.general, soft: '#262B33', fg: '#CBD5E1' },
-    books: { solid: SOLID.books, soft: '#0D2F2C', fg: '#2DD4BF' },
-    flags: { solid: SOLID.flags, soft: '#3A1414', fg: '#FCA5A5' },
-    capitals: { solid: SOLID.capitals, soft: '#1F2D0C', fg: '#A3E635' },
+    amber: { solid: '#925B06', soft: '#33270B', fg: '#FBBF24' },
+    orange: { solid: '#C2410C', soft: '#3A1E0C', fg: '#FB923C' },
+    red: { solid: '#B91C1C', soft: '#3A1414', fg: '#FCA5A5' },
+    pink: { solid: '#BE185D', soft: '#3B1529', fg: '#F472B6' },
+    purple: { solid: '#7E22CE', soft: '#2B1846', fg: '#C99BFF' },
+    indigo: { solid: '#4338CA', soft: '#1F1D4D', fg: '#A5B4FC' },
+    blue: { solid: '#1D4ED8', soft: '#162449', fg: '#8FB0FF' },
+    cyan: { solid: '#0E7490', soft: '#0C2F38', fg: '#22D3EE' },
+    teal: { solid: '#0F766E', soft: '#0D2F2C', fg: '#2DD4BF' },
+    green: { solid: '#15803D', soft: '#12301D', fg: '#4ADE80' },
+    lime: { solid: '#4D7C0F', soft: '#1F2D0C', fg: '#A3E635' },
+    slate: { solid: '#475569', soft: '#262B33', fg: '#CBD5E1' },
   },
 };
 

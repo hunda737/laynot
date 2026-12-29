@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { getRoomGame } from '@/api/rooms';
-import type { RoomGame, RoomGamePlayer, RoomGameQuestion } from '@/api/types';
+import type { Category, RoomGame, RoomGamePlayer, RoomGameQuestion } from '@/api/types';
 import { Badge } from '@/components/Badge';
 import { DataTable } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
@@ -11,6 +11,7 @@ import { isApiError, notServedYet } from '@/lib/errors';
 import { personLabel } from '@/lib/format';
 import { GAME_END } from './labels';
 import { PlayersTable } from './PlayersTable';
+import { topicName, useCategories } from '@/features/questions/queries';
 
 const playerColumns: Column<RoomGamePlayer>[] = [
   { key: 'rank', header: 'Rank', cell: (p) => p.rank ?? '–', className: 'tabular-nums' },
@@ -38,13 +39,14 @@ const questionColumns: Column<RoomGameQuestion>[] = [
   { key: 'none', header: 'No answer', cell: (q) => q.noAnswer, className: 'tabular-nums' },
 ];
 
-function topicLabel(g: RoomGame): string {
+function topicLabel(g: RoomGame, categories: Category[] | undefined): string {
   if (g.poolId !== null) return g.poolName || `Pool #${g.poolId}`;
-  return g.category ? g.category[0].toUpperCase() + g.category.slice(1) : 'No topic chosen';
+  return g.category ? topicName(categories, g.category) : 'No topic chosen';
 }
 
 export function LiveGamePage() {
   const { id = '' } = useParams<{ id: string }>();
+  const categories = useCategories();
   const query = useQuery({ queryKey: ['room-game', id], queryFn: () => getRoomGame(id), enabled: id !== '' });
 
   const back = (
@@ -75,7 +77,7 @@ export function LiveGamePage() {
   const facts = [
     { label: 'Started', value: <DateTime value={game.startedAt} /> },
     { label: 'Ended', value: <DateTime value={game.endedAt} /> },
-    { label: 'Topic', value: topicLabel(game) },
+    { label: 'Topic', value: topicLabel(game, categories.data) },
     { label: 'Questions asked', value: `${questions.length} of ${game.questions}` },
     { label: 'Players', value: `${game.players} of ${game.maxPlayers} places` },
   ];

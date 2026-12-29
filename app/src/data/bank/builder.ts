@@ -1,5 +1,6 @@
 import type { Localized } from '@/i18n';
 
+/** The categories built into the app. The server can have others, so anything that may come from it is a `string`. */
 export type CategoryId =
   | 'ethiopia'
   | 'geography'
@@ -17,7 +18,7 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
 export interface Question {
   id: string;
-  category: CategoryId;
+  category: string;
   difficulty: Difficulty;
   text: Localized;
   /** The first choice is always the correct one. The play screen shuffles the order. */

@@ -21,6 +21,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor, require
 	user("GET /v1/duels", h.list)
 	user("POST /v1/duels", h.create)
 	user("POST /v1/duels/join", h.join)
+	user("GET /v1/duels/{id}/questions", h.questions)
 	user("POST /v1/duels/{id}/turn", h.turn)
 	user("POST /v1/duels/{id}/claim", h.claim)
 
@@ -64,6 +65,18 @@ func (h *Handlers) join(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return httpx.OK(w, v)
+}
+
+func (h *Handlers) questions(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathInt64(r, "id", "duel")
+	if err != nil {
+		return err
+	}
+	v, err := h.svc.QuestionsOf(r.Context(), me(r), id)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, map[string]any{"questions": v})
 }
 
 func (h *Handlers) turn(w http.ResponseWriter, r *http.Request) error {

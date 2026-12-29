@@ -119,7 +119,7 @@ A session is `{accessToken (15 min), refreshToken (30 days), user, isNew}`.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/v1/categories` | In the app's `CATEGORIES` order (duel codes depend on it). Each has `servable` and `playable` (30 servable questions or more) |
+| GET | `/v1/categories` | No sign-in. In the order staff chose. Each has `name`, `icon`, `color`, `servable` and `playable` (30 servable questions or more). A copy of the app that sends `categories=1` also gets the ones hidden later, with `hidden: true`, to name old results |
 | GET | `/v1/practice?category=&level=easy\|medium\|hard\|mixed&n=5` | For unranked modes. Uses the app's shape, with the first choice correct. Leaves out today's daily questions |
 | POST | `/v1/questions/{id}/report` | `{reason: wrong_answer\|typo\|unclear\|offensive\|other, note}` |
 | GET | `/v1/daily` | Today's state, plus the waiting question if there is one. `status` is `unavailable` (with `total: 0`) when an editor hasn't filled and approved today, so the app can say so |
@@ -149,7 +149,7 @@ Rounds of 10 questions from one category, picked per player. Lives, coins and XP
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/v1/topics` | Every category with this player's `level`, `xp`, `accuracy`, `streak`, `playable` and `unseenLeft` |
+| GET | `/v1/topics` | Every category players can see, and hidden ones this player has played, with this player's `level`, `xp`, `accuracy`, `streak`, `playable` and `unseenLeft` |
 | POST | `/v1/topics/{category}/rounds` | `{mode?: auto\|easy\|medium\|hard}` (default `auto`). Returns the round in progress if there is one (`resumed: true`), else a new one: `{roundId, idx, total, items: [{questionId, level, text, choices}], wallet}`. Choices are shuffled per round and **never include the answer**. `409 no_lives` carries `details.nextLifeAt`. `409 category_unavailable` below 30 servable questions. `429 category_rest` after 150 answers in one category in a day |
 | POST | `/v1/rounds/{id}/answer` | `{idx, pick, requestId}`. `pick` is the display position or null for "time ran out". Only the current question can be answered. A retry with the same `requestId` returns the stored result and costs nothing. Returns the mark, `correctPick`, fact, `xp`, `coins`, `wallet`, level change, and on the last question a `summary`, any `nudge`, and the `next` round |
 | POST | `/v1/rounds/{id}/hint` | `{type: fifty\|skip, requestId}`. `fifty` (30 coins) returns two wrong display positions to hide. `skip` (50 coins) moves on without losing a life or earning anything. `402 not_enough_coins` |
@@ -348,6 +348,7 @@ Five questions, two players, played at different times. The server picks the que
 | --- | --- | --- |
 | GET | `/v1/duels` | `{duels}`, newest activity first, at most 100. Expired and cancelled duels are left out; a finished one stays |
 | POST | `/v1/duels` | `{category, level, opponent: {friendId} \| {open: true}}`. `201`. `friendId` is the friend's code. `400 opponent_invalid`, `category_invalid`, `level_invalid`; `404 unknown_friend` (not one of your friends); `409 not_enough_questions` |
+| GET | `/v1/duels/{id}/questions` | `{questions}`: the five questions with their content, first choice correct. For the duel's two players only |
 | POST | `/v1/duels/join` | `{invite}` (the `share.code` of an open challenge). `400 bad_invite`, `404 not_found`, `409 own` / `already` / `taken` (the first to accept wins, even under concurrent requests), `410 duel_expired` |
 | POST | `/v1/duels/{id}/turn` | `{answers: [{pick, ms}] x5}`. `pick` is the bank's choice index (0 is the right one) or `null` for a timeout. Scored 100 + `round(50 * (15000 - ms) / 15000)` for a right answer, 0 otherwise. `400 bad_turn`, `409 already_played`, `409 duel_voided`, `410 duel_expired`, `404` if not your duel (or an open one you haven't joined). The challenger may play before anyone accepts |
 | POST | `/v1/duels/{id}/claim` | Pays win 30, draw 15, loss 5 once (ledger kind `duel`, request id `duel:<id>:<userId>`); a repeat returns the same duel. `409 not_finished`, `409 duel_voided` |
@@ -448,6 +449,24 @@ A pool is a named set of questions for live rooms; at most one is **active**. A 
 | POST | `/v1/admin/live-pools/{id}/questions/remove` | `{ids}`: `{done, failed}` |
 
 `GET /v1/internal/live-pools/questions` returns `{ids}` of pooled questions to the bot, with the bot secret. A pooled question can't be flagged for the Daily Challenge (`409 in_live_pool`). A Topic Play round or duel already open when a question is pooled still shows it. The app's Demo mode uses the built-in bank and knows nothing of pools. Not built: scheduled, host-curated sessions (see `admin/BACKEND_GAPS.md`). The right answer is the bank's first choice, which the app already holds, so a modified app could read it; the coins are small.
+
+### Categories
+
+Staff manage the categories in the portal; the app takes the list from the server, so no release is needed. Admins change them, editors view.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/v1/admin/categories` | Editor. Every category with `hidden`, `counts` by status, `servable`, `needed` and `used` |
+| POST | `/v1/admin/categories` | `{name: {en, am}, icon, color}`. `201`. Starts hidden, at the end. The id comes from the English name and never changes |
+| PATCH | `/v1/admin/categories/{id}` | Any of `name`, `icon`, `color`, `hidden`. `409 name_taken`; `409 last_category` when none would be left shown |
+| PUT | `/v1/admin/categories/order` | `{ids}`, every category. `409 categories_changed` when the list isn't complete |
+| DELETE | `/v1/admin/categories/{id}` | Only one never used. `409 category_used` otherwise: hide it instead |
+
+- **Hidden** means out of every new game: Topic Play, practice, duels, live rooms (hand-picked pools too, shown as `paused`), Daily picking and the bot's `/quiz`. Rounds, duels and rooms already started, approved Daily days, scores and history stay. Showing it again brings everything back.
+- **Icons and colours** come from a fixed set: `Icons` and `Colors` in `internal/question/category.go`, the same as in `app/src/lib/categories.ts` and `admin/src/features/categories/`. A new icon or colour does need a release.
+- **Older copies of the app** know only the ten built-in categories. They don't send `categories=1`, so the server leaves other categories out of their lists, calls them `general` inside a shared room or the Daily, and answers `410 update_required` for a duel with questions they don't have (see `internal/client`).
+- **`seed` only adds** missing categories. It never changes names, icons, order or visibility.
+- **Pictures:** only questions in the category with id `flags` need one, whatever it is called.
 
 ### App sections
 

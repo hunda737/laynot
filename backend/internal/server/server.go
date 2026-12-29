@@ -84,6 +84,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	user.NewHandlers(d.Users, cfg.TrustProxy).Mount(mux, requireUser, requireAdmin)
 	questions := question.NewHandlers(d.Questions)
 	questions.Mount(mux, requireUser, requireEditor)
+	questions.MountCategories(mux, requireUser, requireEditor, requireAdmin)
 	questions.MountBot(mux, cfg.BotAPISecret)
 	wallet.NewHandlers(d.Wallet).Mount(mux, requireUser)
 	play.NewHandlers(d.Play).Mount(mux, requireUser, requireEditor)

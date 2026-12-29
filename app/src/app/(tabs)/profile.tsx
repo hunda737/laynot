@@ -5,12 +5,12 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { FadeInUp, useCountUp } from '@/components/motion';
 import { Button, Card, Icon, ProgressBar, Screen, SectionHeader, StatTile, Txt, type IconName } from '@/components/ui';
-import { CATEGORIES } from '@/data/questions';
+import { useAllCategories, useCategoryLook } from '@/hooks/useCategories';
 import { STREET_EPISODES } from '@/data/street';
 import { useCoins } from '@/hooks/useEconomy';
 import { useTopicStats } from '@/hooks/useTopicStats';
 import { useToday } from '@/hooks/useNow';
-import { formatDay, useT, type StringKey } from '@/i18n';
+import { formatDay, useT } from '@/i18n';
 import { duelOutcome, useDuels } from '@/hooks/useDuels';import { effectiveStreak } from '@/lib/streak';
 import type { SectionId } from '@/lib/sections';
 import { useBoard } from '@/hooks/useBoard';
@@ -33,7 +33,7 @@ interface Tint {
 }
 
 export default function Profile() {
-  const { colors, cat } = useTheme();
+  const { colors, tints } = useTheme();
   const { t, lang } = useT();
   const today = useToday();
   const profile = useProfile();
@@ -78,7 +78,9 @@ export default function Profile() {
     () => (serverMode ? (weekly.board.find((e) => e.isYou)?.score ?? 0) : Object.values(history).reduce((sum, r) => sum + r.score, 0)),
     [serverMode, weekly.board, history],
   );
-  const playedTopics = CATEGORIES.filter((c) => topicStats[c.id]);
+  // Hidden categories stay here: their results are part of the player's history.
+  const playedTopics = useAllCategories().filter((c) => topicStats[c.id]);
+  const look = useCategoryLook();
   const episodesPlayed = Object.keys(streetResults).length;
 
   const onColor = (bg: string): Tint => ({ bg, fg: colors.onAccent });
@@ -89,7 +91,7 @@ export default function Profile() {
       icon: 'mic',
       title: t('profile.street'),
       body: t('profile.episodes', { n: episodesPlayed, total: STREET_EPISODES.length }),
-      tint: { bg: cat.entertainment.soft, fg: cat.entertainment.fg },
+      tint: { bg: tints.pink.soft, fg: tints.pink.fg },
       onPress: () => router.push('/street'),
     },
     {
@@ -196,8 +198,8 @@ export default function Profile() {
       <FadeInUp index={2} style={styles.stats}>
         <CountTile
           icon="star"
-          iconColor={cat.geography.fg}
-          iconBg={cat.geography.soft}
+          iconColor={tints.blue.fg}
+          iconBg={tints.blue.soft}
           value={totalPoints}
           label={serverMode ? t('ranks.week') : t('profile.totalPoints')}
           style={styles.wide}
@@ -213,8 +215,8 @@ export default function Profile() {
             />
             <CountTile
               icon="ribbon"
-              iconColor={cat.movies.fg}
-              iconBg={cat.movies.soft}
+              iconColor={tints.purple.fg}
+              iconBg={tints.purple.soft}
               value={streak.best}
               label={t('profile.best')}
             />
@@ -275,22 +277,23 @@ export default function Profile() {
           <Card style={{ gap: space.lg }}>
             {playedTopics.map((c) => {
               const s = topicStats[c.id]!;
+              const topic = look(c.id);
               const pct = Math.round((s.correct / Math.max(1, s.answered)) * 100);
               return (
                 <View key={c.id} style={styles.topic}>
-                  <View style={[styles.chip, { backgroundColor: cat[c.id].soft }]}>
-                    <Icon name={c.icon as IconName} size={18} color={cat[c.id].fg} />
+                  <View style={[styles.chip, { backgroundColor: topic.soft }]}>
+                    <Icon name={topic.icon} size={18} color={topic.fg} />
                   </View>
                   <View style={{ flex: 1, gap: 6 }}>
                     <View style={styles.topicHead}>
                       <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                        {t(`cat.${c.id}` as StringKey)}
+                        {topic.name}
                       </Txt>
                       <Txt variant="small" tone="muted">
                         {t('profile.accuracy', { n: pct, rounds: s.rounds })}
                       </Txt>
                     </View>
-                    <ProgressBar value={pct} max={100} color={cat[c.id].fg} />
+                    <ProgressBar value={pct} max={100} color={topic.fg} />
                   </View>
                 </View>
               );

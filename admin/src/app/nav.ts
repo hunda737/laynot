@@ -19,6 +19,7 @@ const NAV: NavGroup[] = [
     title: 'Questions',
     items: [
       { to: '/questions', label: 'All questions' },
+      { to: '/categories', label: 'Categories' },
       { to: '/review', label: 'Review queue' },
       { to: '/reports', label: 'Reports' },
       { to: '/pool', label: 'Pool health' },

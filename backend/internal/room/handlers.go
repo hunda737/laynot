@@ -166,7 +166,9 @@ func (h *Handlers) options(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		for _, c := range cats {
-			out.Categories = append(out.Categories, topicCategory{c.ID, c.Name, c.Servable})
+			if !c.Hidden {
+				out.Categories = append(out.Categories, topicCategory{c.ID, c.Name, c.Servable})
+			}
 		}
 	}
 	return httpx.OK(w, out)
@@ -371,7 +373,7 @@ func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
 			id.Name = n
 		}
 	}
-	id.Old = !client.Current(r.Context())
+	id.Old, id.BuiltIn = !client.Current(r.Context()), !client.AnyCategory(r.Context())
 	id.Device, id.Roster = join.Instance, join.Roster
 	if !h.hub.Attach(code, id, conn, join.Compact) {
 		conn.Close()

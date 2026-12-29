@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { OutOfLivesSheet } from '@/components/OutOfLivesSheet';
-import type { CategoryId } from '@/data/questions';
 import { useLives } from './useEconomy';
 
 /**
@@ -11,7 +10,7 @@ import { useLives } from './useEconomy';
  * Render `sheet` once, anywhere on the screen.
  */
 export function useOpenTopic(): {
-  open: (id: CategoryId) => void;
+  open: (id: string) => void;
   /** Show the out-of-lives sheet without picking a category. */
   showSheet: () => void;
   lives: number;
@@ -19,11 +18,11 @@ export function useOpenTopic(): {
 } {
   const { lives } = useLives();
   const [visible, setVisible] = useState(false);
-  const [pending, setPending] = useState<CategoryId | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
 
-  const go = (id: CategoryId) => router.push({ pathname: '/topics/[category]', params: { category: id } });
+  const go = (id: string) => router.push({ pathname: '/topics/[category]', params: { category: id } });
 
-  const open = (id: CategoryId) => {
+  const open = (id: string) => {
     if (lives > 0) return go(id);
     setPending(id);
     setVisible(true);

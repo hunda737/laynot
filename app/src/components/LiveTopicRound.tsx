@@ -9,10 +9,10 @@ import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components
 import { useRewardedAd } from '@/components/RewardedAd';
 import { CoinChip, Hearts } from '@/components/status';
 import { Button, HeroCard, Screen, TopBar, Txt } from '@/components/ui';
-import type { CategoryId } from '@/data/questions';
+import { useCategoryLook } from '@/hooks/useCategories';
 import { useAdsLeft, useLives } from '@/hooks/useEconomy';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
-import { useT, type StringKey } from '@/i18n';
+import { useT } from '@/i18n';
 import { HINT_COST } from '@/lib/economy';
 import type { PlayableQuestion } from '@/lib/daily';
 import { itemToPlayable, revealed as revealedView } from '@/lib/liveDaily';
@@ -23,7 +23,6 @@ import { haptic } from '@/services/haptics';
 import { applyWallet } from '@/store/useWalletStore';
 import { useGame, type AnswerLog } from '@/store/useGameStore';
 import { space } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
 
 type Phase =
   | { kind: 'loading' }
@@ -36,8 +35,8 @@ type Phase =
 const modeOf = (level: string) => (level === 'mixed' ? 'auto' : level);
 
 /** A Topic Play round on the server: it picks the questions, scores them and pays the coins and lives. */
-export function LiveTopicRound({ category, onAgain }: { category: CategoryId; onAgain: () => void }) {
-  const { cat } = useTheme();
+export function LiveTopicRound({ category, onAgain }: { category: string; onAgain: () => void }) {
+  const look = useCategoryLook()(category);
   const { t } = useT();
   const topicLevel = useGame((s) => s.topicLevel);
   const { lives } = useLives();
@@ -186,7 +185,7 @@ export function LiveTopicRound({ category, onAgain }: { category: CategoryId; on
   if (phase.kind === 'noLives') {
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']}>
-        <TopBar left="close" title={t(`cat.${category}` as StringKey)} right={<Hearts />} />
+        <TopBar left="close" title={look.name} right={<Hearts />} />
         <OutOfLivesSheet
           visible
           onLifeGained={() => {
@@ -202,7 +201,7 @@ export function LiveTopicRound({ category, onAgain }: { category: CategoryId; on
   if (phase.kind === 'blocked') {
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']}>
-        <TopBar left="close" title={t(`cat.${category}` as StringKey)} right={<Hearts />} />
+        <TopBar left="close" title={look.name} right={<Hearts />} />
         <View style={styles.center}>
           <Txt tone="muted" center>
             {t(phase.message)}
@@ -228,9 +227,9 @@ export function LiveTopicRound({ category, onAgain }: { category: CategoryId; on
     const earned = phase.coins;
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']}>
-        <TopBar left="close" title={t(`cat.${category}` as StringKey)} right={<Hearts />} />
+        <TopBar left="close" title={look.name} right={<Hearts />} />
         <PopIn>
-          <HeroCard color={cat[category].solid} align="center" watermark="trophy">
+          <HeroCard color={look.solid} align="center" watermark="trophy">
             <Txt variant="title" tone="onAccent">
               {t('topics.doneTitle')}
             </Txt>

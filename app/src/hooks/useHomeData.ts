@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 
 import { useCountUp } from '@/components/motion';
-import { CATEGORIES, QUESTIONS, type CategoryId } from '@/data/questions';
 import { STREET_EPISODES } from '@/data/street';
 import { useBoard } from '@/hooks/useBoard';
 import { useDuels } from '@/hooks/useDuels';
@@ -16,14 +15,6 @@ import { useGame } from '@/store/useGameStore';
 import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { useLiveGames } from '@/store/useLiveGamesStore';
 import { useSession } from '@/store/useSessionStore';
-
-export const QUESTION_COUNT = QUESTIONS.reduce<Partial<Record<CategoryId, number>>>((counts, q) => {
-  counts[q.category] = (counts[q.category] ?? 0) + 1;
-  return counts;
-}, {});
-
-/** Categories that have questions to play. */
-export const PLAYABLE = CATEGORIES.filter((c) => (QUESTION_COUNT[c.id] ?? 0) > 0);
 
 /** The newest Beat the Street episode. */
 export const FEATURED = [...STREET_EPISODES].sort((a, b) => b.posted.localeCompare(a.posted))[0];
@@ -89,7 +80,7 @@ export function useHomeData() {
     streakShown,
     answered,
     topicStats,
-    playableCategories: playable ? PLAYABLE.filter((c) => playable.has(c.id)) : PLAYABLE,
+    playableCategories: playable,
     streetResults,
     games,
     yourTurn,

@@ -53,7 +53,7 @@ func (s *Service) Readiness(ctx context.Context) (*Readiness, error) {
 		return nil, err
 	}
 	rows, err := s.pool.Query(ctx, `SELECT `+levelExpr+`, count(DISTINCT coalesce(q.group_id, q.id)) FROM questions q
-		WHERE q.status = 'published' AND q.daily_eligible AND (q.expires_at IS NULL OR q.expires_at > $1)
+		WHERE q.status = 'published' AND q.daily_eligible AND (q.expires_at IS NULL OR q.expires_at > $1) AND `+NotHidden+`
 			AND (q.last_daily_day IS NULL OR q.last_daily_day <= $2::text::date - $3::int)
 			AND NOT EXISTS (SELECT 1 FROM daily_sets d WHERE d.day >= $2::text::date
 				AND d.items @> jsonb_build_array(jsonb_build_object('questionId', q.id)))

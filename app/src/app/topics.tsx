@@ -7,23 +7,15 @@ import { FadeInUp, PressableScale } from '@/components/motion';
 import { SponsorStrip } from '@/components/SponsorStrip';
 import { CoinChip, Hearts } from '@/components/status';
 import { Badge, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
-import { CATEGORIES, QUESTIONS, type CategoryId } from '@/data/questions';
 import { sponsoredCategory } from '@/data/sponsors';
+import { useCategoryLook } from '@/hooks/useCategories';
 import { useToday } from '@/hooks/useNow';
 import { useOpenTopic } from '@/hooks/useOpenTopic';
 import { useTopicStats } from '@/hooks/useTopicStats';
-import { useT, type StringKey } from '@/i18n';
+import { useT } from '@/i18n';
 import { useGame } from '@/store/useGameStore';
 import { fixed, modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
-
-const QUESTION_COUNT = QUESTIONS.reduce<Partial<Record<CategoryId, number>>>((counts, q) => {
-  counts[q.category] = (counts[q.category] ?? 0) + 1;
-  return counts;
-}, {});
-
-/** Categories that have questions to play. */
-const PLAYABLE = CATEGORIES.filter((c) => (QUESTION_COUNT[c.id] ?? 0) > 0);
 
 /** Tiles after this one arrive together. */
 const MAX_STAGGER = 11;
@@ -32,15 +24,15 @@ export default function Topics() {
   const { colors } = useTheme();
   const { t } = useT();
   const topic = useOpenTopic();
-  const { stats, playable } = useTopicStats();
+  const look = useCategoryLook();
+  // Live: only the categories the server can serve right now.
+  const { stats, playable: shown } = useTopicStats();
   const flash = useGame((s) => s.flashStats);
   const level = useGame((s) => s.topicLevel);
   const setLevel = useGame((s) => s.setTopicLevel);
   const missedCount = useGame((s) => s.missed.length);
   const presented = sponsoredCategory(useToday());
-  const sponsoredPlayable = PLAYABLE.some((c) => c.id === presented.category);
-  // Live: only the categories the server can serve right now.
-  const shown = playable ? PLAYABLE.filter((c) => playable.has(c.id)) : PLAYABLE;
+  const sponsoredPlayable = shown.some((c) => c.id === presented.category);
   const afterGrid = Math.min(shown.length + 3, MAX_STAGGER);
 
   return (
@@ -74,7 +66,7 @@ export default function Topics() {
             scaleTo={0.98}
           >
             <Txt variant="small" numberOfLines={1} style={{ fontWeight: '800', flexShrink: 1 }}>
-              {t(`cat.${presented.category}` as StringKey)}
+              {look(presented.category).name}
             </Txt>
             <View style={{ flex: 1, minWidth: 150 }}>
               <SponsorStrip sponsor={presented.sponsor} compact />

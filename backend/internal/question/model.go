@@ -95,7 +95,10 @@ type Category struct {
 	ID        string    `json:"id"`
 	SortOrder int       `json:"sortOrder"`
 	Icon      string    `json:"icon"`
+	Color     string    `json:"color"`
 	Name      Localized `json:"name"`
+	// Hidden categories are in no new game.
+	Hidden bool `json:"hidden"`
 	// Servable is how many questions category play can serve now; the category is Playable from MinPlayable.
 	Servable int  `json:"servable"`
 	Playable bool `json:"playable"`

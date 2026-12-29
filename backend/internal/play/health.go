@@ -30,6 +30,7 @@ type CategoryHealth struct {
 	ID       string             `json:"id"`
 	Name     question.Localized `json:"name"`
 	Playable bool               `json:"playable"`
+	Hidden   bool               `json:"hidden"`
 	Servable int                `json:"servable"`
 	Levels   []HealthCell       `json:"levels"`
 }
@@ -139,7 +140,7 @@ func (s *Service) PoolHealth(ctx context.Context) (*Health, error) {
 	h := &Health{RunwayTargetDays: RunwayTargetDays, ReuseTargetDays: ReuseTargetDays, WindowDays: HealthWindowDays,
 		Categories: []CategoryHealth{}, Daily: []DailyHealth{}}
 	for _, c := range cats {
-		ch := CategoryHealth{ID: c.ID, Name: c.Name, Playable: c.Playable, Levels: []HealthCell{}}
+		ch := CategoryHealth{ID: c.ID, Name: c.Name, Playable: c.Playable, Hidden: c.Hidden, Levels: []HealthCell{}}
 		for _, lvl := range levels {
 			k := key{c.ID, lvl}
 			cell := HealthCell{Level: lvl, Servable: servable[k], ActivePlayers: active[k], AnswersPerDayP90: perDay[k]}
@@ -168,7 +169,7 @@ func (s *Service) PoolHealth(ctx context.Context) (*Health, error) {
 
 	reserve := map[string]int{}
 	rows, err = s.pool.Query(ctx, `SELECT `+question.LevelSQL+`, count(*) FROM questions q
-		WHERE q.status = 'published' AND q.daily_eligible AND (q.expires_at IS NULL OR q.expires_at > $1) GROUP BY 1`, now)
+		WHERE q.status = 'published' AND q.daily_eligible AND (q.expires_at IS NULL OR q.expires_at > $1) AND `+question.NotHidden+` GROUP BY 1`, now)
 	if err != nil {
 		return nil, err
 	}

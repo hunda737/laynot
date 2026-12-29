@@ -2,6 +2,7 @@ import { Navigate, createBrowserRouter } from 'react-router';
 import { LoginPage } from '@/auth/LoginPage';
 import { RequireRole } from '@/auth/RequireRole';
 import { BroadcastsPage } from '@/features/broadcasts/BroadcastsPage';
+import { CategoriesPage } from '@/features/categories/CategoriesPage';
 import { DailyPage } from '@/features/daily/DailyPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { LeaderboardPage } from '@/features/leaderboard/LeaderboardPage';
@@ -43,6 +44,7 @@ export const routes = [
       { path: '/questions/new', element: <QuestionEditor /> },
       { path: '/questions/:id', element: <QuestionPage /> },
       { path: '/questions/:id/edit', element: <QuestionEditPage /> },
+      { path: '/categories', element: <CategoriesPage /> },
       { path: '/review', element: <QuestionsPage mode="review" /> },
       { path: '/reports', element: <ReportsPage /> },
       { path: '/daily', element: <DailyPage /> },

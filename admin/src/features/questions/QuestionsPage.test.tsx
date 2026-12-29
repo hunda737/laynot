@@ -10,7 +10,7 @@ const routes = [{ path: '/questions', element: <QuestionsPage /> }];
 
 function server() {
   return mockFetch((call) => {
-    if (call.path === '/v1/categories') return json(200, { categories: CATEGORIES });
+    if (call.path === '/v1/admin/categories') return json(200, { categories: CATEGORIES });
     if (call.path === '/v1/admin/questions') {
       const daily = call.url.searchParams.get('daily');
       const questions = [makeQuestion({ id: 'gen-1', daily: true }), makeQuestion({ id: 'gen-2', daily: false })]

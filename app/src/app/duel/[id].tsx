@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
@@ -10,10 +10,13 @@ import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components
 import { CoinChip } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { requireSignIn } from '@/components/RequireSignIn';
-import { opponentName, topicKey, useDuels } from '@/hooks/useDuels';
+import { questionById } from '@/data';
+import { useCategoryLook } from '@/hooks/useCategories';
+import { opponentName, useDuelQuestions, useDuels } from '@/hooks/useDuels';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
 import { useT } from '@/i18n';
-import { DUEL_COINS, duelQuestions, outcome, total, type DuelAnswer } from '@/lib/duel';
+import type { PlayableQuestion } from '@/lib/daily';
+import { DUEL_COINS, outcome, total, type DuelAnswer } from '@/lib/duel';
 import { QUESTION_TIME_MS, scoreAnswer } from '@/lib/scoring';
 import { getApi, useIsLive, type ApiDuel } from '@/services/api';
 import { useWallet } from '@/store/useWalletStore';
@@ -27,8 +30,6 @@ import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 function DuelScreen() {
-  const { colors } = useTheme();
-  const { t } = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { duels, failed, refresh } = useDuels(2000);
   // The duel as it was saved a moment ago, until the list catches up with it.
@@ -36,29 +37,40 @@ function DuelScreen() {
   const listed = duels?.find((d) => d.id === id);
   const duel = listed?.mine ? listed : saved?.id === id ? saved : listed;
 
-  if (!duels && !saved) {
-    return (
-      <Screen>
-        <TopBar title={t('duel.title')} />
-        {failed ? (
-          <Card style={{ alignItems: 'center', gap: space.md }}>
-            <Icon name="cloud-offline-outline" size={32} color={colors.textMuted} />
-            <Txt tone="muted" center>
-              {t('duel.loadFailed')}
-            </Txt>
-            <Button small label={t('invite.retry')} kind="secondary" onPress={refresh} />
-          </Card>
-        ) : (
-          <Txt tone="muted" center>
-            …
-          </Txt>
-        )}
-      </Screen>
-    );
-  }
+  if (!duels && !saved) return <DuelLoading failed={failed} retry={refresh} />;
   if (!duel) return <Redirect href="/duels" />;
-  if (!duel.mine) return <DuelTurn key={duel.id} duel={duel} onSaved={setSaved} />;
-  return <DuelResult duel={duel} refresh={refresh} />;
+  return <DuelBody key={duel.id} duel={duel} onSaved={setSaved} refresh={refresh} />;
+}
+
+/** Your turn, or the result. The turn waits for its questions; the result shows at once and lists them when they come. */
+function DuelBody({ duel, onSaved, refresh }: { duel: ApiDuel; onSaved: (saved: ApiDuel) => void; refresh: () => void }) {
+  const questions = useDuelQuestions(duel);
+  if (duel.mine) return <DuelResult duel={duel} questions={questions.list ?? []} refresh={refresh} />;
+  if (!questions.list) return <DuelLoading failed={questions.failed} retry={questions.refresh} />;
+  return <DuelTurn duel={duel} questions={questions.list} onSaved={onSaved} />;
+}
+
+function DuelLoading({ failed, retry }: { failed: boolean; retry: () => void }) {
+  const { colors } = useTheme();
+  const { t } = useT();
+  return (
+    <Screen>
+      <TopBar title={t('duel.title')} />
+      {failed ? (
+        <Card style={{ alignItems: 'center', gap: space.md }}>
+          <Icon name="cloud-offline-outline" size={32} color={colors.textMuted} />
+          <Txt tone="muted" center>
+            {t('duel.loadFailed')}
+          </Txt>
+          <Button small label={t('invite.retry')} kind="secondary" onPress={retry} />
+        </Card>
+      ) : (
+        <Txt tone="muted" center>
+          …
+        </Txt>
+      )}
+    </Screen>
+  );
 }
 
 export default requireSignIn(DuelScreen);
@@ -67,10 +79,9 @@ export default requireSignIn(DuelScreen);
 type Played = DuelAnswer & { ms: number };
 
 /** Your 5 questions. The server scores them when you finish, and shows the opponent's result only then. */
-function DuelTurn({ duel, onSaved }: { duel: ApiDuel; onSaved: (saved: ApiDuel) => void }) {
+function DuelTurn({ duel, questions, onSaved }: { duel: ApiDuel; questions: PlayableQuestion[]; onSaved: (saved: ApiDuel) => void }) {
   const { t, lang } = useT();
   const recordMissed = useGame((s) => s.recordMissed);
-  const [questions] = useState(() => duelQuestions(duel));
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Played[]>([]);
   const [revealed, setRevealed] = useState<AnswerLog | null>(null);
@@ -116,7 +127,8 @@ function DuelTurn({ duel, onSaved }: { duel: ApiDuel; onSaved: (saved: ApiDuel) 
         duel.id,
         all.map((a) => ({ pick: a.pick ?? null, ms: a.ms })),
       );
-      recordMissed(all.flatMap((a, i) => (a.mark === 'correct' ? [] : [duel.questions[i]])));
+      // Review plays from the built-in bank, so only its questions are kept for it.
+      recordMissed(all.flatMap((a, i) => (a.mark === 'correct' || !questionById(duel.questions[i]) ? [] : [duel.questions[i]])));
       onSaved(result);
     } catch {
       setSending('failed');
@@ -206,16 +218,16 @@ function DuelTurn({ duel, onSaved }: { duel: ApiDuel; onSaved: (saved: ApiDuel) 
   );
 }
 
-function DuelResult({ duel, refresh }: { duel: ApiDuel; refresh: () => void }) {
+function DuelResult({ duel, questions, refresh }: { duel: ApiDuel; questions: PlayableQuestion[]; refresh: () => void }) {
   const live = useIsLive();
-  const { colors, cat } = useTheme();
+  const { colors } = useTheme();
+  const look = useCategoryLook();
   const { t, L, lang } = useT();
   const profile = useProfile();
   const [copied, setCopied] = useState(false);
   const mine = duel.mine!;
   const theirs = duel.theirs;
   const name = opponentName(duel, lang);
-  const questions = useMemo(() => duelQuestions(duel), [duel]);
   const result = theirs ? outcome(mine, theirs) : null;
   const claiming = useRef(false);
 
@@ -242,11 +254,7 @@ function DuelResult({ duel, refresh }: { duel: ApiDuel; refresh: () => void }) {
   const share = duel.share;
   const canReply = share?.kind === 'reply';
   const canShareChallenge = share?.kind === 'challenge';
-  const topic = t(topicKey(duel.category));
-  const topicTint =
-    duel.category === 'mixed'
-      ? { bg: colors.surfaceAlt, fg: colors.textMuted }
-      : { bg: cat[duel.category].soft, fg: cat[duel.category].fg };
+  const topic = look(duel.category);
 
   let title: string;
   if (result === 'win') title = t('duel.win');
@@ -271,7 +279,7 @@ function DuelResult({ duel, refresh }: { duel: ApiDuel; refresh: () => void }) {
         title={t('duel.title')}
         right={
           <View>
-            <Badge label={topic} bg={topicTint.bg} fg={topicTint.fg} />
+            <Badge label={topic.name} bg={topic.soft} fg={topic.fg} />
           </View>
         }
       />
@@ -308,7 +316,7 @@ function DuelResult({ duel, refresh }: { duel: ApiDuel; refresh: () => void }) {
                 shareMessage(
                   t(canReply ? 'duel.replyText' : 'duel.shareText', {
                     name: shareName,
-                    topic,
+                    topic: topic.name,
                     score: total(mine),
                     link: appLink('/duel/join', share.code),
                     code: share.code,
@@ -347,7 +355,7 @@ function DuelResult({ duel, refresh }: { duel: ApiDuel; refresh: () => void }) {
         <SectionHeader title={t('duel.result')} />
       </FadeInUp>
       {questions.map((pq, i) => {
-        const tint = cat[pq.question.category];
+        const tint = look(pq.question.category);
         return (
           <FadeInUp key={pq.question.id} index={Math.min(3 + i, 10)}>
             <Card style={{ gap: space.sm }}>

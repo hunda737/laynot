@@ -38,11 +38,20 @@ export interface Category {
   id: string;
   sortOrder: number;
   icon: string;
+  color: string;
   name: Localized;
-  /** How many questions category play can serve now. */
+  /** In no new game, and players don't see it. */
+  hidden: boolean;
+  /** How many questions category play can serve now, or could if the category were shown. */
   servable: number;
-  /** True from 30 servable questions; below that Topic Play hides the category. */
+  /** Shown, with enough servable questions for Topic Play. */
   playable: boolean;
+  /** How many questions Topic Play needs. */
+  needed: number;
+  counts: Record<QuestionStatus, number>;
+  /** Something refers to it, so it can be hidden but not deleted. */
+  used: boolean;
+  updatedAt: string;
 }
 
 export type Choices = [Localized, Localized, Localized, Localized];
@@ -166,7 +175,7 @@ export interface QuestionDetail extends Question {
   livePools?: PoolRef[];
 }
 
-export type WarningCode = 'size' | 'mix' | 'category' | 'subtopic' | 'reuse' | 'released' | 'retired' | 'expired';
+export type WarningCode = 'size' | 'mix' | 'category' | 'subtopic' | 'reuse' | 'released' | 'retired' | 'expired' | 'hidden';
 
 /** Something to look at in a daily set. None of them stop it being played. */
 export interface DayWarning {
@@ -259,6 +268,8 @@ export interface HealthCell {
 export interface CategoryHealth {
   id: string;
   name: Localized;
+  /** Hidden by an admin. */
+  hidden: boolean;
   playable: boolean;
   servable: number;
   levels: HealthCell[];
@@ -799,6 +810,8 @@ export interface LivePool {
   active: boolean;
   questions: number;
   usable: number;
+  /** Left out only because their category is hidden. */
+  paused: number;
   levels: Record<Difficulty, number>;
 }
 

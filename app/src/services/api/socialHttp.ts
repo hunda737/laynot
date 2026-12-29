@@ -1,3 +1,4 @@
+import type { Question } from '@/data/questions';
 import type {
   AddFriendResult,
   ApiDuel,
@@ -67,6 +68,7 @@ export const httpDuels: DuelsApi = {
   async list() {
     return (await request<{ duels: ApiDuel[] }>('GET', '/v1/duels')).duels;
   },
+  questions: async (id) => (await request<{ questions: Question[] }>('GET', `/v1/duels/${encodeURIComponent(id)}/questions`)).questions,
   create: (input) => request<ApiDuel>('POST', '/v1/duels', { body: input }),
   async join(invite) {
     try {

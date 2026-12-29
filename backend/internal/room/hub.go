@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"laynot/backend/internal/client"
 	"laynot/backend/internal/question"
 	"laynot/backend/internal/scoring"
 )
@@ -26,13 +27,14 @@ type Conn interface {
 
 // Identity is how the room knows a player.
 type Identity struct {
-	UserID int64
-	Code   string // the player's public id (their referral code)
-	Name   string // what is shown; "Player" when they have not set one
-	Named  bool   // the name is the player's own
-	Old    bool   // on an older copy of the app, which can't show pictures or name the newest categories
-	Device string // which run of the app is connected; "" from a copy that doesn't say
-	Roster bool   // this connection understands "players" and "countdown" messages
+	UserID  int64
+	Code    string // the player's public id (their referral code)
+	Name    string // what is shown; "Player" when they have not set one
+	Named   bool   // the name is the player's own
+	Old     bool   // on an older copy of the app, which can't show pictures or name the newest categories
+	BuiltIn bool   // on a copy that only has names for the built-in categories
+	Device  string // which run of the app is connected; "" from a copy that doesn't say
+	Roster  bool   // this connection understands "players" and "countdown" messages
 }
 
 // Payout is coins a finished game owes a player. GameID and UserID make the wallet's idempotency key
@@ -254,6 +256,9 @@ func (r *room) snapshot(p *player, now time.Time) Snapshot {
 	if !p.host {
 		topic.PoolID = 0 // pool names and numbers are for staff
 	}
+	if client.Label(topic.Category, p.Old, p.BuiltIn) != topic.Category {
+		topic.Category = "" // one this copy has no name for
+	}
 	if topic != (question.LiveTopic{}) {
 		s.Topic = &topic
 	}
@@ -266,9 +271,7 @@ func (r *room) snapshot(p *player, now time.Time) Snapshot {
 	}
 	if r.phase != PhaseLobby && r.phase != PhaseFinal {
 		q := r.questions[r.index]
-		if p.Old && q.Category == "capitals" {
-			q.Category = "geography" // see package client
-		}
+		q.Category = client.Label(q.Category, p.Old, p.BuiltIn)
 		s.Question = &q
 		end := ms(r.phaseEnd)
 		s.EndsAtServer = &end
@@ -670,7 +673,7 @@ func (h *Hub) Attach(code string, id Identity, conn Conn, compact bool) bool {
 		p.conn.Close()
 	}
 	p.conn, p.compact = conn, compact
-	p.Name, p.Old, p.Device, p.Roster = id.Name, id.Old, id.Device, id.Roster
+	p.Name, p.Old, p.BuiltIn, p.Device, p.Roster = id.Name, id.Old, id.BuiltIn, id.Device, id.Roster
 	if !r.started() {
 		r.lastActive = now
 	}

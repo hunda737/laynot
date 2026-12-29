@@ -29,6 +29,7 @@ const HEALTH: PoolHealth = {
     {
       id: 'science',
       name: { en: 'Science', am: 'ሳይንስ' },
+      hidden: false,
       playable: true,
       servable: 87,
       levels: [cell('easy', { runwayDays: 1.4, status: 'low', servable: 26 }), cell('medium'), cell('hard', { runwayDays: null, status: 'nodata' })],
@@ -36,6 +37,7 @@ const HEALTH: PoolHealth = {
     {
       id: 'general',
       name: { en: 'General', am: 'አጠቃላይ' },
+      hidden: false,
       playable: false,
       servable: 0,
       levels: [cell('easy', { servable: 0, status: 'empty', runwayDays: null }), cell('medium', { servable: 0, status: 'empty', runwayDays: null }), cell('hard', { servable: 0, status: 'empty', runwayDays: null })],

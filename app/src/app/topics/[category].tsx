@@ -10,23 +10,23 @@ import { Confetti, FadeInUp, PopIn, useCountUp } from '@/components/motion';
 import { useRewardedAd } from '@/components/RewardedAd';
 import { CoinChip, Hearts } from '@/components/status';
 import { Button, HeroCard, Screen, TopBar, Txt } from '@/components/ui';
-import { CATEGORIES, type CategoryId } from '@/data/questions';
 import { SponsorStrip } from '@/components/SponsorStrip';
 import { SPONSOR_BY_ID, sponsoredCategory } from '@/data/sponsors';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
-import { useT, type StringKey } from '@/i18n';
+import { useCategories, useCategoryLook } from '@/hooks/useCategories';
+import { useT } from '@/i18n';
 import { coinsFor, correctCoins } from '@/lib/difficulty';
 import { fiftyFifty, HINT_COST } from '@/lib/economy';
 import { settleLives } from '@/lib/lives';
 import { QUESTION_TIME_MS, type AnswerMark } from '@/lib/scoring';
+import { BUILT_IN } from '@/lib/categories';
 import { topicRound } from '@/lib/topics';
 import { useIsLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { goBack } from '@/services/nav';
 import { nowTs, refillMsOf, todayKey, useGame, type AnswerLog } from '@/store/useGameStore';
 import { space } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
 
 const currentLives = () => {
   const s = useGame.getState();
@@ -37,14 +37,16 @@ export default function TopicScreen() {
   const { category } = useLocalSearchParams<{ category: string }>();
   const [roundNo, setRoundNo] = useState(0);
   const live = useIsLive();
-  if (!CATEGORIES.some((c) => c.id === category)) return <Redirect href="/topics" />;
-  // Live: the server picks the questions and pays the coins and lives. Demo: this phone does.
-  if (live) return <LiveTopicRound key={roundNo} category={category as CategoryId} onAgain={() => setRoundNo((n) => n + 1)} />;
-  return <TopicRound key={roundNo} category={category as CategoryId} onAgain={() => setRoundNo((n) => n + 1)} />;
+  const categories = useCategories();
+  // Live: the server picks the questions and pays the coins and lives, and says so if the category can't be played.
+  // A round already begun goes on after its category is hidden, so nothing is checked here. Demo: this phone does it all.
+  if (live) return <LiveTopicRound key={roundNo} category={category} onAgain={() => setRoundNo((n) => n + 1)} />;
+  if (!BUILT_IN.some((c) => c.id === category) || !categories.some((c) => c.id === category)) return <Redirect href="/topics" />;
+  return <TopicRound key={roundNo} category={category} onAgain={() => setRoundNo((n) => n + 1)} />;
 }
 
-function TopicRound({ category, onAgain }: { category: CategoryId; onAgain: () => void }) {
-  const { cat } = useTheme();
+function TopicRound({ category, onAgain }: { category: string; onAgain: () => void }) {
+  const look = useCategoryLook()(category);
   const { t, L } = useT();
   // The sponsor is fixed when the round starts, so a round never changes sponsor midway.
   const [presenter] = useState(() => {
@@ -147,9 +149,9 @@ function TopicRound({ category, onAgain }: { category: CategoryId; onAgain: () =
     const earned = done.doubled ? done.coins * 2 : done.coins;
     return (
       <Screen edges={['top', 'bottom', 'left', 'right']}>
-        <TopBar left="close" title={t(`cat.${category}` as StringKey)} right={<Hearts />} />
+        <TopBar left="close" title={look.name} right={<Hearts />} />
         <PopIn>
-          <HeroCard color={cat[category].solid} align="center" watermark="trophy">
+          <HeroCard color={look.solid} align="center" watermark="trophy">
             <Txt variant="title" tone="onAccent">
               {t('topics.doneTitle')}
             </Txt>
@@ -164,7 +166,7 @@ function TopicRound({ category, onAgain }: { category: CategoryId; onAgain: () =
         {presenter && (
           <SponsorStrip
             sponsor={presenter}
-            message={t('sponsor.thanks', { category: t(`cat.${category}` as StringKey), name: presenter.name })}
+            message={t('sponsor.thanks', { category: look.name, name: presenter.name })}
           />
         )}
         {done.endedEarly && (

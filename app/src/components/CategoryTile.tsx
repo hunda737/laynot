@@ -1,12 +1,10 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { CATEGORIES, type CategoryId } from '@/data/questions';
 import { useDesign, type CategoryTileProps } from '@/designs';
+import { useCategoryLook } from '@/hooks/useCategories';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
-import { Icon, type IconName } from './ui';
-
-const ICONS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) as Record<CategoryId, string>;
+import { Icon } from './ui';
 
 /**
  * A category tile. `sm` is an icon-only block of the category's colour (decoration), the same in
@@ -15,13 +13,14 @@ const ICONS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) as Recor
  */
 export function CategoryTile({ size = 'md', ...props }: Omit<CategoryTileProps, 'size'> & { size?: 'sm' | 'md' | 'grid' }) {
   const { CategoryTile: DesignTile } = useDesign();
-  const { cat, scheme, colors } = useTheme();
+  const { scheme, colors } = useTheme();
+  const { icon, solid } = useCategoryLook()(props.id);
 
   if (size === 'sm') {
     const edge = scheme === 'dark' && { borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' };
     return (
-      <View style={[styles.small, { backgroundColor: cat[props.id].solid }, edge, props.style as StyleProp<ViewStyle>]}>
-        <Icon name={ICONS[props.id] as IconName} size={26} color={colors.onAccent} />
+      <View style={[styles.small, { backgroundColor: solid }, edge, props.style as StyleProp<ViewStyle>]}>
+        <Icon name={icon} size={26} color={colors.onAccent} />
       </View>
     );
   }

@@ -12,6 +12,7 @@ import { Input, Select } from '@/components/fields';
 import { Pagination } from '@/components/Pagination';
 import { QuestionPicture } from '@/components/QuestionPicture';
 import { useDebouncedSearch } from '@/lib/useDebouncedSearch';
+import { CategoryOptions } from '../categories/CategoryOptions';
 import { categoryName, useCategories } from '../questions/queries';
 
 interface Props {
@@ -107,11 +108,7 @@ export function PoolQuestions({ queryKey, load, blocked, byState, actions, empty
         <Input label="Search" type="search" placeholder="Question text or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select label="Category" value={filters.category} onChange={(e) => filter({ category: e.target.value })}>
           <option value="">All categories</option>
-          {categories.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name.en}
-            </option>
-          ))}
+          <CategoryOptions categories={categories.data} />
         </Select>
         <Select label="Difficulty" value={filters.difficulty} onChange={(e) => filter({ difficulty: e.target.value as Difficulty | '' })}>
           <option value="">All difficulties</option>

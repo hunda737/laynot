@@ -5,7 +5,8 @@ import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { requireSignIn } from '@/components/RequireSignIn';
-import { duelOutcome, opponentName, topicKey, useDuels } from '@/hooks/useDuels';
+import { useCategoryLook } from '@/hooks/useCategories';
+import { duelOutcome, opponentName, useDuels } from '@/hooks/useDuels';
 import { formatSpan, useT, type StringKey } from '@/i18n';
 import { total } from '@/lib/duel';
 import type { ApiDuel } from '@/services/api';
@@ -109,15 +110,11 @@ function Duels() {
 export default requireSignIn(Duels);
 
 function DuelRow({ duel, now }: { duel: ApiDuel; now: number }) {
-  const { colors, cat } = useTheme();
+  const { colors } = useTheme();
   const { t, lang } = useT();
   const { status } = duel;
   const name = opponentName(duel, lang);
-  const topic = t(topicKey(duel.category));
-  const topicTint =
-    duel.category === 'mixed'
-      ? { bg: colors.surfaceAlt, fg: colors.textMuted }
-      : { bg: cat[duel.category].soft, fg: cat[duel.category].fg };
+  const topic = useCategoryLook()(duel.category);
 
   let line: string;
   let tone: 'primary' | 'muted' | 'success' | 'danger' = 'muted';
@@ -146,7 +143,7 @@ function DuelRow({ duel, now }: { duel: ApiDuel; now: number }) {
           <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
             {name}
           </Txt>
-          <Badge label={topic} bg={topicTint.bg} fg={topicTint.fg} />
+          <Badge label={topic.name} bg={topic.soft} fg={topic.fg} />
         </View>
         <Txt variant="small" tone={tone} numberOfLines={2} style={{ fontWeight: status === 'waiting' ? '400' : '700' }}>
           {line}

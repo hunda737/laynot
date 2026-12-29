@@ -1,5 +1,5 @@
 import { BOTS, type Bot } from '@/data/players';
-import { CATEGORIES, QUESTIONS, type CategoryId } from '@/data/questions';
+import { QUESTIONS, type CategoryId, type Question } from '@/data/questions';
 import { addDays, DAY_MS, parseDayKey, type DayKey } from './clock';
 import { decodeName, DUEL_PREFIX, encodeName, findCode, makeCode, randomId } from './codes';
 import { dailyIds, type PlayableQuestion } from './daily';
@@ -12,7 +12,8 @@ export const DUEL_SIZE = 5;
 export const DUEL_EXPIRY_MS = 2 * DAY_MS;
 export const DUEL_COINS = { win: 30, draw: 15, loss: 5 } as const;
 
-export type DuelCategory = CategoryId | 'mixed';
+/** A category's id, or 'mixed'. */
+export type DuelCategory = string;
 export type Outcome = keyof typeof DUEL_COINS;
 
 export interface DuelAnswer {
@@ -57,10 +58,10 @@ export function pickDuelQuestions(category: DuelCategory, level: LevelChoice, to
   return pickByDifficulty(pool, level, DUEL_SIZE, rand).map((q) => q.id);
 }
 
-/** The questions in play order, with the same answer order on both phones. */
-export function duelQuestions(duel: Pick<Duel, 'id' | 'questions'>): PlayableQuestion[] {
+/** The questions in play order, with the same answer order on both phones. A server sends its own `content`. */
+export function duelQuestions(duel: Pick<Duel, 'id' | 'questions'>, content: readonly Question[] = QUESTIONS): PlayableQuestion[] {
   return duel.questions
-    .map((id) => QUESTIONS.find((q) => q.id === id))
+    .map((id) => content.find((q) => q.id === id))
     .filter((q) => q !== undefined)
     .map((question) => ({ question, order: shuffle([0, 1, 2, 3], seeded(`duel:${duel.id}:${question.id}`)) }));
 }
@@ -98,7 +99,13 @@ export function outcome(mine: readonly DuelAnswer[], theirs: readonly DuelAnswer
 
 // ---------- Codes ----------
 
-const CAT_CODES: DuelCategory[] = ['mixed', ...CATEGORIES.map((c) => c.id)];
+/**
+ * A code stores its category as a position in this list, and codes already shared must keep their meaning. So never
+ * reorder or remove; a new built-in category goes at the end. It has nothing to do with the order players see.
+ */
+const CAT_CODES: readonly (CategoryId | 'mixed')[] = [
+  'mixed', 'ethiopia', 'geography', 'football', 'science', 'movies', 'entertainment', 'general', 'books', 'flags', 'capitals',
+];
 const LEVEL_CODES: Record<LevelChoice, string> = { mixed: 'x', easy: 'e', medium: 'm', hard: 'h' };
 
 /**
@@ -139,7 +146,8 @@ export function encodeDuel(
   name: string,
   kind: CodeKind = 'challenge',
 ): string {
-  const meta = CAT_CODES.indexOf(duel.category).toString(36) + LEVEL_CODES[duel.level] + (kind === 'reply' ? 'r' : 'c');
+  // A category without a place in the list is sent as "mixed": the questions are in the code anyway.
+  const meta = Math.max(0, CAT_CODES.findIndex((c) => c === duel.category)).toString(36) + LEVEL_CODES[duel.level] + (kind === 'reply' ? 'r' : 'c');
   const qidx = duel.questions.map((id) => QUESTIONS.findIndex((q) => q.id === id).toString(36).padStart(2, '0')).join('');
   return makeCode(DUEL_PREFIX, ['1', duel.id, meta, qidx, answers.map(encodeAnswer).join(''), encodeName(name)]);
 }

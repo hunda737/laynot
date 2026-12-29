@@ -5,14 +5,12 @@ import { Brand } from '@/components/Brand';
 import { CategoryTile } from '@/components/CategoryTile';
 import { FadeInUp, Float, PopIn } from '@/components/motion';
 import { Button, Screen, Segmented, Txt } from '@/components/ui';
-import { CATEGORIES } from '@/data/questions';
+import { useCategories } from '@/hooks/useCategories';
 import { useT, type Language } from '@/i18n';
 import { useGame } from '@/store/useGameStore';
 import { useSections } from '@/store/useSectionsStore';
 import { space } from '@/theme/tokens';
 
-/** The category tiles, laid out as three short rows. */
-const ROWS = [CATEGORIES.slice(0, 3), CATEGORIES.slice(3, 5), CATEGORIES.slice(5, 8)];
 const TILT = ['-6deg', '4deg', '-3deg', '7deg', '-5deg', '3deg', '-7deg', '5deg'];
 
 export default function Welcome() {
@@ -27,6 +25,10 @@ export default function Welcome() {
     markOnboarded();
     router.replace('/home');
   };
+
+  // The first category tiles, laid out as three short rows.
+  const categories = useCategories();
+  const rows = [categories.slice(0, 3), categories.slice(3, 5), categories.slice(5, 8)];
 
   let n = 0;
   return (
@@ -47,7 +49,7 @@ export default function Welcome() {
 
       <View style={styles.middle}>
         <View style={styles.mosaic}>
-          {ROWS.map((row, r) => (
+          {rows.map((row, r) => (
             <View key={r} style={styles.mosaicRow}>
               {row.map((c) => {
                 const i = n++;

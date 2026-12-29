@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,13 +20,13 @@ import (
 const scheduleLock = 7301957
 
 // eligible is the questions a daily set on $1 (a day) may use: published, reserved for the Daily
-// Challenge, not reserved for Live Rooms, not expired by then, and not already in another set from $2
-// (today) onwards.
+// Challenge, not reserved for Live Rooms, not in a hidden category, not expired by then, and not already in
+// another set from $2 (today) onwards.
 const eligible = `q.status = 'published' AND q.daily_eligible
 	AND (q.expires_at IS NULL OR (q.expires_at AT TIME ZONE 'UTC')::date >= $1::text::date)
 	AND NOT EXISTS (SELECT 1 FROM daily_sets d WHERE d.day <> $1::text::date AND d.day >= $2::text::date
 		AND d.items @> jsonb_build_array(jsonb_build_object('questionId', q.id)))
-	AND ` + notPooled
+	AND ` + notPooled + ` AND ` + NotHidden
 
 const levelExpr = LevelSQL
 
@@ -162,6 +163,14 @@ func (s *Service) fillDay(ctx context.Context, v *DayView, ids []string) error {
 	if err != nil {
 		return err
 	}
+	rows, err := s.pool.Query(ctx, `SELECT q.id FROM questions q WHERE q.id = ANY($1) AND NOT `+NotHidden, ids)
+	if err != nil {
+		return err
+	}
+	hidden, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
 	var cands []DailyCand
 	for _, id := range ids {
 		q := qs[id]
@@ -180,6 +189,8 @@ func (s *Service) fillDay(ctx context.Context, v *DayView, ids []string) error {
 			v.Warnings = append(v.Warnings, Warning{"retired", fmt.Sprintf("%s is %s", q.ID, q.Status), q.ID})
 		case q.ExpiresAt != nil && v.Day > q.ExpiresAt.UTC().Format(time.DateOnly):
 			v.Warnings = append(v.Warnings, Warning{"expired", fmt.Sprintf("%s expires before this day", q.ID), q.ID})
+		case slices.Contains(hidden, q.ID):
+			v.Warnings = append(v.Warnings, Warning{"hidden", fmt.Sprintf("%s is in a hidden category", q.ID), q.ID})
 		}
 	}
 	// A question that has already played on this very day is its own last use, not a reuse.
@@ -350,9 +361,9 @@ func (s *Service) saveDraft(ctx context.Context, tx pgx.Tx, day string, picked [
 // whyNotEligible explains why a question can't go in a day's set.
 func (s *Service) whyNotEligible(ctx context.Context, q db.Querier, day, id string) error {
 	var status string
-	var daily, pooled bool
-	err := q.QueryRow(ctx, `SELECT q.status, q.daily_eligible, NOT `+notPooled+` FROM questions q WHERE q.id = $1`, id).
-		Scan(&status, &daily, &pooled)
+	var daily, pooled, hidden bool
+	err := q.QueryRow(ctx, `SELECT q.status, q.daily_eligible, NOT `+notPooled+`, NOT `+NotHidden+` FROM questions q WHERE q.id = $1`, id).
+		Scan(&status, &daily, &pooled, &hidden)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s doesn't exist", id))
@@ -360,6 +371,8 @@ func (s *Service) whyNotEligible(ctx context.Context, q db.Querier, day, id stri
 		return err
 	case status != StatusPublished:
 		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s isn't published", id))
+	case hidden:
+		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s is in a hidden category", id))
 	case pooled:
 		return httpx.BadRequest("daily_invalid", fmt.Sprintf("%s is in a live question pool", id))
 	case !daily:

@@ -5,8 +5,9 @@ export const FLASH_ROUND_SIZE = 10;
 /** Flat reward for finishing a round. Self-marked answers can't be checked, so cards themselves pay nothing. */
 export const FLASH_ROUND_COINS = 5;
 
-export function flashDeck(level: LevelChoice, rand: () => number = Math.random): FlashCard[] {
-  return pickByDifficulty(FLASH_CARDS, level, FLASH_ROUND_SIZE, rand);
+/** A deck to play, without cards from `closed` categories. */
+export function flashDeck(level: LevelChoice, rand: () => number = Math.random, closed: readonly string[] = []): FlashCard[] {
+  return pickByDifficulty(FLASH_CARDS.filter((c) => !closed.includes(c.topic)), level, FLASH_ROUND_SIZE, rand);
 }
 
 /** A round in progress. The card on show is always `queue[0]`. */

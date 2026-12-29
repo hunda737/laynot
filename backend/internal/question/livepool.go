@@ -61,6 +61,8 @@ type LivePool struct {
 	Questions int         `json:"questions"`
 	Usable    int         `json:"usable"`
 	Levels    LevelCounts `json:"levels"`
+	// Paused would be usable if their category weren't hidden.
+	Paused int `json:"paused"`
 }
 
 // PoolRef names a pool a question is in.
@@ -72,7 +74,10 @@ type PoolRef struct {
 var errNoPool = httpx.NotFound("pool not found")
 
 // liveUsable is the condition for "a room may play this pooled question" on a questions row aliased q.
-func liveUsable(now string) string {
+func liveUsable(now string) string { return liveReady(now) + ` AND ` + NotHidden }
+
+// liveReady is liveUsable whether or not the question's category is hidden.
+func liveReady(now string) string {
 	return `q.status = 'published' AND NOT q.daily_eligible AND (q.expires_at IS NULL OR q.expires_at > ` + now + `)`
 }
 
@@ -81,7 +86,8 @@ func (s *Service) queryPools(ctx context.Context, q db.Querier, id int64) ([]Liv
 	rows, err := q.Query(ctx, `SELECT p.id, p.name, p.active, count(q.id),
 			count(q.id) FILTER (WHERE `+usable+` AND `+LevelSQL+` = 'easy'),
 			count(q.id) FILTER (WHERE `+usable+` AND `+LevelSQL+` = 'medium'),
-			count(q.id) FILTER (WHERE `+usable+` AND `+LevelSQL+` = 'hard')
+			count(q.id) FILTER (WHERE `+usable+` AND `+LevelSQL+` = 'hard'),
+			count(q.id) FILTER (WHERE `+liveReady("$1")+` AND NOT `+NotHidden+`)
 		FROM live_pools p
 		LEFT JOIN live_pool_questions m ON m.pool_id = p.id
 		LEFT JOIN questions q ON q.id = m.question_id
@@ -94,7 +100,7 @@ func (s *Service) queryPools(ctx context.Context, q db.Querier, id int64) ([]Liv
 	out := []LivePool{}
 	for rows.Next() {
 		var p LivePool
-		if err := rows.Scan(&p.ID, &p.Name, &p.Active, &p.Questions, &p.Levels.Easy, &p.Levels.Medium, &p.Levels.Hard); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Active, &p.Questions, &p.Levels.Easy, &p.Levels.Medium, &p.Levels.Hard, &p.Paused); err != nil {
 			return nil, err
 		}
 		p.Usable = p.Levels.Easy + p.Levels.Medium + p.Levels.Hard
@@ -361,9 +367,11 @@ func (s *Service) RemoveFromPool(ctx context.Context, poolID int64, ids []string
 	return &PoolChange{Done: ids, Failed: []BulkFailure{}, Hides: []HiddenCategory{}}, nil
 }
 
-// PooledIDs is every question reserved by a pool. The bot leaves them out of /quiz.
+// PooledIDs is every question the bot must leave out of /quiz: those reserved by a pool, and those in a hidden
+// category.
 func (s *Service) PooledIDs(ctx context.Context) ([]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT question_id FROM live_pool_questions ORDER BY question_id`)
+	rows, err := s.pool.Query(ctx, `SELECT question_id FROM live_pool_questions
+		UNION SELECT q.id FROM questions q JOIN categories c ON c.id = q.category_id WHERE c.hidden ORDER BY 1`)
 	if err != nil {
 		return nil, err
 	}
@@ -421,9 +429,9 @@ func (s *Service) topicCands(ctx context.Context, topic LiveTopic) ([]liveCand, 
 	case topic.PoolID != 0 && topic.Category != "":
 		return nil, errTopic
 	case topic.Category != "":
-		if ok, err := categoryExists(ctx, s.pool, topic.Category); err != nil {
+		if _, open, err := categoryOpen(ctx, s.pool, topic.Category); err != nil {
 			return nil, err
-		} else if !ok {
+		} else if !open {
 			return nil, errTopic
 		}
 		return s.general(ctx, topic.Category)

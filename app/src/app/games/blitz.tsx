@@ -30,6 +30,7 @@ import {
   type BlitzState,
 } from '@/lib/games/blitz';
 import { haptic } from '@/services/haptics';
+import { closedNow } from '@/store/useCategoriesStore';
 import { todayKey } from '@/store/useGameStore';
 import { duration, NATIVE_DRIVER, spring, useReducedMotion } from '@/theme/motion';
 import { modeColors, radius, space } from '@/theme/tokens';
@@ -52,7 +53,9 @@ export default function Blitz() {
   const daily = params.mode !== 'practice';
   const [day] = useState(todayKey);
   const [seedKey] = useState(() => (daily ? `blitz:${day}` : `blitz-practice:${Date.now()}`));
-  const run = useMemo(() => blitzRun(seedKey, daily ? DAILY_RUN_SIZE : PRACTICE_RUN_SIZE), [seedKey, daily]);
+  // Fixed when the run opens, so a category hidden meanwhile never changes the questions.
+  const [closed] = useState(closedNow);
+  const run = useMemo(() => blitzRun(seedKey, daily ? DAILY_RUN_SIZE : PRACTICE_RUN_SIZE, closed), [seedKey, daily, closed]);
 
   const actions = useGameActions('blitz', day);
   const stored = daily ? actions.stored : undefined;

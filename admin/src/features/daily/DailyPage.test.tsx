@@ -97,7 +97,7 @@ function server({ target = 10, days = {}, onWrite, candidates = {} }: Setup = {}
   };
 
   const api = mockFetch((call) => {
-    if (call.path === '/v1/categories') return json(200, { categories: CATEGORIES });
+    if (call.path === '/v1/admin/categories') return json(200, { categories: CATEGORIES });
     if (call.path === '/v1/admin/settings') {
       if (call.method === 'PUT') {
         const n = (call.body as { dailyCount: number }).dailyCount;

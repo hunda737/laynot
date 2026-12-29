@@ -19,6 +19,7 @@ const pool = (over: Partial<LivePool> = {}): LivePool => ({
   active: false,
   questions: 8,
   usable: 8,
+  paused: 0,
   levels: { easy: 4, medium: 4, hard: 0 },
   ...over,
 });
@@ -31,7 +32,7 @@ const BANK = [makeQuestion({ id: 'gen-1', status: 'published' }), makeQuestion({
 
 function setup(route: string, role: Role = 'editor') {
   const api = mockFetch((call) => {
-    if (call.path === '/v1/categories') return json(200, { categories: CATEGORIES });
+    if (call.path === '/v1/admin/categories') return json(200, { categories: CATEGORIES });
     if (call.path === '/v1/admin/live-pools') return json(200, { pools: [pool(), pool({ id: 4, name: 'Tiny', active: true, usable: 2, questions: 3 })] });
     if (call.path === '/v1/admin/live-pools/3') return json(200, pool());
     if (call.path === '/v1/admin/live-pools/3/activate') return json(200, pool({ active: true }));

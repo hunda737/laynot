@@ -23,7 +23,6 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor func(htt
 		mux.Handle(pattern, requireUser(requireEditor(httpx.Handle(fn))))
 	}
 
-	user("GET /v1/categories", h.categories)
 	user("GET /v1/practice", h.practice)
 	user("POST /v1/questions/{id}/report", h.report)
 	user("GET /v1/daily", h.dailyState)
@@ -55,14 +54,6 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor func(htt
 }
 
 // --- Player ----------------------------------------------------------------------------------
-
-func (h *Handlers) categories(w http.ResponseWriter, r *http.Request) error {
-	cats, err := h.svc.Categories(r.Context())
-	if err != nil {
-		return err
-	}
-	return httpx.OK(w, map[string]any{"categories": cats})
-}
 
 func (h *Handlers) practice(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()

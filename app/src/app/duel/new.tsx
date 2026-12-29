@@ -5,32 +5,33 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { DifficultyPicker } from '@/components/difficulty';
 import { FadeInUp, Pop, PressableScale } from '@/components/motion';
-import { Button, Card, Icon, Screen, TopBar, Txt, type IconName } from '@/components/ui';
+import { Button, Card, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { requireSignIn } from '@/components/RequireSignIn';
-import { CATEGORIES } from '@/data/questions';
+import { useCategories, useCategoryLook } from '@/hooks/useCategories';
 import { useFriends } from '@/hooks/useSocialData';
-import { useT, type StringKey } from '@/i18n';
+import { useT } from '@/i18n';
 import { LEVEL_CHOICES, type LevelChoice } from '@/lib/difficulty';
-import type { DuelCategory } from '@/lib/duel';
+import { DUEL_SIZE, type DuelCategory } from '@/lib/duel';
 import { getApi } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-const TOPICS: DuelCategory[] = ['mixed', ...CATEGORIES.map((c) => c.id)];
-const TOPIC_ICONS = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) as Record<string, string>;
 const ANYONE = 'anyone';
 
 /** Pick a topic, a level and an opponent. `?friend=&category=&level=` pre-fills a rematch. */
 function NewDuel() {
-  const { colors, cat } = useTheme();
+  const { colors } = useTheme();
   const { t } = useT();
+  const look = useCategoryLook();
+  const categories = useCategories();
+  const topics: DuelCategory[] = ['mixed', ...categories.filter((c) => c.questions >= DUEL_SIZE).map((c) => c.id)];
   const params = useLocalSearchParams<{ friend?: string; category?: string; level?: string }>();
   const friends = useFriends().data?.friends ?? [];
 
-  const [category, setCategory] = useState<DuelCategory>(() =>
-    TOPICS.includes(params.category as DuelCategory) ? (params.category as DuelCategory) : 'mixed',
-  );
+  const [wanted, setCategory] = useState<DuelCategory>(params.category ?? 'mixed');
+  // A rematch on a category that has been hidden since becomes a mixed one.
+  const category = topics.includes(wanted) ? wanted : 'mixed';
   const [level, setLevel] = useState<LevelChoice>(() =>
     LEVEL_CHOICES.includes(params.level as LevelChoice) ? (params.level as LevelChoice) : 'mixed',
   );
@@ -64,12 +65,10 @@ function NewDuel() {
           {t('duel.topic').toUpperCase()}
         </Txt>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips}>
-          {TOPICS.map((c) => {
+          {topics.map((c) => {
             const active = c === category;
             // Each topic lights up in its own colour; "Mixed" takes the duel colour.
-            const solid = c === 'mixed' ? modeColors.duel : cat[c].solid;
-            const fg = c === 'mixed' ? colors.textMuted : cat[c].fg;
-            const icon = (c === 'mixed' ? 'shuffle' : TOPIC_ICONS[c]) as IconName;
+            const { name, icon, solid, fg } = look(c);
             return (
               <PressableScale
                 key={c}
@@ -85,7 +84,7 @@ function NewDuel() {
               >
                 <Icon name={icon} size={15} color={active ? colors.onAccent : fg} />
                 <Txt variant="small" style={{ fontWeight: '700', color: active ? colors.onAccent : colors.text }}>
-                  {t(c === 'mixed' ? 'level.mixed' : (`cat.${c}` as StringKey))}
+                  {name}
                 </Txt>
               </PressableScale>
             );
