@@ -531,7 +531,7 @@ export const en = {
   'live.leaveBody': 'The game goes on without you, and you get no coins.',
   'live.connecting': 'Connecting to the room…',
   'live.reconnecting': 'Connection lost. Reconnecting…',
-  'live.offline': 'You are offline.',
+  'live.offline': 'You are offline. Still trying to reconnect…',
   'live.retry': 'Try again',
   'live.hostBadge': 'Host',
   'live.away': 'Away',

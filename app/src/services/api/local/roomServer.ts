@@ -5,6 +5,7 @@ import {
   botLiveAnswer,
   FINAL_LINGER_MS,
   isRoomCode,
+  LATE_ANSWER_MS,
   LIVE_MAX_PLAYERS,
   LIVE_MIN_PLAYERS,
   LIVE_SIZE,
@@ -78,6 +79,8 @@ interface Conn {
   listener: RoomListener;
   room: Room | null;
   memberId: string | null;
+  /** Which run of the app this is, so a phone isn't told that it replaced itself. */
+  instance?: string;
   /** The server has ended this connection: nothing more is sent. */
   closing: boolean;
   /** The caller closed it: messages already queued are dropped too. */
@@ -358,7 +361,10 @@ export class FakeRoomServer {
 
   private handle(conn: Conn, message: ClientMessage): void {
     if (conn.closing) return;
-    if (message.type === 'join') return this.join(conn);
+    if (message.type === 'join') {
+      conn.instance = message.instance;
+      return this.join(conn);
+    }
     const room = conn.room;
     if (!room || !conn.memberId) return;
     this.advance(room);
@@ -393,9 +399,9 @@ export class FakeRoomServer {
       // A player coming back on a new connection takes over from the old one.
       for (const old of room.conns) {
         if (old.memberId === member.id && old !== conn) {
-          old.closing = true;
-          this.detach(old);
-          this.later(() => !old.cancelled && old.listener.onClose({ clean: false }));
+          // Another phone is told, so that it stops reconnecting. The same one coming back is not.
+          const same = !!conn.instance && conn.instance === old.instance;
+          this.end(old, same ? null : { type: 'closed', reason: 'replaced' });
         }
       }
     }
@@ -430,9 +436,11 @@ export class FakeRoomServer {
     if (phase.kind !== 'question' || phase.index !== m.index) return this.send(conn, { type: 'error', code: 'too_late', message: 'That question is over.' });
     if (member.answers[m.index]) return this.send(conn, { type: 'error', code: 'already_answered', message: 'You already answered.' });
     const elapsed = now - phase.start;
+    // The question is waiting for late answers, and this one was tapped after time.
+    if (elapsed > LIVE_TIME_MS && !(m.clientMs >= 0 && m.clientMs <= LIVE_TIME_MS)) return this.send(conn, { type: 'error', code: 'too_late', message: 'That question is over.' });
     member.answers[m.index] = {
       pick: m.pick,
-      atMs: Math.min(elapsed, LIVE_TIME_MS),
+      atMs: elapsed,
       points: scoreAnswer(m.pick === 0, answerMs(m.clientMs, elapsed)),
     };
     this.advance(room, false);
@@ -483,7 +491,7 @@ export class FakeRoomServer {
     const phase = this.phaseOf(room)!;
     if (phase.kind !== 'final') {
       const from = phase.kind === 'question' ? phase.index : phase.index + 1;
-      const elapsed = Math.min(this.opts.now() - phase.start, LIVE_TIME_MS);
+      const elapsed = Math.min(this.opts.now() - phase.start, LIVE_TIME_MS + LATE_ANSWER_MS);
       for (let i = from; i < room.seed.questions.length; i++) {
         member.answers[i] ??= { pick: null, atMs: phase.kind === 'question' && i === phase.index ? elapsed : 0, points: 0 };
       }

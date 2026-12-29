@@ -72,7 +72,7 @@ func TestRoomHistory(t *testing.T) {
 			gs.send(map[string]any{"type": "answer", "index": q, "pick": 0, "clientMs": 500})
 			gs.state("the answer taken", func(m map[string]any) bool { return len(m["yours"].([]any)) == 1 && m["yours"].([]any)[0] != nil })
 		}
-		e.advance(15 * time.Second) // exactly the phase's length, so the clock stays in step with the game's
+		e.advance(17 * time.Second) // exactly the phase's length with someone missing, so the clock stays in step with the game's
 		e.tickRooms()
 		hs.state("the reveal", phaseIs("reveal", q))
 		e.advance(3 * time.Second)

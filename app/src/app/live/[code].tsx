@@ -277,6 +277,8 @@ function Game({ code }: { code: string }) {
   if (s.phase === 'question') {
     const picked = mine ? mine.pick : room.pendingPick;
     const locked = mine !== null || room.pendingPick !== null;
+    // The phones stop at 15 s. The server may wait a moment longer for answers already on their way.
+    const timeUp = !locked && room.remaining === 0;
     const answeredCount = s.players.filter((p) => p.answered).length;
     // Two rows at most, so a big room doesn't push the screen around. The count above covers the rest.
     const faces = s.players.length > MAX_FACES ? MAX_FACES - 1 : MAX_FACES;
@@ -308,10 +310,16 @@ function Game({ code }: { code: string }) {
             pq={pq}
             revealed={null}
             onPick={(choice) => {
+              if (timeUp) return;
               haptic.tap();
               room.answer(choice);
             }}
           />
+        )}
+        {timeUp && (
+          <Txt variant="bodyStrong" center>
+            {t('quiz.timeout')}
+          </Txt>
         )}
         <Notice room={room} />
         <View style={{ gap: space.sm }}>

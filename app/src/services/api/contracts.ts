@@ -361,7 +361,9 @@ export type RoomErrorCode =
   | 'need_players'
   | 'bad_answer'
   | 'already_answered'
-  | 'too_late';
+  | 'too_late'
+  /** The access token was turned down. The server hangs up; the app may try again with a new one. */
+  | 'unauthorized';
 
 /** `replaced` goes to one connection only: the same player joined on another phone, and the room stays open. */
 export type RoomClosedReason = 'host_left' | 'admin' | 'expired' | 'replaced';

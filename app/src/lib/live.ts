@@ -28,7 +28,12 @@ export const FINAL_LINGER_MS = 120_000;
 /** A lobby nobody starts closes after this long. */
 export const LOBBY_IDLE_MS = 30 * 60_000;
 /** How much earlier than the server saw it a phone may claim to have answered (network delay). */
-export const LATENCY_ALLOWANCE_MS = 1000;
+export const LATENCY_ALLOWANCE_MS = 3000;
+/**
+ * How long after a question's time the server waits for a missing answer. The phone's timer still ends at
+ * `LIVE_TIME_MS`: only an answer tapped by then counts, and nothing is revealed until the wait is over.
+ */
+export const LATE_ANSWER_MS = 2000;
 
 export type RoomMode = 'host' | 'join';
 
@@ -107,7 +112,7 @@ const LEVEL_SHIFT = { easy: 0.12, medium: 0, hard: -0.18 } as const;
 export function botLiveAnswer(room: LiveRoom, bot: Bot, index: number): LiveAnswer {
   const rand = seeded(`live:${room.code}:${bot.id}:${index}`);
   const q = room.questions[index].question;
-  if (rand() < 0.06) return { pick: null, atMs: LIVE_TIME_MS, points: 0 };
+  if (rand() < 0.06) return { pick: null, atMs: LIVE_TIME_MS + LATE_ANSWER_MS, points: 0 }; // never answers: the room waits
   const right = rand() < bot.skill + LEVEL_SHIFT[q.difficulty];
   // Players who know it answer faster.
   const atMs = Math.round((right ? 1500 : 3000) + rand() * (right ? 5500 : 6000));
@@ -145,15 +150,17 @@ export type LivePhase =
 
 /**
  * Where the game is at `now`, worked out from the start time and the answers received so far.
- * A question ends when every player has answered or time runs out; the reveal
+ * A question closes when every player has answered, or `LATE_ANSWER_MS` after its time if someone has not.
+ * Its `end` is what the phones count down to, so it never includes that wait. The reveal
  * then shows for a fixed time. Nobody can skip it: it belongs to the whole room. The ranking comes once, at the end.
  */
 export function livePhase(total: number, startAt: number, players: readonly PlayerAnswers[], now: number): LivePhase {
   let t = startAt;
   for (let i = 0; i < total; i++) {
     const everyone = players.length > 0 && players.every((p) => p.answers[i]);
-    const qEnd = everyone ? t + Math.min(LIVE_TIME_MS, Math.max(...players.map((p) => p.answers[i]!.atMs))) : t + LIVE_TIME_MS;
-    if (now < qEnd) return { kind: 'question', index: i, start: t, end: qEnd };
+    const longest = LIVE_TIME_MS + LATE_ANSWER_MS;
+    const qEnd = t + (everyone ? Math.min(longest, Math.max(...players.map((p) => p.answers[i]!.atMs))) : longest);
+    if (now < qEnd) return { kind: 'question', index: i, start: t, end: Math.min(qEnd, t + LIVE_TIME_MS) };
     const rEnd = qEnd + REVEAL_MS;
     if (now < rEnd) return { kind: 'reveal', index: i, start: qEnd, end: rEnd };
     t = rEnd;

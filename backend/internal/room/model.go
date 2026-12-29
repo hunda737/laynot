@@ -19,7 +19,7 @@ const (
 	MaxPlayers = 50
 	MinPlayers = 2
 
-	// How many questions a game has: what an admin may set, and what it is until one does. 20 take 6 minutes at most.
+	// How many questions a game has: what an admin may set, and what it is until one does. 20 take under 7 minutes.
 	DefaultQuestions = 7
 	MinQuestions     = 3
 	MaxQuestions     = 20
@@ -34,8 +34,11 @@ const (
 	// ClosedMemory is how long a closed room's code remembers why it closed.
 	ClosedMemory = 10 * time.Minute
 
-	// LatencyAllowance is how much network delay a phone may claim on an answer.
-	LatencyAllowanceMs = 1000
+	// LatencyAllowanceMs is how much network delay a phone may claim on an answer.
+	LatencyAllowanceMs = 3000
+	// LateAnswerMs is how long after a question's time a missing answer is waited for. The phones' timers
+	// still end at QuestionMs: only an answer tapped by then counts.
+	LateAnswerMs = 2000
 
 	CoinsPerCorrect = 5
 	WinBonus        = 25

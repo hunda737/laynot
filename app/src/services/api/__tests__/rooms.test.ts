@@ -1,5 +1,6 @@
 import {
   FINAL_LINGER_MS,
+  LATE_ANSWER_MS,
   LATENCY_ALLOWANCE_MS,
   LIVE_MAX_PLAYERS,
   LIVE_SIZE,
@@ -19,7 +20,8 @@ jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual(
 const HOST: Who = { id: 'host-1', name: 'Hana' };
 const GUEST: Who = { id: 'guest-1', name: 'Abel' };
 const T0 = 1_800_000_000_000;
-const ROUND = LIVE_TIME_MS + REVEAL_MS;
+/** A question someone never answers, and its reveal. */
+const ROUND = LIVE_TIME_MS + LATE_ANSWER_MS + REVEAL_MS;
 
 function setup(over: ConstructorParameters<typeof FakeRoomServer>[0] = {}) {
   const clock = { t: T0 };
@@ -43,11 +45,11 @@ function setup(over: ConstructorParameters<typeof FakeRoomServer>[0] = {}) {
 type Server = FakeRoomServer;
 
 /** A connected player who records everything the server says. */
-function join(server: Server, code: string, who: Who) {
+function join(server: Server, code: string, who: Who, instance?: string) {
   const messages: ServerMessage[] = [];
   const state = { closed: null as { clean: boolean } | null };
   const conn = server.connect(code, { onMessage: (m) => messages.push(m), onClose: (c) => (state.closed = c) }, who);
-  conn.send({ type: 'join' });
+  conn.send({ type: 'join', instance });
   return {
     conn,
     messages,
@@ -277,7 +279,7 @@ describe('a game', () => {
     guest.answer(-1, 0, 900);
     expect(guest.errors()).toEqual(['bad_answer', 'bad_answer', 'bad_answer', 'bad_answer']);
 
-    step(LIVE_TIME_MS); // the question is over
+    step(LIVE_TIME_MS + LATE_ANSWER_MS); // the question is over
     guest.answer(0, 0, 900);
     expect(guest.errors().pop()).toBe('too_late');
     expect(guest.snap.yours[0]).toBeNull();
@@ -309,6 +311,48 @@ describe('a game', () => {
     expect(guest.snap.endsAtServer! - guest.snap.startedAtServer).toBe(REVEAL_MS);
   });
 
+  it('waits for an answer tapped in time that arrives late, revealing nothing meanwhile', async () => {
+    const { host, guest, step } = await startedGame();
+    host.answer(0, 0, 0);
+    step(LIVE_TIME_MS + 1000);
+    for (const p of [host, guest]) expect(p.snap).toMatchObject({ phase: 'question', index: 0, picks: null });
+    expect(host.snap.yours[0]).toEqual({ pick: 0, points: null });
+    expect(host.snap.endsAtServer! - host.snap.startedAtServer).toBe(LIVE_TIME_MS);
+    guest.answer(0, 0, LIVE_TIME_MS + 1); // tapped after time
+    expect(guest.errors()).toEqual(['too_late']);
+    guest.answer(0, 0, 14_000);
+    // Nobody is missing now, so the wait is over.
+    expect(guest.snap).toMatchObject({ phase: 'reveal', index: 0, yours: [{ pick: 0, points: scoreAnswer(true, 14_000) }] });
+  });
+
+  it('waits no longer than the limit', async () => {
+    const { host, step } = await startedGame();
+    step(LIVE_TIME_MS + LATE_ANSWER_MS - 1);
+    expect(host.snap.phase).toBe('question');
+    step(1);
+    expect(host.snap.phase).toBe('reveal');
+  });
+
+  it('ends the wait when the missing player leaves', async () => {
+    const { host, guest, step } = await startedGame();
+    host.answer(0, 0, 0);
+    step(LIVE_TIME_MS + 500);
+    guest.conn.send({ type: 'leave' });
+    expect(host.snap).toMatchObject({ phase: 'reveal', startedAtServer: T0 + LIVE_TIME_MS + 500 });
+  });
+
+  it('tells a phone that another one took its place, but not one that only reconnected', async () => {
+    const { server, code, host } = await startedGame();
+    const phone = join(server, code, GUEST, 'phone-1');
+    const again = join(server, code, GUEST, 'phone-1');
+    expect(phone.messages.some((m) => m.type === 'closed')).toBe(false);
+    const other = join(server, code, GUEST, 'phone-2');
+    expect(again.messages.pop()).toEqual({ type: 'closed', reason: 'replaced' });
+    expect(again.closed).toEqual({ clean: true });
+    expect(other.snap.phase).toBe('question');
+    expect(host.snap.players).toHaveLength(2);
+  });
+
   it('plays the reveal and the next question on the server clock, in order', async () => {
     const { host, guest, step } = await startedGame();
     const seen: string[] = [];
@@ -317,7 +361,7 @@ describe('a game', () => {
       const label = `${s.phase}${s.index}`;
       if (seen[seen.length - 1] !== label) seen.push(label);
       expect(s.standings).toBeNull(); // the ranking waits for the final
-      if (s.phase !== 'final') expect(s.endsAtServer!).toBeGreaterThan(s.serverNow - 1);
+      if (s.phase !== 'final') expect(s.endsAtServer! - s.startedAtServer).toBe(s.phase === 'question' ? LIVE_TIME_MS : REVEAL_MS);
       step(250);
     }
     expect(seen.slice(0, 5)).toEqual(['question0', 'reveal0', 'question1', 'reveal1', 'question2']);

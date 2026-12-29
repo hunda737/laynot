@@ -62,8 +62,17 @@ export function reduceRoom(state: RoomState, message: ServerMessage, receivedAt:
   }
 }
 
-/** Seconds' worth of delay before reconnect attempt `n` (0-based), then the app gives up and shows Retry. */
-export const RECONNECT_DELAYS_MS = [1000, 2000, 4000] as const;
+/** The wait before each reconnect attempt. The last one repeats until the room is gone or the player leaves. */
+export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 5000] as const;
+/** After this many failed attempts the app says it is offline and shows Retry, and keeps trying. */
+export const OFFLINE_AFTER = 3;
+/** An attempt that has had no snapshot after this long has failed. Long enough for a very slow connection. */
+export const JOIN_TIMEOUT_MS = 15_000;
+
+/** The wait before reconnect attempt `n` (0-based). */
+export function reconnectDelay(n: number): number {
+  return RECONNECT_DELAYS_MS[Math.min(n, RECONNECT_DELAYS_MS.length - 1)];
+}
 
 /** A question's remaining time on the server's clock, never negative. */
 export function remainingMs(snapshot: RoomSnapshot, serverNow: number): number {

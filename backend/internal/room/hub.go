@@ -86,7 +86,7 @@ type room struct {
 	phase      string
 	index      int // -1 in the lobby
 	phaseStart time.Time
-	phaseEnd   time.Time // zero in the lobby and in final
+	phaseEnd   time.Time // zero in the lobby and in final; a question may close later, see closesAt
 
 	players    map[int64]*player
 	order      []int64 // join order, so lists are stable
@@ -327,9 +327,19 @@ func (r *room) allAnswered() bool {
 	return true
 }
 
-// endEarly ends the current question now when everyone has answered.
+// closesAt is when the current phase gives way to the next. A question someone hasn't answered stays open
+// for LateAnswerMs after its time, for answers still on their way. Nothing is revealed until it closes.
+func (r *room) closesAt() time.Time {
+	if r.phase == PhaseQuestion && !r.allAnswered() {
+		return r.phaseEnd.Add(LateAnswerMs * time.Millisecond)
+	}
+	return r.phaseEnd
+}
+
+// endEarly ends the current question now when everyone has answered, whether its time is still running or
+// it is waiting for late answers.
 func (r *room) endEarly(now time.Time) {
-	if r.phase == PhaseQuestion && r.allAnswered() && now.Before(r.phaseEnd) {
+	if r.phase == PhaseQuestion && r.allAnswered() {
 		r.phaseEnd = now
 	}
 }
@@ -344,19 +354,20 @@ func (r *room) enter(phase string, index int, start time.Time, length time.Durat
 
 // advance moves the room through every phase that is over at now, and sends everyone the new one. It
 // reports whether anything changed.
-// Each phase starts when the last one was due to end, so a late tick does not stretch the game.
+// Each phase starts when the last one was due to close, so a late tick does not stretch the game.
 func (h *Hub) advance(r *room, now time.Time) bool {
 	changed := false
-	for r.started() && r.phase != PhaseLobby && r.phase != PhaseFinal && !now.Before(r.phaseEnd) {
+	for r.started() && r.phase != PhaseLobby && r.phase != PhaseFinal && !now.Before(r.closesAt()) {
 		changed = true
+		over := r.closesAt()
 		switch r.phase {
 		case PhaseQuestion:
-			r.enter(PhaseReveal, r.index, r.phaseEnd, RevealMs*time.Millisecond)
+			r.enter(PhaseReveal, r.index, over, RevealMs*time.Millisecond)
 		case PhaseReveal:
 			if r.index+1 < len(r.questions) {
-				r.enter(PhaseQuestion, r.index+1, r.phaseEnd, QuestionMs*time.Millisecond)
+				r.enter(PhaseQuestion, r.index+1, over, QuestionMs*time.Millisecond)
 			} else {
-				r.enter(PhaseFinal, r.index, r.phaseEnd, 0)
+				r.enter(PhaseFinal, r.index, over, 0)
 				r.finalAt = r.phaseStart
 				h.owe(r)
 				h.record(r, EndFinished, r.finalAt)
@@ -680,6 +691,10 @@ func (h *Hub) answer(r *room, p *player, conn Conn, m ClientMessage, now time.Ti
 	client := elapsed
 	if m.ClientMs >= 0 && m.ClientMs < 1e9 { // NaN fails both comparisons, so it falls back to the server's time
 		client = int(m.ClientMs)
+	}
+	if elapsed > QuestionMs && client > QuestionMs { // waiting for late answers, and this one was tapped after time
+		send(conn, ErrTooLate)
+		return
 	}
 	pick := *m.Pick
 	_, pts := scoring.Points(&pick, AnswerMs(client, elapsed))

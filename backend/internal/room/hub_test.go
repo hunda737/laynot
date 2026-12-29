@@ -93,6 +93,9 @@ func (c *fakeConn) clear() {
 	c.msgs = nil
 }
 
+// unansweredMs is how long a question stays open when someone never answers it.
+const unansweredMs = QuestionMs + LateAnswerMs
+
 type kit struct {
 	t       *testing.T
 	h       *Hub
@@ -381,13 +384,14 @@ func TestPhaseClockRunsTheWholeGame(t *testing.T) {
 		index int
 	}
 	var steps []step
-	round := time.Duration(QuestionMs+RevealMs) * time.Millisecond
+	round := time.Duration(unansweredMs+RevealMs) * time.Millisecond
 	for q := 0; q < DefaultQuestions; q++ {
 		base := time.Duration(q) * round
 		steps = append(steps,
 			step{base, "question", q},
 			step{base + QuestionMs*time.Millisecond - time.Millisecond, "question", q},
-			step{base + QuestionMs*time.Millisecond, "reveal", q},
+			step{base + unansweredMs*time.Millisecond - time.Millisecond, "question", q}, // waiting for late answers
+			step{base + unansweredMs*time.Millisecond, "reveal", q},
 		)
 	}
 	steps = append(steps, step{DefaultQuestions * round, "final", DefaultQuestions - 1})
@@ -402,8 +406,8 @@ func TestPhaseClockRunsTheWholeGame(t *testing.T) {
 			if got.EndsAtServer != nil || got.Question != nil || got.StartedAtServer != start.Add(s.at).UnixMilli() {
 				t.Fatalf("final: %+v", got)
 			}
-		} else if got.Question == nil || got.EndsAtServer == nil || *got.EndsAtServer <= got.ServerNow {
-			t.Fatalf("a running phase has a question and an end in the future: %+v", got)
+		} else if length := map[string]int64{"question": QuestionMs, "reveal": RevealMs}[s.phase]; got.Question == nil || got.EndsAtServer == nil || *got.EndsAtServer-got.StartedAtServer != length {
+			t.Fatalf("a running phase has a question and its own length, whatever the wait: %+v", got)
 		}
 	}
 }
@@ -422,7 +426,7 @@ func TestARoomHasItsOwnNumberOfQuestions(t *testing.T) {
 			if s := g.snap(1); s.Total != n || s.Phase != "question" || s.Index != q {
 				t.Fatalf("%d questions, at %d: %+v", n, q, s)
 			}
-			k.advance((QuestionMs + RevealMs) * time.Millisecond)
+			k.advance((unansweredMs + RevealMs) * time.Millisecond)
 		}
 		if s := g.snap(1); s.Phase != "final" || s.Index != n-1 {
 			t.Fatalf("%d questions: %+v", n, s)
@@ -434,14 +438,14 @@ func TestALateTickDoesNotStretchTheGame(t *testing.T) {
 	k := newKit(t)
 	g := k.startGame(2)
 	begin := k.clock
-	// The server stalls for 35 s, then ticks. Question 0 ends at 15 and its reveal at 18, question 1 runs
-	// to 33, so 35 s is in question 1's reveal, which began at 33 and not at 35.
-	k.advance(35 * time.Second)
+	// The server stalls for 39 s, then ticks. Question 0 closes at 17 and its reveal ends at 20, question 1
+	// closes at 37, so 39 s is in question 1's reveal, which began at 37 and not at 39.
+	k.advance(39 * time.Second)
 	s := g.snap(1)
 	if s.Phase != "reveal" || s.Index != 1 {
 		t.Fatalf("%s %d", s.Phase, s.Index)
 	}
-	if want := begin.Add(33 * time.Second).UnixMilli(); s.StartedAtServer != want {
+	if want := begin.Add(37 * time.Second).UnixMilli(); s.StartedAtServer != want {
 		t.Fatalf("a phase starts when the last one was due to end: %d vs %d", s.StartedAtServer, want)
 	}
 }
@@ -480,7 +484,7 @@ func TestADroppedPlayerHoldsTheQuestionOpenUntilTheyAnswerOrTimeRunsOut(t *testi
 	if g.snap(1).Phase != "question" {
 		t.Fatal("a dropped player counts as not answered, so the question runs on")
 	}
-	k.advance(QuestionMs * time.Millisecond)
+	k.advance(unansweredMs * time.Millisecond)
 	if g.snap(1).Phase != "reveal" {
 		t.Fatal("and ends when time runs out")
 	}
@@ -524,7 +528,7 @@ func TestAnswerRefusals(t *testing.T) {
 	if p := g.snap(1).Yours[0]; p == nil || *p.Pick != 2 {
 		t.Fatalf("the first answer stands: %+v", p)
 	}
-	k.advance(QuestionMs * time.Millisecond)
+	k.advance(unansweredMs * time.Millisecond)
 	g.conns[1].clear()
 	g.conns[2].clear()
 	g.answer(2, 0, 0, 100)
@@ -541,21 +545,112 @@ func TestScoringUsesTheServersClockNotThePhones(t *testing.T) {
 	g := k.startGame(4)
 	k.clock = k.clock.Add(5 * time.Second)
 	g.answer(1, 0, 0, 5000) // honest: 5000 ms
-	g.answer(2, 0, 0, 0)    // claims to be instant: no earlier than 1 s before the server saw it, so 4000 ms
+	g.answer(2, 0, 0, 0)    // claims to be instant: no earlier than 3 s before the server saw it, so 2000 ms
 	g.answer(3, 0, 0, 9000) // claims to be slower than the server saw: 5000 ms
 	g.answer(4, 0, 3, 100)  // wrong
-	k.advance(10 * time.Second)
 	pts := func(id int64) int { return *g.snap(id).Yours[0].Points }
-	// 100 + round(50 * (15000 - ms) / 15000): 5000 ms is 133, 4000 ms is 137.
-	if pts(1) != 133 || pts(2) != 137 || pts(3) != 133 || pts(4) != 0 {
+	// 100 + round(50 * (15000 - ms) / 15000): 5000 ms is 133, 2000 ms is 143.
+	if pts(1) != 133 || pts(2) != 143 || pts(3) != 133 || pts(4) != 0 {
 		t.Fatalf("points: %d %d %d %d", pts(1), pts(2), pts(3), pts(4))
+	}
+}
+
+// --- waiting for late answers ----------------------------------------------------------------
+
+func TestAnAnswerTappedInTimeCountsWhenItArrivesLate(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	g.answer(1, 0, 0, 0)
+	k.advance((QuestionMs + 1500) * time.Millisecond)
+	s := g.snap(1)
+	if s.Phase != "question" || *s.EndsAtServer-s.StartedAtServer != QuestionMs {
+		t.Fatalf("the question waits, and still ends at 15 s on the phones: %+v", s)
+	}
+	g.answer(2, 0, 0, 14000)
+	mine := g.snap(2)
+	if mine.Phase != "question" || mine.Yours[0] == nil || *mine.Yours[0].Pick != 0 || mine.Yours[0].Points != nil {
+		t.Fatalf("taken, with its points hidden while player 3 can still answer: %+v", mine)
+	}
+	g.answer(3, 0, 1, 14900) // the last one: nothing left to wait for
+	s = g.snap(2)
+	if s.Phase != "reveal" || s.StartedAtServer != k.clock.UnixMilli() || *s.EndsAtServer-s.StartedAtServer != RevealMs {
+		t.Fatalf("the last answer ends the wait: %+v", s)
+	}
+	if *s.Yours[0].Points != 103 { // 100 + round(50 * 1000 / 15000)
+		t.Fatalf("scored from the tap: %d", *s.Yours[0].Points)
+	}
+}
+
+func TestAnAnswerTappedAfterTimeIsRefusedDuringTheWait(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	k.advance((QuestionMs + 1000) * time.Millisecond)
+	for _, clientMs := range []int{QuestionMs + 1, QuestionMs + 900, -1} { // -1 is no time at all: the server's is used
+		g.answer(1, 0, 0, clientMs)
+		if g.conns[1].errorCode() != ErrTooLate {
+			t.Fatalf("%d: %q", clientMs, g.conns[1].errorCode())
+		}
+	}
+	g.answer(1, 0, 0, QuestionMs)
+	if g.snap(1).Yours[0] == nil {
+		t.Fatal("a tap on the last moment counts")
+	}
+	k.advance(time.Second)
+	if g.snap(2).Phase != "reveal" {
+		t.Fatal("the wait is 2 s at most")
+	}
+	g.answer(2, 0, 0, 14000)
+	if g.conns[2].errorCode() != ErrTooLate {
+		t.Fatal("once revealed, no answer is taken")
+	}
+}
+
+func TestNothingIsRevealedWhileLateAnswersAreAccepted(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	g.answer(1, 0, 0, 0)
+	g.conns[2].clear()
+	k.advance((QuestionMs + LateAnswerMs - 1) * time.Millisecond)
+	for _, s := range []Snapshot{k.join(g.code, 2).state(t), g.snap(1)} {
+		if s.Phase != "question" || s.Picks != nil || s.Standings != nil {
+			t.Fatalf("%+v", s)
+		}
+	}
+	if y := g.snap(1).Yours[0]; y == nil || y.Points != nil {
+		t.Fatalf("not even to the player who answered: %+v", y)
+	}
+}
+
+func TestTheWaitEndsWhenTheMissingPlayerLeaves(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(3)
+	g.answer(1, 0, 0, 0)
+	g.answer(2, 0, 0, 0)
+	k.advance((QuestionMs + 500) * time.Millisecond)
+	k.send(g.code, 3, g.conns[3], ClientMessage{Type: "leave"})
+	if s := g.snap(1); s.Phase != "reveal" || s.StartedAtServer != k.clock.UnixMilli() {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func TestAPlayerWhoReconnectsDuringTheWaitCanStillSendTheirAnswer(t *testing.T) {
+	k := newKit(t)
+	g := k.startGame(2)
+	g.answer(1, 0, 0, 0)
+	k.h.Detach(g.code, 2, g.conns[2])
+	k.advance((QuestionMs + 1000) * time.Millisecond)
+	g.conns[2] = k.join(g.code, 2)
+	g.answer(2, 0, 0, 6000)
+	// Tapped at 6 s, but only 3 s of delay is believed, so it is scored as 12 s.
+	if s := g.snap(2); s.Phase != "reveal" || *s.Yours[0].Points != 110 {
+		t.Fatalf("%+v", s.Yours[0])
 	}
 }
 
 func TestNobodyAnsweringIsATimeoutWorthNothing(t *testing.T) {
 	k := newKit(t)
 	g := k.startGame(2)
-	k.advance(QuestionMs * time.Millisecond)
+	k.advance(unansweredMs * time.Millisecond)
 	s := g.snap(1)
 	if s.Phase != "reveal" || s.Yours[0] != nil || s.Players[0].Answered {
 		t.Fatalf("%+v", s)
@@ -587,7 +682,7 @@ func TestOthersPicksAreHiddenUntilTheReveal(t *testing.T) {
 		t.Fatalf("own answer during the question: %+v", mine.Yours[0])
 	}
 
-	k.advance(13 * time.Second) // question over
+	k.advance(15 * time.Second) // question over, and the wait for player 3
 	r := g.snap(1)
 	if r.Phase != "reveal" || r.Yours[0].Points == nil || !slices.Equal(r.Picks, []int{33, 33, 0, 0}) {
 		t.Fatalf("reveal: %+v picks %v", r.Yours[0], r.Picks)
@@ -617,7 +712,7 @@ func TestTheRankingComesOnceAtTheEnd(t *testing.T) {
 	g.answer(1, 1, 1, 1000)
 	g.answer(2, 1, 1, 1000)
 	g.answer(3, 1, 0, 100)
-	k.advance((DefaultQuestions * (QuestionMs + RevealMs)) * time.Millisecond) // nobody answers the rest
+	k.advance((DefaultQuestions * (unansweredMs + RevealMs)) * time.Millisecond) // nobody answers the rest
 	s := g.snap(1)
 	if s.Phase != "final" || len(s.Standings) != 3 {
 		t.Fatalf("%s %+v", s.Phase, s.Standings)
@@ -640,7 +735,7 @@ func playOut(k *kit, g *game, answerOf func(q int, id int64) (pick int, ok bool)
 			}
 		}
 		if g.snap(1).Phase == "question" { // someone didn't answer: let the time run out
-			k.advance(QuestionMs * time.Millisecond)
+			k.advance(unansweredMs * time.Millisecond)
 		}
 		k.advance(RevealMs * time.Millisecond)
 	}
@@ -1100,7 +1195,7 @@ func TestCompactPlayersAreToldOnlyWhoAnswered(t *testing.T) {
 func TestALookupThatMovesTheClockTellsThePlayers(t *testing.T) {
 	k := newKit(t)
 	g := k.startGame(2)
-	k.clock = k.clock.Add(QuestionMs * time.Millisecond)
+	k.clock = k.clock.Add(unansweredMs * time.Millisecond)
 	k.h.Lookup(g.code, 1)
 	if s := g.snap(2); s.Phase != "reveal" {
 		t.Fatalf("phase %s", s.Phase)

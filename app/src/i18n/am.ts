@@ -534,7 +534,7 @@ export const am: Record<StringKey, string> = {
   'live.leaveBody': 'ጨዋታው ያለ አንተ ይቀጥላል፤ ሳንቲምም አታገኝም።',
   'live.connecting': 'ከክፍሉ ጋር በመገናኘት ላይ…',
   'live.reconnecting': 'ግንኙነት ተቋርጧል። እንደገና በመገናኘት ላይ…',
-  'live.offline': 'ከመስመር ውጭ ነህ።',
+  'live.offline': 'ከመስመር ውጭ ነህ። እንደገና ለመገናኘት እየሞከርን ነው…',
   'live.retry': 'እንደገና ሞክር',
   'live.hostBadge': 'አዘጋጅ',
   'live.away': 'አልተገናኘም',

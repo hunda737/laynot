@@ -8,11 +8,12 @@ import (
 func TestAnswerMsClampsTheClaimToWhatTheServerCanVouchFor(t *testing.T) {
 	for _, c := range []struct{ client, server, want int }{
 		{3000, 3200, 3000},  // an honest phone: 200 ms of delay
-		{0, 3200, 2200},     // claims to be instant: no earlier than 1 s before the server saw it
+		{0, 5200, 2200},     // claims to be instant: no earlier than 3 s before the server saw it
+		{2300, 5200, 2300},  // a slow connection: 2.9 s of delay is believed
 		{3200, 3200, 3200},  // no delay at all
 		{9000, 3200, 3200},  // claims to be slower than the server saw: the server's time
 		{-50, 500, 0},       // a negative claim, early in the question
-		{100, 20000, 14000}, // the server saw it after the limit: capped, then the allowance applies
+		{100, 20000, 12000}, // the server saw it after the limit: capped, then the allowance applies
 		{15000, 20000, 15000},
 		{500, -10, 0},
 	} {

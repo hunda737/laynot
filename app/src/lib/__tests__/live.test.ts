@@ -2,6 +2,7 @@ import { dailyIds } from '../daily';
 import {
   answerMs,
   botLiveAnswer,
+  LATE_ANSWER_MS,
   LATENCY_ALLOWANCE_MS,
   liveCoins,
   livePhase,
@@ -68,6 +69,7 @@ describe('live room seed', () => {
 describe('answerMs', () => {
   it('trusts the phone within the latency allowance, and never past the server clock', () => {
     expect(answerMs(5000, 5200)).toBe(5000);
+    expect(answerMs(2300, 5200)).toBe(2300); // 2.9 s of delay on a slow connection
     expect(answerMs(5300, 5200)).toBe(5200); // claims to have taken longer than the server saw
   });
 
@@ -99,15 +101,24 @@ describe('livePhase', () => {
   it('runs the full time while anyone has not answered', () => {
     const players = [player('a', [ans(0, 1000)]), player('b', [])];
     expect(livePhase(TOTAL, 0, players, LIVE_TIME_MS - 1)).toMatchObject({ kind: 'question', index: 0, end: LIVE_TIME_MS });
-    expect(livePhase(TOTAL, 0, players, LIVE_TIME_MS)).toMatchObject({ kind: 'reveal' });
+    // Past its time it waits for a late answer, but the end the phones count down to stays put.
+    const closes = LIVE_TIME_MS + LATE_ANSWER_MS;
+    expect(livePhase(TOTAL, 0, players, closes - 1)).toMatchObject({ kind: 'question', index: 0, end: LIVE_TIME_MS });
+    expect(livePhase(TOTAL, 0, players, closes)).toMatchObject({ kind: 'reveal', start: closes });
     expect(livePhase(TOTAL, 0, [], 100)).toMatchObject({ kind: 'question', end: LIVE_TIME_MS });
   });
 
   it('is final after the last reveal, with a start time to measure the linger from', () => {
-    const round = LIVE_TIME_MS + REVEAL_MS;
+    const round = LIVE_TIME_MS + LATE_ANSWER_MS + REVEAL_MS;
     const players = [player('a', [])];
     expect(livePhase(TOTAL, 1000, players, 1000 + TOTAL * round - 1)).toMatchObject({ kind: 'reveal', index: TOTAL - 1 });
     expect(livePhase(TOTAL, 1000, players, 1000 + TOTAL * round)).toEqual({ kind: 'final', start: 1000 + TOTAL * round });
+  });
+
+  it('ends the wait as soon as the last answer arrives', () => {
+    const players = both(ans(0, 1000), ans(1, LIVE_TIME_MS + 700));
+    expect(livePhase(TOTAL, 0, players, LIVE_TIME_MS + 699)).toMatchObject({ kind: 'question', end: LIVE_TIME_MS });
+    expect(livePhase(TOTAL, 0, players, LIVE_TIME_MS + 700)).toMatchObject({ kind: 'reveal', start: LIVE_TIME_MS + 700 });
   });
 
   it('visits every phase in order and always reaches final', () => {

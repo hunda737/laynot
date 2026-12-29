@@ -39,7 +39,7 @@ func (k *savedKit) one() GameRecord {
 // playOut lets the clock run a game to its end.
 func (k *savedKit) playOut() {
 	for range 2 * DefaultQuestions {
-		k.advance((QuestionMs + RevealMs) * time.Millisecond)
+		k.advance((unansweredMs + RevealMs) * time.Millisecond)
 	}
 }
 

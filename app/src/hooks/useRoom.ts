@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { rewardKey } from '@/lib/economy';
-import { clockOffset, initialRoomState, myStanding, RECONNECT_DELAYS_MS, reduceRoom, remainingMs, type GoneReason, type RoomState } from '@/lib/roomClient';
-import { getApi, isLive, type ClientMessage, type RoomConnection, type RoomSnapshot } from '@/services/api';
+import { clockOffset, initialRoomState, myStanding, remainingMs, type GoneReason, type RoomState } from '@/lib/roomClient';
+import { openRoomSession, type PendingAnswer, type RoomLink, type RoomSession } from '@/lib/roomSession';
+import { getApi, isLive, type ClientMessage, type RoomSnapshot } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
 import { useWallet } from '@/store/useWalletStore';
 
-/** `gone`: the room cannot be rejoined (see `gone` for why). `offline`: reconnecting gave up; `retry` tries again. */
-export type RoomStatus = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'gone';
-
-type Link = 'connecting' | 'live' | 'reconnecting' | 'offline';
-
-/** Refusals after which the server hangs up for good, so the app must not reconnect. */
-const TERMINAL_ERRORS: string[] = ['room_not_found', 'room_full', 'room_started', 'kicked'];
+/** `gone`: the room cannot be rejoined (see `gone` for why). `offline`: still reconnecting, after several failures; `retry` tries at once. */
+export type RoomStatus = RoomLink | 'gone';
 
 /** Tells this run of the app apart from the same account on another phone. */
 const INSTANCE = Math.random().toString(36).slice(2);
@@ -48,7 +44,7 @@ export interface RoomHandle {
   /** Milliseconds left in the current phase on the server's clock. */
   remaining: number;
   isHost: boolean;
-  /** The pick you just sent for the current question, shown until the server's snapshot confirms it. */
+  /** Your pick for the current question, kept and sent again after a drop until the server confirms it. */
   pendingPick: number | null;
   start(): void;
   answer(pick: number): void;
@@ -67,10 +63,10 @@ export interface RoomHandle {
  */
 export function useRoom(code: string): RoomHandle {
   const [room, setRoom] = useState<RoomState>(initialRoomState);
-  const [link, setLink] = useState<Link>('connecting');
-  const [pending, setPending] = useState<{ gameId: string; index: number; pick: number } | null>(null);
+  const [link, setLink] = useState<RoomLink>('connecting');
+  const [pending, setPending] = useState<PendingAnswer | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const control = useRef<{ send(m: ClientMessage): void; retry(): void; playHere(): void; leave(): void } | null>(null);
+  const session = useRef<RoomSession | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 200);
@@ -78,84 +74,19 @@ export function useRoom(code: string): RoomHandle {
   }, []);
 
   useEffect(() => {
-    let conn: RoomConnection | null = null;
-    let generation = 0;
-    let attempt = 0;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let stopped = false;
-    let over = false; // the room is gone or the player left: never reconnect
-
-    const open = () => {
-      if (stopped || over) return;
-      const mine = ++generation;
-      let opened = false;
-      let c: RoomConnection | null = null;
-      c = getApi().rooms.connect(code, {
-        onOpen: () => {
-          if (mine !== generation) return;
-          opened = true;
-          c?.send(JOIN);
-        },
-        onMessage: (m) => {
-          if (mine !== generation) return;
-          if (m.type === 'state') {
-            attempt = 0;
-            setLink('live');
-          } else if (m.type === 'closed' || m.type === 'kicked' || (m.type === 'error' && TERMINAL_ERRORS.includes(m.code))) {
-            // A closed room, a kick or a refusal ends the visit; the reducer records why.
-            over = true;
-          }
-          setRoom((s) => reduceRoom(s, m, Date.now()));
-        },
-        onClose: ({ clean }) => {
-          if (mine !== generation || stopped) return;
-          if (clean || over) return;
-          if (attempt < RECONNECT_DELAYS_MS.length) {
-            setLink('reconnecting');
-            timer = setTimeout(open, RECONNECT_DELAYS_MS[attempt++]);
-          } else {
-            setLink('offline');
-          }
-        },
-      });
-      conn = c;
-      // A connection that opened before `connect` returned (an instant transport) still has to join.
-      if (opened) c.send(JOIN);
-    };
-
-    control.current = {
-      send: (m) => conn?.send(m),
-      retry: () => {
-        if (over) return;
-        attempt = 0;
-        if (timer) clearTimeout(timer);
-        conn?.close();
-        setLink('connecting');
-        open();
-      },
-      playHere: () => {
-        over = false;
-        attempt = 0;
-        if (timer) clearTimeout(timer);
-        conn?.close();
-        setRoom(initialRoomState);
-        setLink('connecting');
-        open();
-      },
-      leave: () => {
-        over = true;
-        conn?.send({ type: 'leave' });
-        conn?.close();
-        conn = null;
-      },
-    };
-    open();
+    const opened = openRoomSession({
+      connect: (listener) => getApi().rooms.connect(code, listener),
+      join: JOIN,
+      onRoom: setRoom,
+      onLink: setLink,
+      onPending: setPending,
+      // Any signed-in call renews an expired access token. This one costs the server least.
+      onUnauthorized: () => void getApi().rooms.lookup(code).catch(() => undefined),
+    });
+    session.current = opened;
     return () => {
-      stopped = true;
-      generation++;
-      if (timer) clearTimeout(timer);
-      conn?.close();
-      control.current = null;
+      opened.stop();
+      session.current = null;
     };
   }, [code]);
 
@@ -167,18 +98,6 @@ export function useRoom(code: string): RoomHandle {
   const serverNow = now + clockOffset(room.clockSamples);
   const pendingPick = snapshot && pending && pending.gameId === snapshot.gameId && pending.index === snapshot.index && !snapshot.yours[snapshot.index] ? pending.pick : null;
 
-  const answer = useCallback(
-    (pick: number) => {
-      const s = room.snapshot;
-      if (!s || s.phase !== 'question' || s.yours[s.index] || pendingPick !== null) return;
-      setPending({ gameId: s.gameId, index: s.index, pick });
-      // How long the phone saw the question for, on the server's clock. The server checks it.
-      const clientMs = Math.max(0, Date.now() + clockOffset(room.clockSamples) - s.startedAtServer);
-      control.current?.send({ type: 'answer', index: s.index, pick, clientMs });
-    },
-    [room.snapshot, room.clockSamples, pendingPick],
-  );
-
   return {
     status: room.gone ? 'gone' : link,
     snapshot,
@@ -188,11 +107,11 @@ export function useRoom(code: string): RoomHandle {
     remaining: snapshot ? remainingMs(snapshot, serverNow) : 0,
     isHost: !!snapshot && snapshot.hostId === snapshot.you,
     pendingPick,
-    start: useCallback(() => control.current?.send({ type: 'start' }), []),
-    answer,
-    kick: useCallback((playerId: string) => control.current?.send({ type: 'kick', playerId }), []),
-    leave: useCallback(() => control.current?.leave(), []),
-    retry: useCallback(() => control.current?.retry(), []),
-    playHere: useCallback(() => control.current?.playHere(), []),
+    start: useCallback(() => session.current?.send({ type: 'start' }), []),
+    answer: useCallback((pick: number) => session.current?.answer(pick), []),
+    kick: useCallback((playerId: string) => session.current?.send({ type: 'kick', playerId }), []),
+    leave: useCallback(() => session.current?.leave(), []),
+    retry: useCallback(() => session.current?.retry(), []),
+    playHere: useCallback(() => session.current?.playHere(), []),
   };
 }
