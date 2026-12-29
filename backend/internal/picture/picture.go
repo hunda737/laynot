@@ -1,5 +1,5 @@
-// Package picture holds the pictures questions are about: the built-in flags, shipped in the program, and the
-// ones staff upload. A picture is known only by a key made from its bytes, so no address or file name says what
+// Package picture holds the pictures questions are about: the built-in flags and logos, shipped in the program, and
+// the ones staff upload. A picture is known only by a key made from its bytes, so no address or file name says what
 // it shows.
 package picture
 
@@ -42,7 +42,7 @@ type Flag struct {
 	} `json:"name"`
 }
 
-//go:embed flags
+//go:embed flags logos
 var files embed.FS
 
 //go:embed flags.json
@@ -52,6 +52,7 @@ var (
 	flags  []Flag
 	byCode = map[string]string{}
 	byKey  = map[string]bool{}
+	logos  = map[string]bool{}
 	keyRE  = regexp.MustCompile(`^[0-9a-f]{32}$`)
 )
 
@@ -61,6 +62,15 @@ func init() {
 	}
 	for _, f := range flags {
 		byCode[f.Code], byKey[f.Key] = f.Key, true
+	}
+	entries, err := files.ReadDir("logos")
+	if err != nil {
+		panic("logos: " + err.Error())
+	}
+	for _, e := range entries {
+		if key, ok := strings.CutSuffix(e.Name(), ".png"); ok {
+			logos[key] = true
+		}
 	}
 }
 
@@ -88,7 +98,7 @@ func KeyOf(data []byte) string {
 
 // Exists reports whether there is a picture with this key.
 func Exists(ctx context.Context, q db.Querier, key string) (bool, error) {
-	if byKey[key] {
+	if byKey[key] || logos[key] {
 		return true, nil
 	}
 	var ok bool
@@ -105,6 +115,10 @@ func Get(ctx context.Context, q db.Querier, key string) (contentType string, dat
 	}
 	if byKey[key] {
 		data, err = files.ReadFile("flags/" + key + ".png")
+		return "image/png", data, err
+	}
+	if logos[key] {
+		data, err = files.ReadFile("logos/" + key + ".png")
 		return "image/png", data, err
 	}
 	err = q.QueryRow(ctx, `SELECT content_type, data FROM question_pictures WHERE key = $1`, key).Scan(&contentType, &data)

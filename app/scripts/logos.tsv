@@ -1,0 +1,102 @@
+# slug|group|difficulty|English name|Amharic name|fact (English)|fact (Amharic)
+facebook|social|e|Facebook|ፌስቡክ|Mark Zuckerberg started it at Harvard in 2004.|ማርክ ዙከርበርግ በ2004 በሃርቫርድ ጀመረው።
+instagram|social|e|Instagram|ኢንስታግራም|Facebook bought it in 2012.|ፌስቡክ በ2012 ገዝቶታል።
+whatsapp|social|e|WhatsApp|ዋትስአፕ|Facebook bought it in 2014.|ፌስቡክ በ2014 ገዝቶታል።
+telegram|social|e|Telegram|ቴሌግራም|Pavel Durov is one of its founders.|ፓቬል ዱሮቭ ከመሥራቾቹ አንዱ ነው።
+tiktok|social|e|TikTok|ቲክቶክ|It belongs to the Chinese company ByteDance.|ባይትዳንስ የተባለው የቻይና ኩባንያ ንብረት ነው።
+youtube|social|e|YouTube|ዩትዩብ|Google bought it in 2006.|ጉግል በ2006 ገዝቶታል።
+x|social|m|X|ኤክስ|It was called Twitter until 2023.|እስከ 2023 ትዊተር ይባል ነበር።
+snapchat|social|e|Snapchat|ስናፕቻት|It is known for messages that disappear.|በሚጠፉ መልእክቶቹ ይታወቃል።
+pinterest|social|m|Pinterest|ፒንተረስት|People use it to save pictures to boards.|ሰዎች ምስሎችን ለማስቀመጥ ይጠቀሙበታል።
+reddit|social|m|Reddit|ሬዲት|Its mascot is called Snoo.|ምልክቱ ስኑ ይባላል።
+messenger|social|e|Messenger|ሜሴንጀር|It began as the chat inside Facebook.|የጀመረው በፌስቡክ ውስጥ እንደ መወያያ ነው።
+viber|social|m|Viber|ቫይበር|The Japanese company Rakuten bought it in 2014.|ራኩተን የተባለው የጃፓን ኩባንያ በ2014 ገዝቶታል።
+discord|social|m|Discord|ዲስኮርድ|It became popular among video game players.|በቪዲዮ ጨዋታ ተጫዋቾች ዘንድ ታዋቂ ሆኗል።
+twitch|social|h|Twitch|ትዊች|Amazon bought it in 2014.|አማዞን በ2014 ገዝቶታል።
+wechat|social|m|WeChat|ዊቻት|It is made by the Chinese company Tencent.|ቴንሰንት የተባለው የቻይና ኩባንያ ይሠራዋል።
+imessage|social|m|iMessage|አይሜሴጅ|It is Apple's messaging service.|የአፕል የመልእክት አገልግሎት ነው።
+google|web|e|Google|ጉግል|Larry Page and Sergey Brin founded the company.|ኩባንያውን ላሪ ፔጅ እና ሰርጌ ብሪን መሥርተውታል።
+googlechrome|web|e|Google Chrome|ጉግል ክሮም|Google released it in 2008.|ጉግል በ2008 አውጥቶታል።
+firefoxbrowser|web|m|Firefox|ፋየርፎክስ|It is made by Mozilla.|ሞዚላ ይሠራዋል።
+opera|web|m|Opera|ኦፔራ|This web browser was first made in Norway.|ይህ ማሰሻ መጀመሪያ የተሠራው በኖርዌይ ነው።
+safari|web|m|Safari|ሳፋሪ|It is the web browser on iPhones.|በአይፎን ስልኮች ላይ ያለው ማሰሻ ነው።
+googlemaps|web|e|Google Maps|ጉግል ማፕስ|It shows directions and traffic.|አቅጣጫና የትራፊክ ሁኔታ ያሳያል።
+googledrive|web|m|Google Drive|ጉግል ድራይቭ|It stores files online.|ፋይሎችን በኢንተርኔት ላይ ያስቀምጣል።
+googleplay|web|e|Google Play|ጉግል ፕሌይ|It is the app store for Android phones.|የአንድሮይድ ስልኮች የመተግበሪያ መደብር ነው።
+gmail|web|e|Gmail|ጂሜይል|Google launched it in 2004.|ጉግል በ2004 ጀምሮታል።
+googlephotos|web|m|Google Photos|ጉግል ፎቶስ|It backs up pictures and videos.|ፎቶዎችንና ቪዲዮዎችን በመጠባበቂያነት ያስቀምጣል።
+googletranslate|web|e|Google Translate|ጉግል ትራንስሌት|Amharic is one of its languages.|አማርኛ ከሚተረጉማቸው ቋንቋዎች አንዱ ነው።
+appstore|web|m|App Store|አፕ ስቶር|Apple opened it in 2008.|አፕል በ2008 ከፍቶታል።
+netflix|media|e|Netflix|ኔትፍሊክስ|It started by sending DVDs by post.|የጀመረው ዲቪዲዎችን በፖስታ በመላክ ነው።
+spotify|media|m|Spotify|ስፖቲፋይ|It was founded in Sweden.|የተመሠረተው በስዊድን ነው።
+soundcloud|media|m|SoundCloud|ሳውንድክላውድ|Many new musicians share their songs on it.|ብዙ አዳዲስ ሙዚቀኞች ሥራቸውን ያጋሩበታል።
+applemusic|media|m|Apple Music|አፕል ሚውዚክ|Apple launched it in 2015.|አፕል በ2015 ጀምሮታል።
+playstation|media|e|PlayStation|ፕሌይስቴሽን|It is made by Sony.|ሶኒ ይሠራዋል።
+steam|media|h|Steam|ስቲም|It is run by the game company Valve.|ቫልቭ የተባለው የጨዋታ ኩባንያ ያስተዳድረዋል።
+roblox|media|m|Roblox|ሮብሎክስ|Players can build their own games on it.|ተጫዋቾች የራሳቸውን ጨዋታ መሥራት ይችሉበታል።
+apple|tech|e|Apple|አፕል|Steve Jobs was one of its founders.|ስቲቭ ጆብስ ከመሥራቾቹ አንዱ ነበር።
+android|tech|e|Android|አንድሮይድ|Its symbol is a green robot.|ምልክቱ አረንጓዴ ሮቦት ነው።
+huawei|tech|e|Huawei|ሁዋዌ|Its head office is in Shenzhen, China.|ዋና መሥሪያ ቤቱ በቻይናዋ ሼንዘን ነው።
+xiaomi|tech|m|Xiaomi|ሻዎሚ|It is a Chinese maker of phones and electronics.|ስልኮችንና ኤሌክትሮኒክስ የሚያመርት የቻይና ኩባንያ ነው።
+nvidia|tech|h|Nvidia|ኤንቪዲያ|It is famous for graphics chips.|በግራፊክስ ቺፖቹ ይታወቃል።
+bluetooth|tech|e|Bluetooth|ብሉቱዝ|It is named after a Danish king of the Viking age.|ስሙ የመጣው በቫይኪንግ ዘመን ከነበረ የዴንማርክ ንጉሥ ነው።
+github|tech|h|GitHub|ጊትሃብ|Microsoft bought it in 2018.|ማይክሮሶፍት በ2018 ገዝቶታል።
+linux|tech|m|Linux|ሊነክስ|Its penguin mascot is called Tux.|የፔንግዊን ምልክቱ ተክስ ይባላል።
+python|tech|h|Python|ፓይተን|The language is named after the comedy group Monty Python.|ቋንቋው የተሰየመው ሞንቲ ፓይተን በተባለ የኮሜዲ ቡድን ነው።
+wikipedia|apps|e|Wikipedia|ዊኪፔዲያ|Volunteers write and edit it.|በበጎ ፈቃደኞች ይጻፋል፤ ይታረማል።
+duolingo|apps|m|Duolingo|ዱዎሊንጎ|Its green owl is called Duo.|አረንጓዴዋ ጉጉት ዱዎ ትባላለች።
+airbnb|apps|h|Airbnb|ኤርቢኤንቢ|People use it to book places to stay.|ሰዎች ማረፊያ ለመያዝ ይጠቀሙበታል።
+dropbox|apps|h|Dropbox|ድሮፕቦክስ|It keeps files the same on all your devices.|ፋይሎችን በሁሉም መሣሪያዎችዎ ላይ አንድ አድርጎ ይይዛል።
+wordpress|apps|m|WordPress|ዎርድፕረስ|A great many websites are built with it.|እጅግ ብዙ ድረ-ገጾች የተሠሩበት ነው።
+paypal|money|e|PayPal|ፔይፓል|It is used to pay online.|በኢንተርኔት ለመክፈል ያገለግላል።
+mastercard|money|e|Mastercard|ማስተርካርድ|It is one of the largest card payment networks.|ከትላልቆቹ የካርድ ክፍያ መረቦች አንዱ ነው።
+bitcoin|money|e|Bitcoin|ቢትኮይን|It was introduced under the name Satoshi Nakamoto.|ሳቶሺ ናካሞቶ በሚል ስም ነው የተዋወቀው።
+binance|money|m|Binance|ባይናንስ|It is a cryptocurrency exchange.|የክሪፕቶ ገንዘብ መገበያያ ነው።
+toyota|cars|e|Toyota|ቶዮታ|The Corolla is one of its best-known models.|ኮሮላ ከታወቁ ሞዴሎቹ አንዷ ናት።
+volkswagen|cars|e|Volkswagen|ቮልስዋገን|Its name means "people's car" in German.|ስሙ በጀርመንኛ "የሕዝብ መኪና" ማለት ነው።
+hyundai|cars|e|Hyundai|ሃዩንዳይ|It is a South Korean company.|የደቡብ ኮሪያ ኩባንያ ነው።
+honda|cars|e|Honda|ሆንዳ|It is also a very large motorcycle maker.|ከትላልቅ የሞተር ብስክሌት አምራቾችም አንዱ ነው።
+suzuki|cars|m|Suzuki|ሱዙኪ|It is a Japanese maker of small cars and motorcycles.|ትናንሽ መኪኖችንና ሞተር ብስክሌቶችን የሚሠራ የጃፓን ኩባንያ ነው።
+mitsubishi|cars|e|Mitsubishi|ሚትሱቢሺ|Its name refers to three diamonds.|ስሙ ሦስት አልማዞችን ያመለክታል።
+renault|cars|m|Renault|ሬኖ|It is a French carmaker.|የፈረንሳይ መኪና አምራች ነው።
+ferrari|cars|e|Ferrari|ፌራሪ|Its symbol is a prancing horse.|ምልክቱ በኋላ እግሩ የቆመ ፈረስ ነው።
+lamborghini|cars|m|Lamborghini|ላምቦርጊኒ|Its symbol is a charging bull.|ምልክቱ ለመውጋት የተዘጋጀ ኮርማ ነው።
+tesla|cars|m|Tesla|ቴስላ|It is known for electric cars.|በኤሌክትሪክ መኪኖቹ ይታወቃል።
+chevrolet|cars|m|Chevrolet|ሸቭሮሌት|It belongs to General Motors.|የጄኔራል ሞተርስ ንብረት ነው።
+mazda|cars|m|Mazda|ማዝዳ|Its head office is in Hiroshima, Japan.|ዋና መሥሪያ ቤቱ በጃፓኗ ሂሮሺማ ነው።
+subaru|cars|h|Subaru|ሱባሩ|Its stars stand for the Pleiades star cluster.|ከዋክብቱ ፕሊያዲስ የተባለውን የከዋክብት ስብስብ ይወክላሉ።
+audi|cars|e|Audi|አውዲ|Its four rings stand for four companies that joined.|አራቱ ቀለበቶች የተዋሃዱ አራት ኩባንያዎችን ይወክላሉ።
+maserati|cars|h|Maserati|ማዜራቲ|Its trident comes from a statue of Neptune in Bologna.|ሦስት ጣት ያለው ጦሩ በቦሎኛ ካለ የኔፕቱን ሐውልት የተወሰደ ነው።
+citroen|cars|h|Citroën|ሲትሮን|It is a French carmaker.|የፈረንሳይ መኪና አምራች ነው።
+opel|cars|h|Opel|ኦፔል|It is a German carmaker.|የጀርመን መኪና አምራች ነው።
+nike|sport|e|Nike|ናይኪ|It is named after the Greek goddess of victory.|ስሙ የመጣው ከግሪክ የድል አምላክ ነው።
+adidas|sport|e|Adidas|አዲዳስ|Its name comes from its founder, Adi Dassler.|ስሙ የመጣው ከመሥራቹ አዲ ዳስለር ነው።
+puma|sport|e|Puma|ፑማ|Its founder was the brother of the founder of Adidas.|መሥራቹ የአዲዳስ መሥራች ወንድም ነበር።
+newbalance|sport|m|New Balance|ኒው ባላንስ|It is an American shoe maker.|የአሜሪካ ጫማ አምራች ነው።
+reebok|sport|m|Reebok|ሪቦክ|It was founded in Britain.|የተመሠረተው በብሪታንያ ነው።
+jordan|sport|m|Jordan|ጆርዳን|It is named after the basketball player Michael Jordan.|ስሙ ከቅርጫት ኳስ ተጫዋቹ ማይክል ጆርዳን የመጣ ነው።
+nba|sport|e|NBA|ኤንቢኤ|It is the top basketball league in North America.|የሰሜን አሜሪካ ከፍተኛው የቅርጫት ኳስ ሊግ ነው።
+mcdonalds|other|e|McDonald's|ማክዶናልድስ|Its logo is called the Golden Arches.|አርማው ወርቃማ ቅስቶች ይባላል።
+starbucks|other|m|Starbucks|ስታርባክስ|The figure in its logo is a siren.|በአርማው ላይ ያለችው ሳይረን የተባለች ተረታዊ ፍጡር ናት።
+redbull|other|m|Red Bull|ሬድ ቡል|It is an energy drink company from Austria.|የኦስትሪያ የኃይል ሰጪ መጠጥ ኩባንያ ነው።
+shell|other|m|Shell|ሼል|It is a large oil and gas company.|ትልቅ የነዳጅና የጋዝ ኩባንያ ነው።
+ethiopianairlines|travel|e|Ethiopian Airlines|የኢትዮጵያ አየር መንገድ|It is one of Africa's largest airlines.|ከአፍሪካ ትላልቅ አየር መንገዶች አንዱ ነው።
+qatarairways|travel|m|Qatar Airways|የኳታር አየር መንገድ|Its logo shows an oryx.|አርማው ኦሪክስ የተባለ እንስሳ ያሳያል።
+turkishairlines|travel|m|Turkish Airlines|የቱርክ አየር መንገድ|Its home base is Istanbul.|ዋና ማዕከሉ ኢስታንቡል ነው።
+lufthansa|travel|m|Lufthansa|ሉፍታንዛ|Its logo shows a crane in flight.|አርማው የሚበር የክሬን ወፍ ያሳያል።
+airtel|travel|m|Airtel|ኤርቴል|It is an Indian telecom company.|የሕንድ የቴሌኮም ኩባንያ ነው።
+vodafone|travel|m|Vodafone|ቮዳፎን|It is a British telecom company.|የብሪታንያ የቴሌኮም ኩባንያ ነው።
+boeing|travel|m|Boeing|ቦይንግ|It is an American aircraft maker.|የአሜሪካ አውሮፕላን አምራች ነው።
+alibabadotcom|travel|h|Alibaba|አሊባባ|Jack Ma was one of its founders.|ጃክ ማ ከመሥራቾቹ አንዱ ነው።
+# Ethiopian brands: the picture is local-logos/<slug>.png, credited in local-logos/CREDITS.md
+ethiotelecom|local|e|Ethio telecom|ኢትዮ ቴሌኮም|It runs the telebirr mobile money service.|ቴሌብር የተባለውን የሞባይል ገንዘብ አገልግሎት ይሰጣል።
+electricpower|local|m|Ethiopian Electric Power|የኢትዮጵያ ኤሌክትሪክ ኃይል|It runs the Grand Ethiopian Renaissance Dam.|ታላቁን የኢትዮጵያ ሕዳሴ ግድብ ያስተዳድራል።
+greatethiopianrun|local|m|Great Ethiopian Run|ታላቁ ሩጫ በኢትዮጵያ|Haile Gebrselassie helped to start this race in 2001.|ኃይሌ ገብረሥላሴ በ2001 (እ.ኤ.አ.) ውድድሩን ከጀመሩት አንዱ ነው።
+ethiosat|local|m|Ethiosat|ኢትዮሳት|It carries Ethiopian television channels by satellite.|የኢትዮጵያ የቴሌቪዥን ጣቢያዎችን በሳተላይት ያስተላልፋል።
+addiswalta|local|h|Addis Walta|አዲስ ዋልታ|It is a media company in Addis Ababa.|በአዲስ አበባ የሚገኝ የመገናኛ ብዙኃን ድርጅት ነው።
+bankofabyssinia|bank|e|Bank of Abyssinia|አቢሲንያ ባንክ|Today's bank opened in 1996; an older bank had the same name in 1905.|የአሁኑ ባንክ በ1996 (እ.ኤ.አ.) ተከፈተ፤ በ1905 (እ.ኤ.አ.) በዚሁ ስም ሌላ ባንክ ነበር።
+dashenbank|bank|e|Dashen Bank|ዳሸን ባንክ|It is named after Ras Dashen, Ethiopia's highest mountain.|ስሙ የመጣው ከኢትዮጵያ ከፍተኛው ተራራ ከራስ ዳሸን ነው።
+bunnabank|bank|m|Bunna Bank|ቡና ባንክ|Its name means coffee.|ስሙ የመጣው ከቡና ነው።
+hibretbank|bank|m|Hibret Bank|ሕብረት ባንክ|Its English name used to be United Bank.|የእንግሊዝኛ ስሙ ቀድሞ ዩናይትድ ባንክ ነበር።
+nationalbank|bank|m|National Bank of Ethiopia|የኢትዮጵያ ብሔራዊ ባንክ|It is Ethiopia's central bank.|የኢትዮጵያ ማዕከላዊ ባንክ ነው።
+shabellebank|bank|h|Shabelle Bank|ሸበሌ ባንክ|It grew out of a microfinance institution in the Somali Region.|በሶማሌ ክልል ከነበረ የማይክሮ ፋይናንስ ተቋም ያደገ ነው።

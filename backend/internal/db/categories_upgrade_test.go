@@ -45,8 +45,9 @@ func TestFlexibleCategoriesMigrationUpgradesAnExistingBank(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got string
+	// Without 'logos', which a later migration adds itself.
 	if err := pool.QueryRow(ctx, `SELECT string_agg(id || ':' || icon || ':' || color || ':' || hidden || ':' || (shown_at IS NOT NULL), ' ' ORDER BY sort_order)
-		FROM categories`).Scan(&got); err != nil {
+		FROM categories WHERE id <> 'logos'`).Scan(&got); err != nil {
 		t.Fatal(err)
 	}
 	if want := "science:flask:cyan:false:true flags:earth:red:false:true other:star:slate:false:true"; got != want {
