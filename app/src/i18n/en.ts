@@ -19,9 +19,7 @@ export const en = {
 
   'welcome.title': 'How much do you really know?',
   'welcome.body': '10 quick questions a day. No sign-up needed.',
-  'welcome.cta': "Play today's challenge",
   'welcome.start': 'Start playing',
-  'welcome.skip': 'Look around first',
 
   'home.dailyTitle': 'Daily Challenge',
   'home.dailyCta': 'Play now',

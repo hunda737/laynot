@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Brand } from '@/components/Brand';
 import { CategoryTile } from '@/components/CategoryTile';
@@ -22,11 +22,8 @@ export default function Welcome() {
 
   const daily = useSections().daily;
 
-  const play = () => {
-    markOnboarded();
-    router.replace(daily ? '/daily/play' : '/home');
-  };
-  const skip = () => {
+  // Always Home: the Daily Challenge is timed and played once a day, so it starts only when the player taps it there.
+  const start = () => {
     markOnboarded();
     router.replace('/home');
   };
@@ -78,15 +75,8 @@ export default function Welcome() {
         </FadeInUp>
       </View>
 
-      <FadeInUp delay={680} style={{ gap: space.lg }}>
-        <Button label={t(daily ? 'welcome.cta' : 'welcome.start')} icon="play" onPress={play} />
-        {daily && (
-          <Pressable onPress={skip} hitSlop={10} accessibilityRole="button">
-            <Txt variant="small" tone="muted" center style={{ fontWeight: '700' }}>
-              {t('welcome.skip')}
-            </Txt>
-          </Pressable>
-        )}
+      <FadeInUp delay={680}>
+        <Button label={t('welcome.start')} icon="play" onPress={start} />
       </FadeInUp>
     </Screen>
   );

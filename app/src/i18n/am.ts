@@ -22,9 +22,7 @@ export const am: Record<StringKey, string> = {
 
   'welcome.title': 'በእርግጥ ምን ያህል ታውቃለህ?',
   'welcome.body': 'በቀን 10 ፈጣን ጥያቄዎች። መመዝገብ አያስፈልግም።',
-  'welcome.cta': 'የዛሬውን ፈተና ተጫወት',
   'welcome.start': 'መጫወት ጀምር',
-  'welcome.skip': 'መጀመሪያ ዙሪያውን ልይ',
 
   'home.dailyTitle': 'የዕለቱ ፈተና',
   'home.dailyCta': 'አሁን ተጫወት',
