@@ -31,12 +31,13 @@ type Handlers struct {
 	origins []string
 	pool    *pgxpool.Pool
 	bank    *question.Service
+	link    string // the event link, or "" when TG_BOT and TG_APP aren't set
 }
 
 // NewHandlers wires the routes. origins are the browser origins allowed to open the socket (the same list
-// as CORS; "*" allows any).
-func NewHandlers(hub *Hub, authenticate Authenticate, origins []string, pool *pgxpool.Pool, bank *question.Service) *Handlers {
-	return &Handlers{hub: hub, auth: authenticate, origins: origins, pool: pool, bank: bank}
+// as CORS; "*" allows any). link is the permanent link to the event room.
+func NewHandlers(hub *Hub, authenticate Authenticate, origins []string, pool *pgxpool.Pool, bank *question.Service, link string) *Handlers {
+	return &Handlers{hub: hub, auth: authenticate, origins: origins, pool: pool, bank: bank, link: link}
 }
 
 // Mount registers the routes. The socket authenticates itself with its first message, because a browser
@@ -50,6 +51,10 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor, require
 	user("GET /v1/rooms/options", h.options)
 	user("GET /v1/rooms/{code}", h.lookup)
 	mux.HandleFunc("GET /v1/rooms/{code}/live", h.live)
+	user("GET /v1/event-room", h.eventRoom)
+
+	editor("GET /v1/admin/event-room", h.adminEvent)
+	admin("PUT /v1/admin/event-room", h.putEvent)
 
 	editor("GET /v1/admin/live-rooms/settings", h.getSettings)
 	admin("PUT /v1/admin/live-rooms/settings", h.putSettings)
@@ -367,7 +372,7 @@ func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	id.Old = !client.Current(r.Context())
-	id.Device = join.Instance
+	id.Device, id.Roster = join.Instance, join.Roster
 	if !h.hub.Attach(code, id, conn, join.Compact) {
 		conn.Close()
 		<-writerDone
@@ -403,6 +408,9 @@ type joinMessage struct {
 	Name  string `json:"name"`
 	// Compact asks for short "answered" messages in place of a whole snapshot each time someone answers.
 	Compact bool `json:"compact"`
+	// Roster asks for "players" and "countdown" messages in place of a whole snapshot each time the player list
+	// or the countdown changes. Apps in use before it send compact alone and don't know those messages.
+	Roster bool `json:"roster"`
 	// Instance is a random id for this run of the app, so a phone isn't told that it replaced itself.
 	Instance string `json:"instance"`
 }

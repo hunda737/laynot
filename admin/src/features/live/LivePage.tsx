@@ -2,13 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { listRooms } from '@/api/rooms';
 import type { AdminRoom } from '@/api/types';
+import { useCurrentUser } from '@/auth/AuthProvider';
 import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
 import { DataTable } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
 import { DateTime } from '@/components/DateTime';
 import { EmptyState, ErrorBanner, Notice, PageHeader } from '@/components/feedback';
 import { notServedYet } from '@/lib/errors';
 import { personLabel } from '@/lib/format';
+import { EventPanel, useEventRoom } from './EventPanel';
 import { progressLabel, ROOM_PHASE } from './labels';
 import { LiveTabs } from './LiveTabs';
 import { RoomSettingsPanel } from './RoomSettingsPanel';
@@ -33,6 +36,9 @@ export function LivePage() {
     staleTime: 0,
   });
 
+  const me = useCurrentUser();
+  const { event, change } = useEventRoom();
+
   const columns: Column<AdminRoom>[] = [
     {
       key: 'code',
@@ -52,16 +58,32 @@ export function LivePage() {
         <span className="flex items-center gap-2">
           <Badge tone={ROOM_PHASE[r.phase].tone}>{ROOM_PHASE[r.phase].label}</Badge>
           {r.phase !== 'lobby' && r.phase !== 'final' && <span className="text-xs text-slate-500">{progressLabel(r)}</span>}
+          {event?.gameId === r.id && <Badge tone="indigo">Event room</Badge>}
         </span>
       ),
     },
     { key: 'created', header: 'Opened', cell: (r) => <DateTime value={r.createdAt} /> },
+    ...(event && me.role === 'admin'
+      ? [
+          {
+            key: 'event',
+            header: 'Event',
+            cell: (r: AdminRoom) =>
+              event.gameId === r.id || r.phase === 'final' ? null : (
+                <Button size="sm" loading={change.isPending && change.variables === r.id} disabled={change.isPending} onClick={() => change.mutate(r.id)}>
+                  Make event room
+                </Button>
+              ),
+          },
+        ]
+      : []),
   ];
 
   return (
     <div>
       <PageHeader title="Live rooms" subtitle="Rooms that are open now. This list refreshes every few seconds. Open one to see its players. Admins can close a room or remove a player." />
       <LiveTabs />
+      {event && <EventPanel event={event} rooms={list.data?.rooms} change={change} />}
       <RoomSettingsPanel />
 
       {list.isError && !list.data ? (

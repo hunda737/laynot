@@ -1,6 +1,7 @@
 import {
   ApiError,
   type ClientMessage,
+  type EventStatus,
   type RoomConnection,
   type RoomInfo,
   type RoomListener,
@@ -38,6 +39,15 @@ export const httpRooms: RoomsApi = {
         const reason = err.status === 404 ? 'not_found' : err.status === 410 ? 'closed' : err.code;
         return { ok: false, reason: reason as Extract<RoomLookup, { ok: false }>['reason'] };
       }
+      throw err;
+    }
+  },
+
+  async event() {
+    try {
+      return await request<EventStatus>('GET', '/v1/event-room');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return { on: false, room: null, canJoin: false }; // a server from before events
       throw err;
     }
   },

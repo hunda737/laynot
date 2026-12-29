@@ -289,16 +289,18 @@ interface AdminDuelDetail {
 
 ## 4. Live Room
 
-Real multiplayer: up to 50 players answer the same questions at the same time. **The server is the referee**: it issues the room code, picks the questions, runs the phase clock, scores every answer, hides other players' picks until the reveal, decides the ranks and pays. The phones only show what the server says, so a phone cannot cheat the clock or the score.
+Real multiplayer: up to 200 players answer the same questions at the same time. **The server is the referee**: it issues the room code, picks the questions, runs the phase clock, scores every answer, hides other players' picks until the reveal, decides the ranks and pays. The phones only show what the server says, so a phone cannot cheat the clock or the score.
 
 Transport is a **WebSocket** with small JSON messages, plus two REST calls to create and look up a room. (React Native has no native `EventSource`, and the app ships a native build as well as the web Mini App.) The app runs against an in-process fake that speaks exactly this protocol until `EXPO_PUBLIC_API_URL` is set; the fake's engine is `app/src/lib/live.ts` and its server is `app/src/services/api/local/roomServer.ts`, so they are the reference for the rules below.
 
 ### Rules the server must enforce
 
 - **Room code:** 4 digits, `1000`–`9999`, issued by the server and not in use by another open room. Codes are **reused** once a room has closed, so a code never identifies a game: every game also gets a unique `gameId`, which is what coins and stats are keyed on.
-- **Size:** at most **50** players, the host included, or fewer if the host chose a smaller room. Joining a full room is refused (`room_full`). The host needs **at least 2 players** to start (`need_players`).
+- **Size:** at most **200** players, the host included, or fewer if staff set a lower largest size (50 until they change it) or the host chose a smaller room. Joining a full room is refused (`room_full`). The host needs **at least 2 players** to start (`need_players`).
 - **Lobby:** the host creates the room and is its first player. Anyone with the code can join until the host starts. The host can **remove** a player (`kick`, lobby only). A removed player cannot rejoin that room (`kicked`).
 - **Start:** host only (`not_host`), from the lobby. The server freezes who is playing. After the start, a **new** player is refused (`room_started`); a player who was already in **resumes** (see Resume).
+- **Start countdown:** the host may set one in the lobby (`countdown {seconds}`, 10 to 600), change it by setting it again, or cancel it (`0`). It runs on the server's clock. At zero the game starts if 2 or more players are in the lobby; with fewer the countdown is cleared and the host is sent `need_players`. The host can still start by hand at any time.
+- **Event room:** staff may mark one open room as the current event room. `GET /v1/event-room` says which it is, and one permanent link (`?startapp=e_live`) always leads there. When the event room's game is over, or its host closed it, the **next room the same host opens** becomes the event room. A room that staff closed is not followed by another. The event stays on, with no room, until staff end it.
 - **Who opens a room:** admins only, unless a staff setting opens it to everyone. An admin also chooses the size (up to the setting's largest) and the topic: a named question pool or a category.
 - **Questions:** 7 unless an admin has set another number (3 to 20; `total` in the snapshot), chosen by the server when the room opens, easy to hard, from the room's topic (else the active pool), topped up with general questions when it is short, with a shuffled choice order per question. **Never today's Daily Challenge questions**, as in duels. The snapshot carries the question's bank id, its content and the display `order` (indexes into its choices); the first choice is the right one, so a pick of `0` is correct.
 - **Phase clock** (all on the server's clock):
@@ -323,6 +325,7 @@ Transport is a **WebSocket** with small JSON messages, plus two REST calls to cr
 | `POST /v1/rooms` | Optional body `{maxPlayers?, poolId?, category?}` (admins). `201 RoomInfo`. The caller is the host and the room is in the lobby. **403** `rooms_admin_only` / `forbidden`, **400** `max_players_invalid` / `topic_invalid`, **409** `not_enough_questions` |
 | `GET /v1/rooms/{code}` | `200 RoomInfo`. Does not join. Refusals: **404** `room_not_found`, **409** with code `full` or `started` (the caller is not in it), **410** `room_closed` |
 | `GET /v1/rooms/{code}/live` | WebSocket upgrade (see below) |
+| `GET /v1/event-room` | `200 {on: boolean, room: RoomInfo \| null, canJoin: boolean}`. `canJoin` is for the caller: someone already in a started event room may go back in, a finished game is never joinable. The app asks about every 3 s while a player waits, at slightly different times. **404** from an older server means no event |
 
 A caller who is **already in** a room that is full or started gets `200`, so a dropped player can reopen it.
 
@@ -332,15 +335,20 @@ A caller who is **already in** a room that is full or started gets `200`, so a d
 
 ```ts
 type ClientMessage =
-  | { type: 'join'; token?: string; name?: string; compact?: boolean; instance?: string }   // first message, and again after every reconnect
+  | { type: 'join'; token?: string; name?: string; compact?: boolean; roster?: boolean; instance?: string }   // first message, and again after every reconnect
   | { type: 'start' }                                  // host only
   | { type: 'answer'; index: number; pick: number; clientMs: number }
   | { type: 'kick'; playerId: string }                 // host only, lobby only
+  | { type: 'countdown'; seconds: number }              // host only, lobby only. 0 cancels
+  | { type: 'ping'; id: number }                        // answered with pong, to measure the connection
   | { type: 'leave' };
 
 type ServerMessage =
   | RoomSnapshot
   | { type: 'answered'; index: number; ids: string[] }   // only to a client that joined with compact
+  | { type: 'players'; set: Player[]; left: string[] }                          // only with roster
+  | { type: 'countdown'; startsAtServer: number | null; serverNow: number }     // only with roster
+  | { type: 'pong'; id: number; serverNow: number }                             // only after a ping
   | { type: 'error'; code: RoomErrorCode; message: string }
   | { type: 'closed'; reason: 'host_left' | 'admin' | 'expired' | 'replaced' }
   | { type: 'kicked'; by: 'host' | 'admin' };
@@ -368,6 +376,7 @@ interface RoomSnapshot {
   topic?: { poolId?: number; category?: string };     // the host's choice; poolId is sent to the host only
   startedAtServer: number;               // when this phase began, server clock, epoch ms
   endsAtServer: number | null;           // when it ends. null in the lobby and in `final`
+  startsAtServer: number | null;         // lobby countdown, server clock; null when none. Missing on an older server
   serverNow: number;                     // the server's clock when this snapshot was made
   players: { id: string; name: string; host: boolean; connected: boolean; answered: boolean }[];
   yours: ({ pick: number | null; points: number | null } | null)[];   // the receiver's answers so far; null = no answer
@@ -378,6 +387,10 @@ interface RoomSnapshot {
 ```
 
 **Snapshots are whole.** Send one at once to a player on `join` (including a resume) and after their own answer, and to everyone on each phase change and kick. Other players joining, leaving, dropping or answering are sent together at most 4 times a second. To a client that joined with `compact: true`, answers alone are sent as `answered`: mark those players as having answered question `index`, and ignore it if that isn't the current question. A message that fails (`error`) goes only to the sender.
+
+**Large rooms.** Sending the whole list for every arrival costs each phone about 1.7 MB in a room of 200. So a client that joined with `roster: true` is sent only what changed: `players`, where you first remove the ids in `left`, then replace or add those in `set` by `id` (new ones go last). Applying the same message twice does no harm. It still gets a whole snapshot on `join`, on each phase change and after its own answer. A client without `roster` gets whole snapshots as before.
+
+**New messages and older copies.** A client must ignore a message type it does not know. The presence of `startsAtServer` tells the app that the server understands `countdown` and `ping`; without it the app sends neither. `endsAtServer` stays `null` in the lobby, countdown or not, because older apps expect that.
 
 **Clock.** Phones do not use their own clock to decide what phase it is. Each snapshot carries `serverNow`; the app keeps `serverNow − localReceiveTime` for the last 8 snapshots and uses the **largest**, because delay can only make a sample smaller. It then counts down to `endsAtServer` on that clock, and sends `clientMs = serverClock − startedAtServer` with an answer.
 
@@ -393,6 +406,8 @@ interface RoomSnapshot {
 | `GET /v1/admin/rooms/{id}` | `AdminRoomDetail`. **404 `room_not_found`** once it has closed (the portal tells that apart from a server with no live rooms). `{id}` is the game id, not the code. Once started, `players` are highest score first |
 | `GET /v1/admin/room-history?page=` | `{games: RoomGame[], total, page}`: started games that have ended, the latest started first, 50 a page |
 | `GET /v1/admin/room-history/{id}` | `{game: RoomGame, players, questions}`, players highest score first. **404 `game_not_found`** |
+| `GET /v1/admin/event-room` | `{link: string, on: boolean, gameId: string \| null}`. `link` is empty until the server has `TG_BOT` and `TG_APP` |
+| `PUT /v1/admin/event-room` | **Admin only.** Body `{gameId}`: that open room becomes the event room; `null` ends the event. Same answer as GET. **404 `room_not_found`**, **409 `room_finished`** |
 | `POST /v1/admin/rooms/{id}/close` | **Admin only.** Body `{note}` (required). Closes the room for everyone (`closed`, `admin`). The game pays no coins. `204` |
 | `POST /v1/admin/rooms/{id}/players/{userId}/kick` | **Admin only.** Body `{note}` (required). Removes the player (`kicked`, `admin`) and bars them from the room. Works in any phase. Returns `AdminRoomDetail`. **404 `room_player_not_found`** |
 
@@ -425,7 +440,7 @@ The portal polls these (5 s for the list, 3 s for one room) rather than using th
 
 ### Error codes added
 
-`room_not_found` (404), `room_full` (409), `room_started` (409), `room_closed` (410), `kicked`, `not_host`, `need_players`, `bad_answer`, `already_answered`, `too_late` (socket `error` messages), `room_player_not_found` (404).
+`room_not_found` (404), `room_full` (409), `room_started` (409), `room_closed` (410), `kicked`, `not_host`, `need_players`, `bad_answer`, `already_answered`, `too_late` (socket `error` messages), `room_player_not_found` (404), `room_finished` (409).
 
 ### How the Go backend settles the open points
 
@@ -438,6 +453,7 @@ The portal polls these (5 s for the list, 3 s for one room) rather than using th
 - `clientMs` is clamped to within 3000 ms of the server's own measure and never above it. Points are `scoring.Points`, shared with duels.
 - Coins at the final: 5 per correct answer plus 25 to everyone tied for first, paid once per player (ledger kind `room`, request id `room:<gameId>:<userId>`). A failed payment is retried every tick. Closing by staff pays nothing.
 - Staff: `409 host_cannot_be_removed`, `400 note_invalid`; closes and kicks are written to `room_events`. A kicked player is barred from that game.
+- Whether an event is on is saved (setting `live_event_on`); its current room is not, since rooms aren't. After a restart, players on the event link wait until an admin marks a new room. Marking and ending are written to `room_events`.
 - Rooms are in memory: a server restart ends every game. Closed rooms are remembered for 10 minutes so a late joiner hears `closed`; a finished room closes 2 minutes after the final, an idle lobby after 30 minutes.
 
 ### On-phone fake only
@@ -445,7 +461,7 @@ The portal polls these (5 s for the list, 3 s for one room) rather than using th
 - Other players are **bots** (up to 7, joining over the first few seconds). Any unused code from `1000` up opens a **bot-hosted demo room** that starts on its own once the bots are in. A real server has neither.
 - Rooms live in memory and are gone when the app restarts, so resuming after a reload says the room was not found.
 - The fake's questions and bot answers are derived from the code and the date. A real server may choose freely.
-- The demo screen has "Drop the Live Room connection" (to see the reconnect banner and resume) and "Close my room as an admin".
+- The demo screen has "Drop the Live Room connection" (to see the reconnect banner and resume) and "Close my room as an admin". It can also turn on a demo event, whose bot host opens a new room a while after each game starts.
 
 ### Known limits
 

@@ -92,7 +92,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 	referral.NewHandlers(d.Referrals).Mount(mux, requireUser, requireEditor, requireAdmin)
 	social.NewHandlers(d.Social).Mount(mux, requireUser, requireEditor, requireAdmin)
 	duel.NewHandlers(d.Duels).Mount(mux, requireUser, requireEditor, requireAdmin)
-	room.NewHandlers(d.Rooms, d.authenticate, cfg.CORSOrigins, pool, d.Questions).Mount(mux, requireUser, requireEditor, requireAdmin)
+	room.NewHandlers(d.Rooms, d.authenticate, cfg.CORSOrigins, pool, d.Questions, cfg.EventLink()).Mount(mux, requireUser, requireEditor, requireAdmin)
 
 	broadcast.NewHandlers(d.Broadcast, cfg.BotAPISecret).Mount(mux, requireUser, requireAdmin)
 

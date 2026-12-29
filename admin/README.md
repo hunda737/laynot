@@ -96,8 +96,8 @@ After that, admins can change anyone's role on the **Users** page.
 | `/leagues/:id` | editor, admin | One league and its members. Admins remove members and close the league, each with a written reason |
 | `/duels` | editor, admin | Friend duels: search by player, filter by status. Served by the backend |
 | `/duels/:id` | editor, admin | One duel with both players' answers question by question. Admins can void it, with a written reason |
-| `/live` | editor, admin | Live Room monitor: the rooms open now (code, host, players, stage). Refreshes every 5 seconds, the only page that does |
-| `/live/:id` | editor, admin | One room and its players, refreshing every 3 seconds. Admins can close the room or remove a player, each with a written reason. Editors see it read-only |
+| `/live` | editor, admin | Live Room monitor: the rooms open now (code, host, players, stage). Refreshes every 5 seconds, the only page that does. Shows the permanent event link and its QR code (drawn in the browser, to copy or download); admins choose which open room it leads to and end the event |
+| `/live/:id` | editor, admin | One room and its players, refreshing every 3 seconds. Admins can close the room or remove a player, each with a written reason. Editors see it read-only. A list of more than 20 players has a search box |
 | `/users` | **admin** | Search, change roles, ban and unban |
 
 **Social screens.** The Referrals, Leagues, Duels and Live Room screens are written against the contract in [../docs/social-api-contract.md](../docs/social-api-contract.md) and the Go backend now serves all of them. Against an older server they show "isn't available on this server yet" in place of data. The tests use a fake of the contract; the backend's own tests cover the real endpoints. Live rooms are held in memory, so a server restart empties the monitor.

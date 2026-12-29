@@ -86,6 +86,14 @@ go test ./...
 
 Tests that need Postgres use `TEST_DATABASE_URL`. Each test creates and drops its own schema, and these tests are skipped when the variable is unset.
 
+**Load test.** A room of 200 over real WebSockets: a slow fill, then a full game with every answer sent at the same moment. It is behind a build tag, so `go test ./...` never runs it. It reports the time to each result, the data per player, dropped players and unpaid coins.
+
+```sh
+go test -tags load -run TestLoad -v ./internal/server                    # LOAD_PLAYERS=100 for a smaller room
+GOMAXPROCS=1 go test -tags load -run TestLoad -v ./internal/server       # one core, like a small server
+LOAD_APP=old go test -tags load -run TestLoad -v ./internal/server       # phones that get whole lists in the lobby
+```
+
 ## API
 
 Every endpoint takes and returns JSON. Errors look like `{"error": {"code": "...", "message": "..."}}`. Endpoints marked 🔒 need `Authorization: Bearer <accessToken>`.
@@ -358,7 +366,7 @@ Every step is in `duel_events` (`created`, `joined`, `played`, `claimed`, `voide
 
 ### Live rooms 🔒
 
-Up to 50 players answer the same questions at once: 7, or what an admin has set. An open room lives **in memory** (a `room.Hub`), so a restart ends every game. A started game is saved when it ends ([history](#live-room-history)), and staff actions are kept in `room_events`. A phase clock drives the game (15 s question, 3 s reveal, and the ranking once at the end), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
+Up to 200 players answer the same questions at once: 7, or what an admin has set. An open room lives **in memory** (a `room.Hub`), so a restart ends every game. A started game is saved when it ends ([history](#live-room-history)), and staff actions are kept in `room_events`. A phase clock drives the game (15 s question, 3 s reveal, and the ranking once at the end), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -372,14 +380,14 @@ Up to 50 players answer the same questions at once: 7, or what an admin has set.
 | Setting | Values | Default |
 | --- | --- | --- |
 | Who can create live rooms (`creators`) | `admins`, `everyone` | `admins` |
-| Largest room (`maxPlayers`) | 2 to the tested limit | the limit |
+| Largest room (`maxPlayers`) | 2 to 200, the tested limit | 50 |
 | Questions per game (`questions`) | 3 to 20 | 7 |
 
 `GET /v1/admin/live-rooms/settings` (editor or admin) and `PUT` (admin only) read and change them. A `PUT` without `questions` leaves that one as it is. Each room keeps the size and number of questions it was opened with. If rooms are opened to everyone, players get the default size and the active pool.
 
 Each question in a snapshot carries its `category`, `difficulty`, `text`, `choices` and `fact`, so the app can show one it was not built with. `topic` in the snapshot holds the host's choice; only the host is told which pool.
 
-Messages from the player: `start` (host, needs 2 players), `answer {index, pick, clientMs}`, `kick {playerId}` (host, lobby only), `leave`. A snapshot (`type: "state"`) is always whole, so a resumed connection is just a fresh one. Phase changes, the start, kicks, and your own join and answer are sent at once. Other people's joins, drops, lobby leaves and answers are sent together on the next tick, so at most 4 updates a second. A client that joins with `compact: true` gets `{type: "answered", index, ids}` for other people's answers in place of a snapshot. Errors go only to the sender: `not_host`, `need_players`, `bad_answer`, `already_answered`, `too_late`, `kicked`, `room_not_found`, `room_full`, `room_started`. The server says `closed {reason: host_left | admin | expired}` or `kicked {by: host | admin}` before hanging up.
+Messages from the player: `start` (host, needs 2 players), `countdown {seconds}` (host, lobby only; 10 to 600, `0` cancels), `ping {id}` (answered with `pong`), `answer {index, pick, clientMs}`, `kick {playerId}` (host, lobby only), `leave`. A snapshot (`type: "state"`) is always whole, so a resumed connection is just a fresh one. Phase changes, the start, kicks, and your own join and answer are sent at once. Other people's joins, drops, lobby leaves and answers are sent together on the next tick, so at most 4 updates a second. A client that joins with `compact: true` gets `{type: "answered", index, ids}` for other people's answers in place of a snapshot. One that joins with `roster: true` gets `{type: "players", set, left}` with only who changed, and `{type: "countdown", startsAtServer, serverNow}`, in place of a snapshot. Errors go only to the sender: `not_host`, `need_players`, `bad_answer`, `already_answered`, `too_late`, `kicked`, `room_not_found`, `room_full`, `room_started`. The server says `closed {reason: host_left | admin | expired}` or `kicked {by: host | admin}` before hanging up.
 
 - **Players are named by their referral code**, never their user id; a name is the player's display name, or the one sent in `join`, or "Player".
 - **Scoring uses the server's clock.** `clientMs` is only believed within 3 s of what the server measured, and never as slower than the server saw. When someone hasn't answered at 15 s, the question waits up to 2 s for an answer tapped in time, and reveals nothing until then. A right answer is worth 100 + `round(50 * (15000 - ms) / 15000)`, the same as duels (`internal/scoring`).
@@ -387,6 +395,10 @@ Messages from the player: `start` (host, needs 2 players), `answer {index, pick,
 - A question ends early once every connected player has answered; a dropped player holds it open until time runs out. Players who left don't count and aren't paid.
 - **Coins at the final:** 5 per correct answer, plus 25 for first place (a tie pays everyone). Paid once per player through the wallet (ledger kind `room`, request id `room:<gameId>:<userId>`). A failed payment is retried on the next tick, so it is paid late, not lost.
 - A lobby with no activity for 30 minutes closes; a finished room closes 2 minutes after the final. When the host leaves a lobby the room closes; if everyone leaves a started game it closes; a guest leaving mid-game just stops counting.
+
+**Start countdown.** The host sets, changes or cancels it in the lobby. It is on the server's clock (`startsAtServer`). At zero the game starts with 2 or more players; otherwise it is cleared and the host is told `need_players`.
+
+**Event room.** One room can be the current event room, and one permanent link always opens it. `GET /v1/event-room` returns `{on, room, canJoin}` to a player. When its game is over, or its host closed it, the next room that host opens takes its place; a room staff closed is not followed. "Event on" is saved in the setting `live_event_on`; the room itself is lost in a restart, like every room, so an admin marks the next one. The link is built from `TG_BOT` and `TG_APP` (the bot's username and the Mini App's short name; both or neither).
 
 Staff (editor reads, admin changes, served from the hub):
 
@@ -396,11 +408,11 @@ Staff (editor reads, admin changes, served from the hub):
 | GET | `/v1/admin/rooms/{id}` | `{room, players}` (`id` is the game id). Once started, `players` are highest score first; in the lobby, in join order. `404 room_not_found` once it has closed |
 | POST | `/v1/admin/rooms/{id}/close` | Admin only. `{note}` required (`400 note_invalid`). `204`. Players are told `closed: admin`; **nothing is paid** |
 | POST | `/v1/admin/rooms/{id}/players/{userId}/kick` | Admin only. `{note}` required. Returns the room. `404 room_player_not_found`, `409 host_cannot_be_removed`. The player is barred from rejoining |
-
+| GET, PUT | `/v1/admin/event-room` | `{link, on, gameId}`. `PUT {gameId}` is admin only and marks an open room (`404 room_not_found`, `409 room_finished`); `null` ends the event |
 | GET | `/v1/admin/room-history?page=` | `{games, total, page}`: ended games, the latest started first, 50 a page |
 | GET | `/v1/admin/room-history/{id}` | `{game, players, questions}`; players highest score first. `404 game_not_found` |
 
-Staff closes and kicks are kept in `room_events`.
+Staff closes and kicks, and marking or ending an event, are kept in `room_events`.
 
 ##### Live room history
 

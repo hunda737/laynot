@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS users (
   best_streak INTEGER NOT NULL DEFAULT 0,
   last_reminder_day TEXT,
   nudges INTEGER NOT NULL DEFAULT 0,    -- comeback messages sent since the last play
-  phone_ok INTEGER NOT NULL DEFAULT 0   -- the Go API has their phone number
+  phone_ok INTEGER NOT NULL DEFAULT 0,  -- the Go API has their phone number
+  event_at INTEGER                      -- when they came by the live event link, until they get its button
 );
 CREATE TABLE IF NOT EXISTS scores (
   user_id INTEGER NOT NULL, day TEXT NOT NULL, score INTEGER NOT NULL, correct INTEGER NOT NULL,
@@ -55,10 +56,10 @@ export class Db {
     this.sql = new DatabaseSync(file);
     if (file !== ':memory:') this.sql.exec('PRAGMA journal_mode = WAL');
     this.sql.exec(SCHEMA);
-    // A database from before phone_ok existed.
-    if (!this.sql.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'phone_ok')) {
-      this.sql.exec('ALTER TABLE users ADD COLUMN phone_ok INTEGER NOT NULL DEFAULT 0');
-    }
+    // A database from before these columns existed.
+    const columns = new Set(this.sql.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+    if (!columns.has('phone_ok')) this.sql.exec('ALTER TABLE users ADD COLUMN phone_ok INTEGER NOT NULL DEFAULT 0');
+    if (!columns.has('event_at')) this.sql.exec('ALTER TABLE users ADD COLUMN event_at INTEGER');
   }
 
   close() {
@@ -148,6 +149,10 @@ export class Db {
   }
   setPhoneOk(id) {
     this.sql.prepare('UPDATE users SET phone_ok = 1 WHERE id = ?').run(id);
+  }
+  /** They came by the live event link at `at`; null once they have its button. */
+  setEventAt(id, at) {
+    this.sql.prepare('UPDATE users SET event_at = ? WHERE id = ?').run(at, id);
   }
   /** Players in the chat whose phone number we don't know about. */
   withoutPhone() {

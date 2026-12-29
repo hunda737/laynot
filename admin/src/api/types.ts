@@ -738,6 +738,15 @@ export interface RoomGameList {
   page: number;
 }
 
+/** The live event: one link that always opens its current room. */
+export interface LiveEvent {
+  /** Empty until the server knows the bot's and the app's names. */
+  link: string;
+  on: boolean;
+  /** The current room's game id. Null when no event is on, or its room has closed. */
+  gameId: string | null;
+}
+
 // --- Broadcasts -------------------------------------------------------------------------------
 
 export type BroadcastAudience = 'all' | 'en' | 'am';

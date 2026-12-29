@@ -1,5 +1,8 @@
 import { t } from './messages.js';
 
+/** What the live event link carries. Printed on QR codes, and the same word in the app: never change it. */
+export const EVENT_START = 'e_live';
+
 /**
  * Sends messages to players and keeps the player list honest: someone who has blocked
  * the bot (Telegram answers 403) is marked, and skipped from then on.
@@ -7,6 +10,16 @@ import { t } from './messages.js';
 export function createNotifier({ sender, db, cfg }) {
   /** An inline button that opens the Mini App. Only works in a private chat. */
   const playMarkup = (lang) => ({ inline_keyboard: [[{ text: t(lang, 'playButton'), web_app: { url: cfg.webUrl } }]] });
+
+  /**
+   * Opens the Mini App on the live event. A web_app button can't carry Telegram's start_param,
+   * so the app reads this one from the page address.
+   */
+  const eventMarkup = (lang) => {
+    const url = new URL(cfg.webUrl);
+    url.searchParams.set('startapp', EVENT_START);
+    return { inline_keyboard: [[{ text: t(lang, 'eventButton'), web_app: { url: url.href } }]] };
+  };
 
   /** The big button under the message box that sends the player's own number to this chat. */
   const shareMarkup = (lang) => ({
@@ -53,5 +66,5 @@ export function createNotifier({ sender, db, cfg }) {
     }
   }
 
-  return { toUser, deliver, playMarkup, shareMarkup, linkMarkup, locked };
+  return { toUser, deliver, playMarkup, eventMarkup, shareMarkup, linkMarkup, locked };
 }

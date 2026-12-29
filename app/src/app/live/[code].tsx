@@ -4,6 +4,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ConnectionSign } from '@/components/lobby/ConnectionSign';
+import { NextGame } from '@/components/lobby/NextGame';
+import { StartCountdown } from '@/components/lobby/StartCountdown';
+import { HowToPlay, PracticeQuestion } from '@/components/lobby/Waiting';
 import { Confetti, FadeInUp, Pop, PopIn, useCountUp } from '@/components/motion';
 import { QuestionPicture } from '@/components/QuestionPicture';
 import { ProgressDots, QuestionView, RevealPanel, TimerBar } from '@/components/quiz';
@@ -15,6 +19,7 @@ import { useRoom, type RoomHandle } from '@/hooks/useRoom';
 import { useRoomOptions } from '@/hooks/useRoomOptions';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
+import { lobbyPlayers, topRows, TOP_SHOWN } from '@/lib/lobby';
 import { myMarks, myStanding, type GoneReason } from '@/lib/roomClient';
 import { getApi, useIsLive, type RoomPlayerView, type RoomStandingRow, type RoomTopic } from '@/services/api';
 import { haptic } from '@/services/haptics';
@@ -99,7 +104,13 @@ function Game({ code }: { code: string }) {
     ) : null;
 
   // ---------- The room is gone ----------
-  if (room.gone) return <Gone reason={room.gone} onPlayHere={room.playHere} />;
+  // The next game may be this very room, once someone has left it: then only the connection starts over.
+  const joinNext = (next: string) => {
+    if (next === code) return room.playHere();
+    room.leave();
+    router.replace({ pathname: '/live/[code]', params: { code: next } });
+  };
+  if (room.gone) return <Gone reason={room.gone} onPlayHere={room.playHere} onJoin={joinNext} />;
 
   // ---------- Connecting ----------
   if (!s) {
@@ -148,9 +159,10 @@ function Game({ code }: { code: string }) {
             {t('live.lobby')}
           </Txt>
           <Pop trigger={s.players.length}>
-            <Badge icon="people" label={`${t('live.players', { n: s.players.length })} / ${s.maxPlayers}`} bg={modeColors.live} fg={colors.onAccent} />
+            <Badge icon="people" label={t('live.joined', { n: s.players.length, max: s.maxPlayers })} bg={modeColors.live} fg={colors.onAccent} />
           </Pop>
         </FadeInUp>
+        {room.canCountDown && <StartCountdown startsIn={room.startsIn} isHost={room.isHost} onSet={room.countdown} />}
         {room.isHost ? (
           <>
             <Button
@@ -162,30 +174,26 @@ function Game({ code }: { code: string }) {
                 room.start();
               }}
             />
-            {!enough && (
+            {!enough && !room.notice && (
               <Txt variant="small" tone="muted" center>
                 {t('live.needPlayers')}
               </Txt>
             )}
           </>
-        ) : (
+        ) : room.startsIn !== null ? null : (
           <Txt tone="muted" center>
             {t('live.waitingHost', { name: host?.name ?? '' })}
           </Txt>
         )}
         <Notice room={room} />
-        <View style={styles.grid}>
-          {/* Keyed by player, so only someone who just joined pops in. */}
-          {s.players.map((p) => (
-            <PopIn key={p.id}>
-              <PlayerChip
-                player={p}
-                you={p.id === s.you}
-                onKick={room.isHost && !p.host ? () => setDialog({ kind: 'kick', id: p.id, name: p.name }) : undefined}
-              />
-            </PopIn>
-          ))}
-        </View>
+        <ConnectionSign quality={room.status === 'live' ? room.quality : null} />
+        <PracticeQuestion />
+        <HowToPlay />
+        <LobbyList
+          players={s.players}
+          you={s.you}
+          onKick={room.isHost ? (p) => setDialog({ kind: 'kick', id: p.id, name: p.name }) : undefined}
+        />
         {!live && (
           <Txt variant="small" tone="muted" center>
             {t('live.demoNote')}
@@ -223,6 +231,8 @@ function Game({ code }: { code: string }) {
             </HeroCard>
           </PopIn>
         )}
+        {/* The host is the one who opens the next room. */}
+        {!room.isHost && <NextGame onJoin={joinNext} holdMs={RESULT_HOLD_MS} />}
         <StandingsList rows={rows} you={s.you} />
         <FadeInUp delay={300} style={{ gap: space.md }}>
           <PlayAgain onBefore={room.leave} maxPlayers={s.maxPlayers} topic={s.topic} />
@@ -368,6 +378,11 @@ function Game({ code }: { code: string }) {
   );
 }
 
+/** A result stays up at least this long before a waiting player is taken to the next game. */
+const RESULT_HOLD_MS = 10_000;
+/** After these the player may want the event's next game. Not after being removed, or while playing on another phone. */
+const NEXT_AFTER: GoneReason[] = ['not_found', 'full', 'started', 'host_left', 'admin', 'expired'];
+
 /** Faces shown while a question is answered. */
 const MAX_FACES = 18;
 
@@ -397,7 +412,7 @@ function Notice({ room }: { room: RoomHandle }) {
 }
 
 /** Why you can't be in this room, with a way out. */
-function Gone({ reason, onPlayHere }: { reason: GoneReason; onPlayHere: () => void }) {
+function Gone({ reason, onPlayHere, onJoin }: { reason: GoneReason; onPlayHere: () => void; onJoin: (code: string) => void }) {
   const { colors } = useTheme();
   const { t } = useT();
   return (
@@ -414,6 +429,7 @@ function Gone({ reason, onPlayHere }: { reason: GoneReason; onPlayHere: () => vo
           </Txt>
         </Card>
       </PopIn>
+      {NEXT_AFTER.includes(reason) && <NextGame onJoin={onJoin} />}
       {reason === 'replaced' && <Button label={t('live.playHere')} icon="play" onPress={onPlayHere} />}
       <Button label={t('live.back')} kind={reason === 'replaced' ? 'secondary' : undefined} onPress={() => router.dismissTo('/live')} />
     </Screen>
@@ -455,6 +471,33 @@ function PlayAgain({ onBefore, maxPlayers, topic }: { onBefore: () => void; maxP
   );
 }
 
+/** Who is in the lobby. A big room shows the first few and a count; the host can open the rest, to remove someone. */
+function LobbyList({ players, you, onKick }: { players: RoomPlayerView[]; you: string; onKick?: (p: RoomPlayerView) => void }) {
+  const { t } = useT();
+  const [all, setAll] = useState(false);
+  const { shown, hidden } = lobbyPlayers(players, you, all ? players.length : undefined);
+  return (
+    <View style={{ gap: space.md }}>
+      <View style={styles.grid}>
+        {/* Keyed by player, so only someone who just joined pops in. */}
+        {shown.map((p) => (
+          <PopIn key={p.id}>
+            <PlayerChip player={p} you={p.id === you} onKick={onKick && !p.host ? () => onKick(p) : undefined} />
+          </PopIn>
+        ))}
+        {hidden > 0 && (
+          <Txt variant="bodyStrong" tone="muted" style={{ alignSelf: 'center' }}>
+            {t('live.more', { n: hidden })}
+          </Txt>
+        )}
+      </View>
+      {onKick && (hidden > 0 || all) && (
+        <Button small kind="secondary" label={all ? t('live.showFewer') : t('live.showAll', { n: players.length })} onPress={() => setAll(!all)} />
+      )}
+    </View>
+  );
+}
+
 function PlayerChip({ player, you, onKick }: { player: RoomPlayerView; you?: boolean; onKick?: () => void }) {
   const { colors } = useTheme();
   const { t } = useT();
@@ -485,35 +528,53 @@ function PlayerChip({ player, you, onKick }: { player: RoomPlayerView; you?: boo
   );
 }
 
+/** The top of the ranking. Someone further down sees their own row under it. */
 function StandingsList({ rows, you }: { rows: RoomStandingRow[]; you: string }) {
-  const { colors } = useTheme();
+  const { t } = useT();
+  const { top, mine } = topRows(rows, you);
   return (
     <View style={{ gap: space.sm }}>
-      {rows.map((r, index) => {
-        const isYou = r.id === you;
-        const medal = r.rank <= medals.length ? medals[r.rank - 1] : undefined;
-        return (
-          <FadeInUp
-            key={r.id}
-            index={Math.min(index, 10)}
-            style={[styles.row, { backgroundColor: isYou ? colors.primarySoft : colors.surface, borderColor: isYou ? colors.primary : colors.border }]}
-          >
-            <View style={[styles.rank, medal ? { backgroundColor: medal } : null]}>
-              <Txt variant="small" style={[styles.rankText, { color: medal ? fixed.ink : colors.text }]}>
-                {r.rank}
-              </Txt>
-            </View>
-            <Avatar name={r.name} color={isYou ? colors.primaryStrong : undefined} />
-            <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
-              {r.name}
-            </Txt>
-            <Txt variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>
-              {r.score}
-            </Txt>
-          </FadeInUp>
-        );
-      })}
+      {rows.length > TOP_SHOWN && (
+        <Txt variant="small" tone="muted">
+          {t('live.top', { n: TOP_SHOWN, total: rows.length })}
+        </Txt>
+      )}
+      {top.map((r, index) => (
+        <StandingRow key={r.id} row={r} index={index} isYou={r.id === you} />
+      ))}
+      {mine && (
+        <>
+          <Txt tone="muted" center>
+            ···
+          </Txt>
+          <StandingRow row={mine} index={top.length} isYou />
+        </>
+      )}
     </View>
+  );
+}
+
+function StandingRow({ row: r, index, isYou }: { row: RoomStandingRow; index: number; isYou: boolean }) {
+  const { colors } = useTheme();
+  const medal = r.rank <= medals.length ? medals[r.rank - 1] : undefined;
+  return (
+    <FadeInUp
+      index={index}
+      style={[styles.row, { backgroundColor: isYou ? colors.primarySoft : colors.surface, borderColor: isYou ? colors.primary : colors.border }]}
+    >
+      <View style={[styles.rank, medal ? { backgroundColor: medal } : null]}>
+        <Txt variant="small" style={[styles.rankText, { color: medal ? fixed.ink : colors.text }]}>
+          {r.rank}
+        </Txt>
+      </View>
+      <Avatar name={r.name} color={isYou ? colors.primaryStrong : undefined} />
+      <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
+        {r.name}
+      </Txt>
+      <Txt variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>
+        {r.score}
+      </Txt>
+    </FadeInUp>
   );
 }
 

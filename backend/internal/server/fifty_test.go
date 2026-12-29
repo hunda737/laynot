@@ -16,7 +16,7 @@ func TestFiftyPlayersBehindOneAddress(t *testing.T) {
 	e.seed()
 	host := e.admin(9000)
 	tokens := []string{host.tok()}
-	for i := int64(1); i < room.MaxPlayers; i++ {
+	for i := int64(1); i < room.DefaultMaxPlayers; i++ {
 		tokens = append(tokens, e.telegramLogin(9000+i, "Guest").AccessToken)
 	}
 	cfg := *e.cfg
@@ -56,7 +56,7 @@ func TestFiftyPlayersBehindOneAddress(t *testing.T) {
 		return
 	}
 	players := func(m map[string]any) int { p, _ := m["players"].([]any); return len(p) }
-	sockets[0].state("a full lobby", func(m map[string]any) bool { return players(m) == room.MaxPlayers })
+	sockets[0].state("a full lobby", func(m map[string]any) bool { return players(m) == room.DefaultMaxPlayers })
 	sockets[0].send(map[string]any{"type": "start"})
 	for i, s := range sockets {
 		s.state("the first question", phaseIs("question", 0))

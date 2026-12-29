@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { rewardKey } from '@/lib/economy';
-import { clockOffset, initialRoomState, myStanding, remainingMs, type GoneReason, type RoomState } from '@/lib/roomClient';
+import type { Quality } from '@/lib/connection';
+import { clockOffset, initialRoomState, myStanding, remainingMs, startsInMs, type GoneReason, type RoomState } from '@/lib/roomClient';
 import { openRoomSession, type PendingAnswer, type RoomLink, type RoomSession } from '@/lib/roomSession';
 import { getApi, isLive, type ClientMessage, type RoomSnapshot } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
@@ -12,7 +13,7 @@ export type RoomStatus = RoomLink | 'gone';
 
 /** Tells this run of the app apart from the same account on another phone. */
 const INSTANCE = Math.random().toString(36).slice(2);
-const JOIN: ClientMessage = { type: 'join', compact: true, instance: INSTANCE };
+const JOIN: ClientMessage = { type: 'join', compact: true, roster: true, instance: INSTANCE };
 
 /** Games already recorded in this session, so a remount or a resume cannot record one twice. */
 const recorded = new Set<string>();
@@ -44,9 +45,17 @@ export interface RoomHandle {
   /** Milliseconds left in the current phase on the server's clock. */
   remaining: number;
   isHost: boolean;
+  /** Milliseconds until the countdown starts the game, on the server's clock. Null when the host has set none. */
+  startsIn: number | null;
+  /** The server knows start countdowns. An older one doesn't. */
+  canCountDown: boolean;
+  /** Measured in the lobby. Null until the first answer. */
+  quality: Quality | null;
   /** Your pick for the current question, kept and sent again after a drop until the server confirms it. */
   pendingPick: number | null;
   start(): void;
+  /** Host only: start by itself in this many seconds. 0 cancels. */
+  countdown(seconds: number): void;
   answer(pick: number): void;
   kick(playerId: string): void;
   /** Tell the server you are leaving, then disconnect. Do this before navigating away. */
@@ -65,6 +74,7 @@ export function useRoom(code: string): RoomHandle {
   const [room, setRoom] = useState<RoomState>(initialRoomState);
   const [link, setLink] = useState<RoomLink>('connecting');
   const [pending, setPending] = useState<PendingAnswer | null>(null);
+  const [quality, setQuality] = useState<Quality | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const session = useRef<RoomSession | null>(null);
 
@@ -80,6 +90,7 @@ export function useRoom(code: string): RoomHandle {
       onRoom: setRoom,
       onLink: setLink,
       onPending: setPending,
+      onQuality: setQuality,
       // Any signed-in call renews an expired access token. This one costs the server least.
       onUnauthorized: () => void getApi().rooms.lookup(code).catch(() => undefined),
     });
@@ -106,7 +117,11 @@ export function useRoom(code: string): RoomHandle {
     serverNow,
     remaining: snapshot ? remainingMs(snapshot, serverNow) : 0,
     isHost: !!snapshot && snapshot.hostId === snapshot.you,
+    startsIn: snapshot ? startsInMs(snapshot, serverNow) : null,
+    canCountDown: snapshot?.startsAtServer !== undefined,
+    quality,
     pendingPick,
+    countdown: useCallback((seconds: number) => session.current?.send({ type: 'countdown', seconds }), []),
     start: useCallback(() => session.current?.send({ type: 'start' }), []),
     answer: useCallback((pick: number) => session.current?.answer(pick), []),
     kick: useCallback((playerId: string) => session.current?.send({ type: 'kick', playerId }), []),

@@ -1,4 +1,5 @@
 import type { ClientMessage, RoomConnection, RoomListener, ServerMessage } from '@/services/api/contracts';
+import { addTrip, PING_EVERY_MS, PING_LOST_MS, qualityOf, type Quality } from './connection';
 import { LIVE_TIME_MS } from './live';
 import { clockOffset, initialRoomState, JOIN_TIMEOUT_MS, OFFLINE_AFTER, reconnectDelay, reduceRoom, type RoomState } from './roomClient';
 
@@ -20,6 +21,8 @@ export interface RoomSessionOptions {
   onRoom(room: RoomState): void;
   onLink(link: RoomLink): void;
   onPending(pending: PendingAnswer | null): void;
+  /** How good the connection is, measured in the lobby. Null before the first answer. */
+  onQuality?(quality: Quality | null): void;
   /** The server turned the access token down. Get a new one before the next try. */
   onUnauthorized?(): void;
 }
@@ -50,6 +53,29 @@ export function openRoomSession(opts: RoomSessionOptions): RoomSession {
   let timer: ReturnType<typeof setTimeout> | null = null; // the next try, or the limit on this one
   let over = false; // the room is gone, the player left, or the screen closed: never reconnect
 
+  // In the lobby the app pings, to warn about a weak connection while there is time to change it.
+  let trips: number[] = [];
+  let ping = { id: 0, sentAt: 0, waiting: false };
+  let pingTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const setTrip = (ms: number) => {
+    trips = addTrip(trips, ms);
+    opts.onQuality?.(qualityOf(trips));
+  };
+  const stopPings = () => {
+    if (pingTimer) clearTimeout(pingTimer);
+    pingTimer = null;
+    ping.waiting = false;
+  };
+  const sendPing = () => {
+    ping = { id: ping.id + 1, sentAt: Date.now(), waiting: true };
+    conn?.send({ type: 'ping', id: ping.id });
+    pingTimer = setTimeout(() => {
+      if (ping.waiting) setTrip(Infinity);
+      ping.waiting = false;
+      pingTimer = setTimeout(sendPing, PING_EVERY_MS - PING_LOST_MS);
+    }, PING_LOST_MS);
+  };
   const setRoom = (next: RoomState) => {
     room = next;
     opts.onRoom(room);
@@ -68,6 +94,7 @@ export function openRoomSession(opts: RoomSessionOptions): RoomSession {
     generation++;
     joined = false;
     clearTimer();
+    stopPings();
     conn?.close();
     conn = null;
   };
@@ -76,6 +103,7 @@ export function openRoomSession(opts: RoomSessionOptions): RoomSession {
   };
 
   const failed = () => {
+    if (room.snapshot?.phase === 'lobby') setTrip(Infinity);
     hangUp();
     opts.onLink(attempt < OFFLINE_AFTER ? 'reconnecting' : 'offline');
     timer = setTimeout(open, reconnectDelay(attempt++));
@@ -90,13 +118,20 @@ export function openRoomSession(opts: RoomSessionOptions): RoomSession {
       // A closed room, a kick or a refusal ends the visit; the reducer records why.
       over = true;
       clearTimer();
+      stopPings();
       setPending(null);
     } else if (m.type === 'error' && pending && ['already_answered', 'too_late', 'bad_answer'].includes(m.code)) {
       setPending(null);
       if (m.code === 'already_answered') return; // An earlier copy got through. Nothing went wrong.
     }
+    if (m.type === 'pong' && ping.waiting && m.id === ping.id) {
+      ping.waiting = false; // the next one goes out on the timer already running
+      setTrip(Date.now() - ping.sentAt);
+    }
     setRoom(reduceRoom(room, m, Date.now()));
     if (m.type !== 'state') return;
+    if (m.phase !== 'lobby') stopPings();
+    else if (!pingTimer && m.startsAtServer !== undefined) sendPing(); // an older server would call a ping an error
 
     if (pending && (m.gameId !== pending.gameId || m.phase !== 'question' || m.index !== pending.index || m.yours[m.index])) setPending(null);
     if (joined) return;

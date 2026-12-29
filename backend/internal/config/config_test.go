@@ -10,7 +10,7 @@ func setEnv(t *testing.T, over map[string]string) {
 	env := map[string]string{
 		"ENV": "", "PORT": "", "DATABASE_URL": "postgres://x", "JWT_SECRET": strings.Repeat("s", 32), "BOT_TOKEN": "1:x",
 		"BOT_API_SECRET": "", "ADMIN_TELEGRAM_IDS": "", "ADMIN_PHONES": "", "CORS_ORIGINS": "", "TRUST_PROXY": "",
-		"RATE_LIMIT_RPS": "", "DAILY_TZ": "", "LOGIN_CODES": "", "STAFF_ALERTS": "", "SMS_PROVIDER": "", "TELEGRAM_API": "",
+		"RATE_LIMIT_RPS": "", "DAILY_TZ": "", "LOGIN_CODES": "", "STAFF_ALERTS": "", "SMS_PROVIDER": "", "TELEGRAM_API": "", "TG_BOT": "", "TG_APP": "",
 	}
 	for k, v := range over {
 		env[k] = v
@@ -80,5 +80,29 @@ func TestStaffAlerts(t *testing.T) {
 				t.Fatalf("got %+v, %v", cfg, err)
 			}
 		})
+	}
+}
+
+func TestEventLink(t *testing.T) {
+	cases := []struct {
+		bot, app, want string
+		ok             bool
+	}{
+		{"", "", "", true},
+		{"some_bot", "play", "https://t.me/some_bot/play?startapp=e_live", true},
+		{"@some_bot", "play", "https://t.me/some_bot/play?startapp=e_live", true},
+		{"some_bot", "", "", false},
+		{"", "play", "", false},
+		{"some_bot", "play?x=1", "", false},
+	}
+	for _, c := range cases {
+		setEnv(t, map[string]string{"TG_BOT": c.bot, "TG_APP": c.app})
+		cfg, err := Load()
+		if (err == nil) != c.ok {
+			t.Fatalf("%q %q: %v", c.bot, c.app, err)
+		}
+		if c.ok && cfg.EventLink() != c.want {
+			t.Fatalf("%q %q: %s", c.bot, c.app, cfg.EventLink())
+		}
 	}
 }

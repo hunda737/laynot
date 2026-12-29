@@ -1,9 +1,10 @@
 import { normalizeLinkCode } from './codes';
 import { parseReferralCode } from './referral';
-import { decodeStartParam, type StartKind, type StartTarget } from './startParam';
+import { decodeStartParam, EVENT_TARGET, type StartKind, type StartTarget } from './startParam';
 
 /** The invite a screen was opened with, from its raw link parameter. Null when there is none or it is broken. */
 export function inviteTarget(kind: StartKind, raw: string | undefined): StartTarget | null {
+  if (kind === 'event') return EVENT_TARGET;
   if (!raw) return null;
   if (kind === 'room') return /^\d{4}$/.test(raw) ? { kind, code: raw } : null;
   const code = kind === 'referral' || kind === 'friend' ? parseReferralCode(raw) : normalizeLinkCode(raw);

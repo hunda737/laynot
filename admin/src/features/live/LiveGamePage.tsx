@@ -10,6 +10,7 @@ import { EmptyState, ErrorBanner, PageHeader, Skeleton } from '@/components/feed
 import { isApiError, notServedYet } from '@/lib/errors';
 import { personLabel } from '@/lib/format';
 import { GAME_END } from './labels';
+import { PlayersTable } from './PlayersTable';
 
 const playerColumns: Column<RoomGamePlayer>[] = [
   { key: 'rank', header: 'Rank', cell: (p) => p.rank ?? '–', className: 'tabular-nums' },
@@ -96,7 +97,7 @@ export function LiveGamePage() {
       </dl>
 
       <h2 className="mb-2 text-sm font-semibold text-slate-900">Players</h2>
-      <DataTable caption="Players" columns={playerColumns} rows={players} rowKey={(p) => p.userId} />
+      <PlayersTable columns={playerColumns} players={players} />
       {game.ended !== 'finished' && <p className="mt-2 text-xs text-slate-500">The game didn't finish, so nobody got coins for it.</p>}
 
       <h2 className="mb-2 mt-6 text-sm font-semibold text-slate-900">Questions</h2>

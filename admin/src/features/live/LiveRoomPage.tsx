@@ -6,7 +6,6 @@ import type { AdminRoomDetail, AdminRoomPlayer } from '@/api/types';
 import { useCurrentUser } from '@/auth/AuthProvider';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
-import { DataTable } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
 import { DateTime } from '@/components/DateTime';
 import { EmptyState, ErrorBanner, PageHeader, Skeleton } from '@/components/feedback';
@@ -16,6 +15,7 @@ import { friendlyMessage, isApiError, notServedYet } from '@/lib/errors';
 import { personLabel } from '@/lib/format';
 import { pollWhileWorking } from './LivePage';
 import { progressLabel, ROOM_PHASE } from './labels';
+import { PlayersTable } from './PlayersTable';
 
 /** A single room moves faster than the list, so it reloads a little more often. */
 const ROOM_REFRESH_MS = 3000;
@@ -152,13 +152,7 @@ export function LiveRoomPage() {
         )}
       </PageHeader>
 
-      <DataTable
-        caption="Players"
-        columns={columns}
-        rows={players}
-        rowKey={(p) => p.userId}
-        empty={<EmptyState title="Nobody is in this room" />}
-      />
+      <PlayersTable columns={columns} players={players} empty={<EmptyState title="Nobody is in this room" />} />
       <p className="mt-2 text-xs text-slate-500">
         {room.players} of {room.maxPlayers} places taken.{room.startedAt && ' Highest score first.'} This page refreshes every few seconds.
       </p>

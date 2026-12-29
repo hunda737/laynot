@@ -10,7 +10,7 @@ import { useAdsLeft } from '@/hooks/useEconomy';
 import { useToday } from '@/hooks/useNow';
 import { formatDay, useT } from '@/i18n';
 import { demoIncomingDuel } from '@/services/api/local/duels';
-import { demoCloseRooms, demoDropRooms } from '@/services/api/local/roomServer';
+import { demoCloseRooms, demoDropRooms, demoEventOn, demoToggleEvent } from '@/services/api/local/roomServer';
 import { demoInviteeJoins, demoInviteeQualifies } from '@/services/api/local/referrals';
 import { haptic } from '@/services/haptics';
 import { useGame } from '@/store/useGameStore';
@@ -40,6 +40,7 @@ export default function Demo() {
   const [friendNote, setFriendNote] = useState<string | null>(null);
   const fastFriends = useGame((s) => s.fastFriends);
   const demoSetFastFriends = useGame((s) => s.demoSetFastFriends);
+  const [eventOn, setEventOn] = useState(demoEventOn);
   const [duelNote, setDuelNote] = useState<string | null>(null);
   const [inviteNote, setInviteNote] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'reset' | 'sample' | null>(null);
@@ -181,6 +182,13 @@ export default function Demo() {
           <Txt variant="bodyStrong">{t('live.title')}</Txt>
           <Button label={t('demo.dropLive')} kind="secondary" icon="cloud-offline" onPress={demoDropRooms} />
           <Button label={t('demo.closeLive')} kind="secondary" icon="close-circle" onPress={demoCloseRooms} />
+          <Button
+            label={t(eventOn ? 'demo.eventOff' : 'demo.eventOn')}
+            kind="secondary"
+            icon="qr-code"
+            onPress={() => setEventOn(demoToggleEvent())}
+          />
+          {eventOn && <Button label={t('demo.eventOpen')} kind="secondary" icon="link" onPress={() => router.push('/live/event')} />}
         </Card>
       </FadeInUp>
 

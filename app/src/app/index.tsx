@@ -3,16 +3,19 @@ import { useEffect, useState } from 'react';
 
 import type { StartTarget } from '@/lib/startParam';
 import { rememberReferral } from '@/services/pendingReferral';
-import { takeStartTarget } from '@/services/telegram';
+import { markStartOpened, startTarget } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
 
 export default function Index() {
   const onboarded = useGame((s) => s.onboarded);
   const markOnboarded = useGame((s) => s.markOnboarded);
-  // Opened from a Telegram link to a duel, league or room: go straight there.
+  // Opened from a Telegram link to a duel, league, room or the event: go straight there.
   // A referral link is different: the new player still sees the welcome tour.
-  const [target] = useState(takeStartTarget);
+  const [target] = useState(() => startTarget());
   const goTo = target && target.kind !== 'referral' ? target : null;
+
+  // Only once this screen is really shown: a render that React throws away must not use up the link.
+  useEffect(() => markStartOpened(), []);
 
   // Remember who invited this player. The API refuses your own code and a second referrer.
   useEffect(() => {
@@ -29,6 +32,7 @@ export default function Index() {
 }
 
 function startHref(target: StartTarget): Href {
+  if (target.kind === 'event') return '/live/event';
   if (target.kind === 'duel') return { pathname: '/duel/join', params: { c: target.code } };
   if (target.kind === 'league') return { pathname: '/league/join', params: { c: target.code } };
   if (target.kind === 'friend') return { pathname: '/friends/add', params: { c: target.code } };

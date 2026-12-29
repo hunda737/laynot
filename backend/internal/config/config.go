@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +35,11 @@ type Config struct {
 	LoginCodes string
 	// How reminders to editors and admins travel: StaffAlertsConsole or StaffAlertsTelegram.
 	StaffAlerts string
+
+	// Public names from BotFather: the bot's username and the Mini App's short name. Both or neither. They make
+	// the event link shown in the portal.
+	TGBot, TGApp string
+
 	TelegramAPI string // base address of the Telegram Bot API; only tests change it
 }
 
@@ -51,6 +57,17 @@ const (
 	StaffAlertsTelegram = "telegram"
 )
 
+var tgName = regexp.MustCompile(`^\w+$`)
+
+// EventLink opens the Mini App on whichever room is the event room. It never changes, so it can be printed.
+// "e_live" is what app/src/lib/startParam.ts reads. "" when the bot isn't named.
+func (c *Config) EventLink() string {
+	if c.TGBot == "" || c.TGApp == "" {
+		return ""
+	}
+	return "https://t.me/" + c.TGBot + "/" + c.TGApp + "?startapp=e_live"
+}
+
 func (c *Config) IsProd() bool { return c.Env == "prod" }
 
 func Load() (*Config, error) {
@@ -65,7 +82,13 @@ func Load() (*Config, error) {
 		TelegramAPI:  strings.TrimRight(get("TELEGRAM_API", "https://api.telegram.org"), "/"),
 		AdminPhones:  map[string]bool{},
 	}
+	c.TGBot, c.TGApp = strings.TrimPrefix(get("TG_BOT", ""), "@"), get("TG_APP", "")
 	var errs []error
+	if (c.TGBot == "") != (c.TGApp == "") {
+		errs = append(errs, errors.New("set both TG_BOT and TG_APP, or neither"))
+	} else if c.TGBot != "" && (!tgName.MatchString(c.TGBot) || !tgName.MatchString(c.TGApp)) {
+		errs = append(errs, errors.New("TG_BOT and TG_APP may only contain letters, digits and underscores"))
+	}
 	// A typo such as "production" must not quietly run with development settings.
 	if c.Env != "dev" && c.Env != "prod" {
 		errs = append(errs, errors.New("ENV must be dev or prod"))

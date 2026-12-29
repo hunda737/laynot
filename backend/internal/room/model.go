@@ -1,4 +1,4 @@
-// Package room runs the Live Room: real multiplayer where up to 20 players answer the same questions at
+// Package room runs the Live Room: real multiplayer where up to 200 players answer the same questions at
 // the same time over a WebSocket. The server is the referee: it issues the room code, picks the
 // questions, runs the phase clock, scores every answer, hides other players' picks until the reveal,
 // decides the ranks and pays. Open rooms live in memory, so a restart
@@ -16,8 +16,10 @@ const (
 	QuestionMs = 15000
 	RevealMs   = 3000
 
-	MaxPlayers = 50
+	MaxPlayers = 200
 	MinPlayers = 2
+	// DefaultMaxPlayers is the largest room until an admin saves a size. Raising MaxPlayers doesn't change it.
+	DefaultMaxPlayers = 50
 
 	// How many questions a game has: what an admin may set, and what it is until one does. 20 take under 7 minutes.
 	DefaultQuestions = 7
@@ -26,6 +28,10 @@ const (
 
 	// MaxHosting is how many open rooms one player can host at a time.
 	MaxHosting = 3
+
+	// How long a start countdown may be, in seconds.
+	MinCountdown = 10
+	MaxCountdown = 600
 
 	// FinalLinger is how long a finished room stays open, so players can read the result.
 	FinalLinger = 2 * time.Minute
@@ -104,6 +110,14 @@ type PlayerView struct {
 	Answered  bool   `json:"answered"`
 }
 
+// PlayersMessage says who in the player list changed, to a phone that joined with roster. Left is applied
+// first: a player may leave and come back between two ticks.
+type PlayersMessage struct {
+	Type string       `json:"type"`
+	Set  []PlayerView `json:"set"`
+	Left []string     `json:"left"`
+}
+
 type YourAnswer struct {
 	Pick   *int `json:"pick"`
 	Points *int `json:"points"`
@@ -133,12 +147,16 @@ type Snapshot struct {
 	Question        *Question           `json:"question"`
 	StartedAtServer int64               `json:"startedAtServer"`
 	EndsAtServer    *int64              `json:"endsAtServer"`
-	ServerNow       int64               `json:"serverNow"`
-	Players         []PlayerView        `json:"players"`
-	Yours           []*YourAnswer       `json:"yours"`
-	Standings       []Standing          `json:"standings"`
-	Picks           []int               `json:"picks"`
-	Coins           *int                `json:"coins"`
+	// StartsAtServer is when the lobby's countdown starts the game. Null when none is set. A separate field, because
+	// older apps expect no endsAtServer in the lobby. Its presence tells an app that this server knows
+	// countdown and ping.
+	StartsAtServer *int64        `json:"startsAtServer"`
+	ServerNow      int64         `json:"serverNow"`
+	Players        []PlayerView  `json:"players"`
+	Yours          []*YourAnswer `json:"yours"`
+	Standings      []Standing    `json:"standings"`
+	Picks          []int         `json:"picks"`
+	Coins          *int          `json:"coins"`
 }
 
 type Info struct {

@@ -9,6 +9,13 @@ const T = {
   playButton: { en: '▶ Play', am: '▶ ተጫወት' },
   openButton: { en: '▶ Open Laynot', am: '▶ ላይኖትን ክፈት' },
 
+  // Someone who came by the live event link
+  eventButton: { en: '🔴 Join the live game', am: '🔴 የቀጥታ ጨዋታውን ይቀላቀሉ' },
+  eventReady: {
+    en: "You're ready! Tap <b>Join the live game</b> to go to the game room.",
+    am: 'ዝግጁ ነዎት! ወደ ጨዋታው ክፍል ለመግባት <b>የቀጥታ ጨዋታውን ይቀላቀሉ</b> የሚለውን ይጫኑ።',
+  },
+
   sharePhoneButton: { en: '📱 Share my phone number', am: '📱 ስልክ ቁጥሬን አጋራ' },
 
   // The first thing a new player sees. Nothing else works until they share.

@@ -53,7 +53,7 @@ func readSetting(ctx context.Context, pool *pgxpool.Pool, key string, into any) 
 // LoadSettings reads the settings, with the default for anything unset or unreadable. Only admins create
 // rooms until an admin says otherwise.
 func LoadSettings(ctx context.Context, pool *pgxpool.Pool) (Settings, error) {
-	out := Settings{Creators: CreatorsAdmins, MaxPlayers: MaxPlayers, MinPlayers: MinPlayers, MaxAllowed: MaxPlayers,
+	out := Settings{Creators: CreatorsAdmins, MaxPlayers: DefaultMaxPlayers, MinPlayers: MinPlayers, MaxAllowed: MaxPlayers,
 		Questions: DefaultQuestions, MinQuestions: MinQuestions, MaxQuestions: MaxQuestions}
 	var creators string
 	var size, questions int

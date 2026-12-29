@@ -190,7 +190,7 @@ func TestRoomCreateAndLookup(t *testing.T) {
 	guest := e.refUser(7102, "Mulu")
 
 	info := e.createRoom(host.tok())
-	if len(info.Code) != 4 || info.Players != 1 || info.MaxPlayers != room.MaxPlayers || info.Phase != "lobby" || info.HostName != "Hana" {
+	if len(info.Code) != 4 || info.Players != 1 || info.MaxPlayers != room.DefaultMaxPlayers || info.Phase != "lobby" || info.HostName != "Hana" {
 		t.Fatalf("created: %+v", info)
 	}
 	var seen rInfo

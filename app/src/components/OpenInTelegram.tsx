@@ -42,7 +42,7 @@ export function OpenInTelegram({ invite = null }: { invite?: StartTarget | null 
         ) : (
           <Txt>{t('openTg.noLink')}</Txt>
         )}
-        {invite && (
+        {invite && invite.kind !== 'event' && (
           <Txt variant="small" center selectable>
             {t('openTg.code', { code: invite.code })}
           </Txt>

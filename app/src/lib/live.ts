@@ -20,7 +20,7 @@ export const LIVE_COINS_PER_CORRECT = 5;
 export const LIVE_WIN_BONUS = 25;
 
 /** Most players in one room, the host included. */
-export const LIVE_MAX_PLAYERS = 50;
+export const LIVE_MAX_PLAYERS = 200;
 /** Players needed before the host can start. */
 export const LIVE_MIN_PLAYERS = 2;
 /** How long a finished room stays open, so a dropped player can still reconnect and see the result. */
@@ -34,6 +34,11 @@ export const LATENCY_ALLOWANCE_MS = 3000;
  * `LIVE_TIME_MS`: only an answer tapped by then counts, and nothing is revealed until the wait is over.
  */
 export const LATE_ANSWER_MS = 2000;
+
+/** The start countdowns the app offers the host, and the range the server takes. In seconds. */
+export const COUNTDOWN_CHOICES = [30, 60, 120, 300] as const;
+export const MIN_COUNTDOWN = 10;
+export const MAX_COUNTDOWN = 600;
 
 export type RoomMode = 'host' | 'join';
 

@@ -192,8 +192,41 @@ describe('launch links', () => {
     g.sessionStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
     TARGETS.forEach((target, i) => {
       const app = { initData: `auth_date=1&hash=${i}a`, initDataUnsafe: { start_param: encodeStartParam(target) } } as TgWebApp;
-      expect(telegram.takeStartTarget(app)).toEqual(target);
-      expect(telegram.takeStartTarget(app)).toBeNull();
+      // React may render the start screen, throw that away and render it again: looking doesn't use up the link.
+      expect(telegram.startTarget(app)).toEqual(target);
+      expect(telegram.startTarget(app)).toEqual(target);
+      telegram.markStartOpened(app);
+      expect(telegram.startTarget(app)).toBeNull();
     });
+  });
+});
+
+describe('the event link', () => {
+  const launch = (start_param: string | undefined, search = '') => {
+    window.location ??= {} as never;
+    Object.defineProperty(window, 'location', { value: { search }, configurable: true });
+    return { initData: `hash=${start_param}${search}`, initDataUnsafe: { start_param } } as TgWebApp;
+  };
+
+  it('never changes, because it is printed', () => {
+    expect(encodeStartParam({ kind: 'event', code: 'live' })).toBe('e_live');
+    expect(decodeStartParam('e_live')).toEqual({ kind: 'event', code: 'live' });
+    expect(decodeStartParam('e_other')).toBeNull();
+    expect(inviteTarget('event', undefined)).toEqual({ kind: 'event', code: 'live' });
+  });
+
+  it('is read from the launch, or from the address of the bot’s button', () => {
+    const { telegram } = load();
+    expect(telegram.launchedForEvent(launch('e_live'))).toBe(true);
+    expect(telegram.launchedForEvent(launch(undefined, '?startapp=e_live'))).toBe(true);
+    expect(telegram.launchedForEvent(launch('r_4821'))).toBe(false);
+    expect(telegram.launchedForEvent(null)).toBe(false);
+    expect(telegram.startTarget(launch(undefined, '?startapp=e_live'))).toEqual({ kind: 'event', code: 'live' });
+  });
+
+  it('counts a server from before events as no event', async () => {
+    const { api } = load();
+    server({ 'GET /v1/event-room': () => refusal(404, 'not_found') });
+    expect(await api.getApi().rooms.event()).toEqual({ on: false, room: null, canJoin: false });
   });
 });

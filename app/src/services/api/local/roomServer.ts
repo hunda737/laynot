@@ -10,6 +10,8 @@ import {
   LIVE_MIN_PLAYERS,
   LIVE_SIZE,
   LIVE_TIME_MS,
+  MAX_COUNTDOWN,
+  MIN_COUNTDOWN,
   liveCoins,
   livePhase,
   liveRoom,
@@ -27,6 +29,7 @@ import { useSocial } from '@/store/useSocialStore';
 import {
   ApiError,
   type ClientMessage,
+  type EventStatus,
   type RoomClosedReason,
   type RoomConnection,
   type RoomErrorCode,
@@ -42,6 +45,8 @@ import {
 /** A closed room is remembered this long, so a dropped player who comes back is told it closed, not "not found". */
 const TOMBSTONE_MS = 10 * 60_000;
 const TICK_MS = 200;
+/** In a demo event, how long after one game starts the next room opens. */
+const DEMO_NEXT_ROOM_MS = 20_000;
 
 export interface Who {
   id: string;
@@ -81,6 +86,10 @@ interface Conn {
   memberId: string | null;
   /** Which run of the app this is, so a phone isn't told that it replaced itself. */
   instance?: string;
+  /** It asked for changes to the player list and countdown on their own. */
+  roster: boolean;
+  /** The last snapshot it can work out, to tell it only what changed since. */
+  last: RoomSnapshot | null;
   /** The server has ended this connection: nothing more is sent. */
   closing: boolean;
   /** The caller closed it: messages already queued are dropped too. */
@@ -102,6 +111,8 @@ interface Room {
   kicked: Set<string>;
   conns: Set<Conn>;
   startedAt: number | null;
+  /** When the host's countdown starts the game. */
+  startsAt: number | null;
   sig: string;
   closed: { reason: RoomClosedReason; at: number } | null;
 }
@@ -117,6 +128,7 @@ const phaseName = (p: LivePhase): RoomPhase => p.kind;
 export class FakeRoomServer {
   private rooms = new Map<string, Room>();
   private conns = new Set<Conn>();
+  private eventNow: { on: boolean; room: Room | null; hostId: string; demo: boolean; nextAt: number | null } = { on: false, room: null, hostId: '', demo: false, nextAt: null };
   private timer: ReturnType<typeof setInterval> | null = null;
   private opts: Required<RoomServerOptions>;
 
@@ -143,6 +155,10 @@ export class FakeRoomServer {
     room.members.push(humanMember(who));
     room.openedAt = now;
     this.rooms.set(code, room);
+    // The next room of the event's host takes over once their last one is done.
+    const { on, room: last, hostId } = this.eventNow;
+    if (last) this.advance(last);
+    if (on && hostId === who.id && (!last || last.closed || this.phaseOf(last)?.kind === 'final')) this.eventNow.room = room;
     return this.info(room);
   }
 
@@ -163,10 +179,58 @@ export class FakeRoomServer {
     return { ok: true, room: this.info(room) };
   }
 
+  async event(who: Who = this.opts.me()): Promise<EventStatus> {
+    const ev = this.eventNow;
+    if (ev.on && ev.demo) this.demoNextRoom();
+    if (ev.room) this.advance(ev.room);
+    const room = ev.on && ev.room && !ev.room.closed ? ev.room : null;
+    if (!room) return { on: ev.on, room: null, canJoin: false };
+    const info = this.info(room);
+    return { on: true, room: info, canJoin: info.phase !== 'final' && (await this.lookup(room.code, who)).ok };
+  }
+
+  /** Make an open room the event room, as an admin does in the portal. False when it is closed or over. */
+  markEvent(code: string): boolean {
+    const room = this.rooms.get(code);
+    if (room) this.advance(room);
+    if (!room || room.closed || this.phaseOf(room)?.kind === 'final') return false;
+    this.eventNow = { on: true, room, hostId: room.hostId, demo: false, nextAt: null };
+    return true;
+  }
+
+  get eventOn(): boolean {
+    return this.eventNow.on;
+  }
+
+  endEvent(): void {
+    this.eventNow = { on: false, room: null, hostId: '', demo: false, nextAt: null };
+  }
+
+  /** An event hosted by bots: a new room opens a while after each game starts. Returns whether it is on now. */
+  demoToggleEvent(): boolean {
+    if (this.eventNow.on) this.endEvent();
+    else {
+      this.eventNow = { on: true, room: null, hostId: '', demo: true, nextAt: null };
+      this.demoNextRoom();
+    }
+    return this.eventNow.on;
+  }
+
+  private demoNextRoom(): void {
+    const ev = this.eventNow;
+    const now = this.opts.now();
+    if (ev.room) this.advance(ev.room);
+    if (ev.room && !ev.room.closed && ev.room.startedAt === null) return;
+    if (ev.room && ev.nextAt === null) ev.nextAt = now + DEMO_NEXT_ROOM_MS;
+    if (ev.nextAt !== null && now < ev.nextAt) return;
+    ev.room = this.demoRoom(this.freeCode());
+    ev.nextAt = null;
+  }
+
   // ---------- Socket ----------
 
   connect(code: string, listener: RoomListener, who: Who = this.opts.me()): RoomConnection {
-    const conn: Conn = { code, who, listener, room: null, memberId: null, closing: false, cancelled: false };
+    const conn: Conn = { code, who, listener, room: null, memberId: null, roster: false, last: null, closing: false, cancelled: false };
     this.conns.add(conn);
     this.ensureTimer();
     this.later(() => !conn.cancelled && conn.listener.onOpen?.());
@@ -254,6 +318,7 @@ export class FakeRoomServer {
       kicked: new Set(),
       conns: new Set(),
       startedAt: null,
+      startsAt: null,
       sig: '',
       closed: null,
     };
@@ -320,6 +385,14 @@ export class FakeRoomServer {
           changed = true;
         }
       }
+      if (room.startedAt === null && room.startsAt !== null && now >= room.startsAt) {
+        changed = true;
+        if (this.active(room).length >= LIVE_MIN_PLAYERS) this.begin(room, now);
+        else {
+          room.startsAt = null;
+          for (const c of room.conns) if (c.memberId === room.hostId) this.send(c, { type: 'error', code: 'need_players', message: 'Wait for another player to join.' });
+        }
+      }
       if (room.startedAt === null && now - room.lastActivity >= LOBBY_IDLE_MS) return this.close(room, 'expired');
     }
 
@@ -349,6 +422,7 @@ export class FakeRoomServer {
   /** Start the game: freeze who is in, and work out every bot's answers. */
   private begin(room: Room, now: number): void {
     room.startedAt = now;
+    room.startsAt = null;
     room.lastActivity = now;
     const total = room.seed.questions.length;
     for (const m of room.members) {
@@ -361,8 +435,11 @@ export class FakeRoomServer {
 
   private handle(conn: Conn, message: ClientMessage): void {
     if (conn.closing) return;
+    if (message.type === 'ping') return this.send(conn, { type: 'pong', id: message.id, serverNow: this.opts.now() });
     if (message.type === 'join') {
       conn.instance = message.instance;
+      conn.roster = message.roster === true;
+      conn.last = null; // joining is always answered with a whole snapshot
       return this.join(conn);
     }
     const room = conn.room;
@@ -372,6 +449,8 @@ export class FakeRoomServer {
     switch (message.type) {
       case 'start':
         return this.start(conn, room);
+      case 'countdown':
+        return this.countdown(conn, room, message.seconds);
       case 'answer':
         return this.answer(conn, room, message);
       case 'kick':
@@ -423,6 +502,18 @@ export class FakeRoomServer {
     if (this.active(room).length < LIVE_MIN_PLAYERS) return this.send(conn, { type: 'error', code: 'need_players', message: 'Wait for another player to join.' });
     this.begin(room, this.opts.now());
     this.advance(room, false);
+    this.broadcast(room);
+  }
+
+  private countdown(conn: Conn, room: Room, seconds: number): void {
+    if (conn.memberId !== room.hostId) return this.send(conn, { type: 'error', code: 'not_host', message: 'Only the host can set the countdown.' });
+    if (room.startedAt !== null) return;
+    if (seconds !== 0 && !(Number.isInteger(seconds) && seconds >= MIN_COUNTDOWN && seconds <= MAX_COUNTDOWN)) {
+      return this.send(conn, { type: 'error', code: 'bad_message', message: 'That countdown is not valid.' });
+    }
+    const now = this.opts.now();
+    if (seconds !== 0) room.lastActivity = now;
+    room.startsAt = seconds === 0 ? null : now + seconds * 1000;
     this.broadcast(room);
   }
 
@@ -509,6 +600,8 @@ export class FakeRoomServer {
   private close(room: Room, reason: RoomClosedReason): void {
     if (room.closed) return;
     room.closed = { reason, at: this.opts.now() };
+    // Staff closed it, so the event doesn't follow this host any more.
+    if (reason === 'admin' && this.eventNow.room === room) this.eventNow.hostId = '';
     for (const conn of [...room.conns]) this.end(conn, { type: 'closed', reason });
   }
 
@@ -555,7 +648,11 @@ export class FakeRoomServer {
 
   private broadcast(room: Room): void {
     for (const conn of room.conns) {
-      if (conn.memberId) this.send(conn, this.snapshot(room, conn.memberId));
+      if (!conn.memberId) continue;
+      const next = this.snapshot(room, conn.memberId);
+      const changes = conn.roster && conn.last ? changesSince(conn.last, next) : null;
+      conn.last = next;
+      for (const m of changes ?? [next]) this.send(conn, m);
     }
   }
 
@@ -602,6 +699,7 @@ export class FakeRoomServer {
       total,
       question: pq ? { id: pq.question.id, order: pq.order } : null,
       startedAtServer: phase ? phase.start : room.createdAt,
+      startsAtServer: phase ? null : this.startsAt(room),
       endsAtServer: phase && phase.kind !== 'final' ? phase.end : null,
       serverNow: now,
       players,
@@ -610,6 +708,12 @@ export class FakeRoomServer {
       picks: kind === 'reveal' ? roomPicks(answers, index) : null,
       coins: kind === 'final' && me ? liveCoins(me.correct, me.rank) : null,
     };
+  }
+
+  /** A bot host starts on its own, so its room shows a countdown too. */
+  private startsAt(room: Room): number | null {
+    if (room.startsAt !== null) return room.startsAt;
+    return room.openedAt === null || room.seed.autoStartMs === null ? null : room.openedAt + room.seed.autoStartMs;
   }
 
   private ensureTimer(): void {
@@ -621,6 +725,23 @@ export class FakeRoomServer {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
   }
+}
+
+/**
+ * What to tell a phone that has `last`: only the players and countdown that changed, or null when anything else
+ * did, such as the phase or its own answer, and it needs the whole snapshot.
+ */
+function changesSince(last: RoomSnapshot, next: RoomSnapshot): ServerMessage[] | null {
+  const rest = (s: RoomSnapshot) => JSON.stringify({ ...s, players: null, serverNow: 0, startsAtServer: null });
+  if (rest(last) !== rest(next)) return null;
+  const out: ServerMessage[] = [];
+  const before = new Map(last.players.map((p) => [p.id, JSON.stringify(p)]));
+  const now = new Set(next.players.map((p) => p.id));
+  const set = next.players.filter((p) => before.get(p.id) !== JSON.stringify(p));
+  const left = last.players.filter((p) => !now.has(p.id)).map((p) => p.id);
+  if (set.length + left.length > 0) out.push({ type: 'players', set, left });
+  if (last.startsAtServer !== next.startsAtServer) out.push({ type: 'countdown', startsAtServer: next.startsAtServer ?? null, serverNow: next.serverNow });
+  return out;
 }
 
 function humanMember(who: Who): Member {
@@ -644,6 +765,7 @@ export const localRooms: RoomsApi = {
   // On this phone anyone can host, with nothing to choose.
   options: async () => ({ canCreate: true, canChoose: false, minPlayers: LIVE_MIN_PLAYERS, maxPlayers: LIVE_MAX_PLAYERS, questions: LIVE_SIZE, pools: [], categories: [] }),
   lookup: (code) => roomServer.lookup(code),
+  event: () => roomServer.event(),
   connect: (code, listener) => roomServer.connect(code, listener),
 };
 
@@ -656,3 +778,8 @@ export function demoDropRooms(): void {
 export function demoCloseRooms(): void {
   for (const code of roomServer.openCodes()) roomServer.adminClose(code, 'admin');
 }
+
+/** Start or end an event hosted by bots, to try the event link and the waiting screen. Returns whether it is on. */
+export const demoToggleEvent = (): boolean => roomServer.demoToggleEvent();
+
+export const demoEventOn = (): boolean => roomServer.eventOn;

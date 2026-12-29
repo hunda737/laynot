@@ -10,6 +10,7 @@ import {
   REVEAL_MS,
 } from '@/lib/live';
 import { seeded } from '@/lib/rng';
+import { initialRoomState, reduceRoom, type RoomState } from '@/lib/roomClient';
 import { scoreAnswer } from '@/lib/scoring';
 import type { RoomSnapshot, ServerMessage } from '../contracts';
 import { FakeRoomServer, type Who } from '../local/roomServer';
@@ -486,5 +487,130 @@ describe('rooms with bots', () => {
     step(120_000);
     const late = join(server, '4821', HOST);
     expect(late.snap.phase).toBe('lobby');
+  });
+});
+
+/** The player list a phone holds after everything the server told it. */
+const heldBy = (p: Player) => p.messages.reduce(applyAll, initialRoomState).snapshot!.players;
+const applyAll = (s: RoomState, m: ServerMessage) => reduceRoom(s, m, T0);
+
+function joinRoster(server: Server, code: string, who: Who) {
+  const p = join(server, code, who);
+  p.conn.send({ type: 'join', roster: true });
+  p.messages.length = 0;
+  p.conn.send({ type: 'join', roster: true });
+  return p;
+}
+
+describe('lobby changes, countdown and ping, as the real server does them', () => {
+  it('sends a join to a current phone as one player, and to an older one as the whole room', async () => {
+    const { server } = setup();
+    const { code } = await server.create(HOST);
+    const now = joinRoster(server, code, HOST);
+    const old = join(server, code, GUEST);
+    now.messages.length = old.messages.length = 0;
+    const third = join(server, code, { id: 'p3', name: 'Sara' });
+    expect(now.messages).toEqual([{ type: 'players', set: [expect.objectContaining({ id: 'p3' })], left: [] }]);
+    expect(old.messages.map((m) => m.type)).toEqual(['state']);
+    third.conn.send({ type: 'leave' });
+    expect(now.messages[1]).toEqual({ type: 'players', set: [], left: ['p3'] });
+  });
+
+  it('adds up to the same list as whole snapshots', async () => {
+    const { server } = setup();
+    const { code } = await server.create(HOST);
+    const now = joinRoster(server, code, HOST);
+    const old = join(server, code, GUEST);
+    const c = join(server, code, { id: 'p3', name: 'Sara' });
+    join(server, code, { id: 'p4', name: 'Dawit' });
+    c.conn.close();
+    now.conn.send({ type: 'kick', playerId: 'p4' });
+    join(server, code, { id: 'p5', name: 'Ruth' });
+    expect(heldBy(now)).toEqual(old.snap.players);
+  });
+
+  it('starts at zero with two players, on the server clock', async () => {
+    const { server, step } = setup();
+    const { code } = await server.create(HOST);
+    const host = joinRoster(server, code, HOST);
+    const guest = join(server, code, GUEST);
+    guest.conn.send({ type: 'countdown', seconds: 30 });
+    expect(guest.errors()).toEqual(['not_host']);
+    host.conn.send({ type: 'countdown', seconds: 5 });
+    expect(host.errors()).toEqual(['bad_message']);
+    host.conn.send({ type: 'countdown', seconds: 30 });
+    expect(host.messages.at(-1)).toEqual({ type: 'countdown', startsAtServer: T0 + 30_000, serverNow: T0 });
+    expect(guest.snap).toMatchObject({ startsAtServer: T0 + 30_000, endsAtServer: null });
+    step(29_000);
+    expect(guest.snap.phase).toBe('lobby');
+    step(1000);
+    expect(guest.snap).toMatchObject({ phase: 'question', index: 0, startsAtServer: null, startedAtServer: T0 + 30_000 });
+  });
+
+  it('clears the countdown and tells a host who is alone, and can be cancelled', async () => {
+    const { server, step } = setup();
+    const { code } = await server.create(HOST);
+    const host = joinRoster(server, code, HOST);
+    host.conn.send({ type: 'countdown', seconds: 10 });
+    step(10_000);
+    expect(host.errors()).toEqual(['need_players']);
+    expect(host.messages.at(-1)).toMatchObject({ type: 'countdown', startsAtServer: null });
+    const guest = join(server, code, GUEST);
+    host.conn.send({ type: 'countdown', seconds: 10 });
+    host.conn.send({ type: 'countdown', seconds: 0 });
+    step(60_000);
+    expect(guest.snap.phase).toBe('lobby');
+  });
+
+  it('answers a ping with the server clock', async () => {
+    const { server } = setup();
+    const { code } = await server.create(HOST);
+    const host = join(server, code, HOST);
+    host.conn.send({ type: 'ping', id: 4 });
+    expect(host.messages.at(-1)).toEqual({ type: 'pong', id: 4, serverNow: T0 });
+  });
+});
+
+describe('the event room', () => {
+  it('can be joined until it starts, and moves to the host’s next room after the game', async () => {
+    const env = await startedGame();
+    const { server, code, host, guest } = env;
+    expect(await server.event(GUEST)).toEqual({ on: false, room: null, canJoin: false });
+    expect(server.markEvent('0000')).toBe(false);
+    expect(server.markEvent(code)).toBe(true);
+    const late: Who = { id: 'late', name: 'Late' };
+    expect(await server.event(late)).toMatchObject({ on: true, canJoin: false, room: { code, phase: 'question' } });
+    expect((await server.event(GUEST)).canJoin).toBe(true);
+    playOn(env, [host, guest], () => 0);
+    expect(await server.event(GUEST)).toMatchObject({ on: true, canJoin: false });
+    expect(server.markEvent(code)).toBe(false);
+
+    const other = await server.create({ id: 'other', name: 'Other' });
+    expect((await server.event(late)).room?.code).not.toBe(other.code);
+    const next = await server.create(HOST);
+    expect(await server.event(late)).toMatchObject({ canJoin: true, room: { code: next.code } });
+    server.adminClose(next.code);
+    expect(await server.event(late)).toEqual({ on: true, room: null, canJoin: false });
+    const after = await server.create(HOST);
+    expect((await server.event(late)).room).toBeNull(); // staff closed the last one
+    expect(server.markEvent(after.code)).toBe(true);
+    server.endEvent();
+    expect((await server.event(late)).on).toBe(false);
+  });
+
+  it('a demo event opens a new room a while after each game starts', async () => {
+    const { server, step } = setup({ bots: true });
+    expect(server.demoToggleEvent()).toBe(true);
+    const first = (await server.event(GUEST)).room!;
+    const me = join(server, first.code, GUEST);
+    expect(me.snap.startsAtServer).toBeGreaterThan(T0);
+    while (me.snap.phase === 'lobby') step(500);
+    const late: Who = { id: 'late', name: 'Late' };
+    expect((await server.event(late)).canJoin).toBe(false);
+    step(21_000);
+    const second = await server.event(late);
+    expect(second.canJoin).toBe(true);
+    expect(second.room!.code).not.toBe(first.code);
+    expect(server.demoToggleEvent()).toBe(false);
   });
 });

@@ -286,6 +286,15 @@ export type RoomLookup =
   /** `started`: the game is under way and this player is not in it. `closed`: it has finished or was closed. */
   | { ok: false; reason: 'not_found' | 'full' | 'started' | 'closed' };
 
+/** The run of games behind the event link, as this player sees it. */
+export interface EventStatus {
+  on: boolean;
+  /** The current room, until it closes. */
+  room: RoomInfo | null;
+  /** This player can go in now, or is already in. */
+  canJoin: boolean;
+}
+
 export interface RoomPlayerView {
   id: string;
   name: string;
@@ -326,6 +335,11 @@ export interface RoomSnapshot {
   /** When the current phase began and when it ends, on the server's clock (epoch ms). `endsAtServer` is null in the lobby and at the end. */
   startedAtServer: number;
   endsAtServer: number | null;
+  /**
+   * When the lobby's countdown starts the game, on the server's clock. Null when none is set. An older server
+   * leaves it out, and then doesn't know `countdown` or `ping` either.
+   */
+  startsAtServer?: number | null;
   /** The server's clock when this snapshot was made. The phone works out its offset from this. */
   serverNow: number;
   players: RoomPlayerView[];
@@ -344,7 +358,11 @@ export interface RoomSnapshot {
 
 export type ClientMessage =
   /** First message on every connection, and again after a reconnect. */
-  | { type: 'join'; token?: string; name?: string; compact?: boolean; instance?: string }
+  | { type: 'join'; token?: string; name?: string; compact?: boolean; roster?: boolean; instance?: string }
+  /** Host only, lobby only: start by itself in this many seconds (10 to 600). 0 cancels. */
+  | { type: 'countdown'; seconds: number }
+  /** Answered with `pong`, to measure the connection. */
+  | { type: 'ping'; id: number }
   /** Host only, from the lobby, with at least 2 players. */
   | { type: 'start' }
   | { type: 'answer'; index: number; pick: number; clientMs: number }
@@ -362,6 +380,7 @@ export type RoomErrorCode =
   | 'bad_answer'
   | 'already_answered'
   | 'too_late'
+  | 'bad_message'
   /** The access token was turned down. The server hangs up; the app may try again with a new one. */
   | 'unauthorized';
 
@@ -372,6 +391,11 @@ export type ServerMessage =
   | RoomSnapshot
   /** Who has answered question `index`, sent instead of a whole snapshot to a client that joined with `compact`. */
   | { type: 'answered'; index: number; ids: string[] }
+  /** The players who joined, changed or left, instead of a whole snapshot, to a client that joined with `roster`. Apply `left` first. */
+  | { type: 'players'; set: RoomPlayerView[]; left: string[] }
+  /** The start countdown was set, or cancelled (null). Also only with `roster`. */
+  | { type: 'countdown'; startsAtServer: number | null; serverNow: number }
+  | { type: 'pong'; id: number; serverNow: number }
   | { type: 'error'; code: RoomErrorCode; message: string }
   | { type: 'closed'; reason: RoomClosedReason }
   | { type: 'kicked'; by: 'host' | 'admin' };
@@ -399,6 +423,8 @@ export interface RoomsApi {
   options(): Promise<RoomOptions>;
   /** Check a code before joining. Does not join. */
   lookup(code: string): Promise<RoomLookup>;
+  /** The event room right now. Asked every few seconds by a player who is waiting. */
+  event(): Promise<EventStatus>;
   /** Open the live connection. The caller then sends `join`. Safe to call again after a drop: `join` resumes the same player. */
   connect(code: string, listener: RoomListener): RoomConnection;
 }

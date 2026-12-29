@@ -117,10 +117,60 @@ test('a database from before this rule is upgraded and keeps its players', () =>
     fresh.close();
     const raw = new DatabaseSync(file);
     raw.exec('ALTER TABLE users DROP COLUMN phone_ok');
+    raw.exec('ALTER TABLE users DROP COLUMN event_at');
     raw.close();
     const upgraded = new Db(file);
     assert.equal(upgraded.getUser(1).phone_ok, 0);
+    assert.equal(upgraded.getUser(1).event_at, null);
     upgraded.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const EVENT_URL = 'https://laynot.example/?startapp=e_live';
+const buttonUrl = (params) => params.reply_markup?.inline_keyboard?.[0][0].web_app?.url;
+
+test('someone who came by the event link shares first, then gets the button into the live game, once', async () => {
+  const { bot, tg } = make();
+  await bot.handleUpdate(privateMessage(person(1), '/start e_live'));
+  assert.ok(asksForPhone(tg.last('sendMessage')));
+  await bot.handleUpdate(privateMessage(person(1), 'hello')); // still remembered
+  await bot.handleUpdate(share(person(1)));
+  assert.equal(buttonUrl(tg.last('sendMessage')), EVENT_URL);
+  assert.match(tg.last('sendMessage').text, /live game/);
+  await bot.handleUpdate(privateMessage(person(1), '/start'));
+  assert.equal(buttonUrl(tg.last('sendMessage')), 'https://laynot.example');
+});
+
+test('with a number already, the event link gives the live game at once, in their language', async () => {
+  const { bot, tg, backend } = make();
+  backend.phones.add(1);
+  await bot.handleUpdate(privateMessage(person(1, { language_code: 'am' }), '/start e_live'));
+  assert.equal(buttonUrl(tg.last('sendMessage')), EVENT_URL);
+  assert.match(tg.last('sendMessage').text, /የቀጥታ ጨዋታ/);
+  assert.equal(tg.of('sendMessage').length, 1);
+});
+
+test('an event from days ago is forgotten', async () => {
+  const { bot, tg, setNow } = make();
+  await bot.handleUpdate(privateMessage(person(1), '/start e_live'));
+  setNow(NOW + 2 * 86_400_000);
+  await bot.handleUpdate(share(person(1)));
+  assert.equal(buttonUrl(tg.last('sendMessage')), 'https://laynot.example');
+});
+
+test('the event is remembered across a restart of the bot', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'laynot-'));
+  const file = path.join(dir, 'bot.db');
+  try {
+    const before = new Db(file);
+    before.upsertChatUser(person(1), NOW, 180);
+    before.setEventAt(1, NOW);
+    before.close();
+    const after = new Db(file);
+    assert.equal(after.upsertChatUser(person(1), NOW + 1, 180).event_at, NOW);
+    after.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

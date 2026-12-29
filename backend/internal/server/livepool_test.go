@@ -590,13 +590,13 @@ func TestWhoCanOpenRooms(t *testing.T) {
 		t.Fatalf("player: %+v", opts)
 	}
 	options(s.admin.AccessToken)
-	if !opts.CanCreate || !opts.CanChoose || opts.MaxPlayers != room.MaxPlayers || len(opts.Pools) != 1 || len(opts.Categories) == 0 {
+	if !opts.CanCreate || !opts.CanChoose || opts.MaxPlayers != room.DefaultMaxPlayers || len(opts.Pools) != 1 || len(opts.Categories) == 0 {
 		t.Fatalf("admin: %+v", opts)
 	}
 
 	// An admin's choices are checked.
 	code(400, s.admin.AccessToken, map[string]any{"maxPlayers": 1}, "max_players_invalid")
-	code(400, s.admin.AccessToken, map[string]any{"maxPlayers": room.MaxPlayers + 1}, "max_players_invalid")
+	code(400, s.admin.AccessToken, map[string]any{"maxPlayers": room.DefaultMaxPlayers + 1}, "max_players_invalid")
 	code(400, s.admin.AccessToken, map[string]any{"category": "no-such"}, "topic_invalid")
 	code(400, s.admin.AccessToken, map[string]any{"poolId": 999}, "topic_invalid")
 	code(400, s.admin.AccessToken, map[string]any{"poolId": p.ID, "category": "science"}, "topic_invalid")

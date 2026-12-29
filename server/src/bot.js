@@ -1,8 +1,11 @@
 import { sendQuiz } from './content.js';
 import { COMMANDS, LANGS, t } from './messages.js';
+import { EVENT_START } from './notify.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const HOURS = [17, 19, 21];
+/** How long someone who came by the event link, but shared no number yet, is still taken to that event. */
+const EVENT_KEPT_MS = 24 * 3_600_000;
 const ALLOWED_UPDATES = ['message', 'callback_query', 'my_chat_member'];
 
 /** What to say for each answer of the Go API. Anything else is "try again later". */
@@ -110,6 +113,11 @@ export class Bot {
 
     if (this.admin.isAdmin(user.id) && (await this.admin.onCommand(user, message, cmd))) return;
 
+    if (cmd?.name === 'start' && cmd.args.trim() === EVENT_START) {
+      user.event_at = this.now();
+      this.db.setEventAt(user.id, user.event_at); // kept on disk: sharing a number may come after a restart
+    }
+
     if (!OPEN_COMMANDS.has(cmd?.name) && (await this.#mustShare(user))) {
       return void (await this.#reply(user, t(user.lang, 'askPhone')));
     }
@@ -131,9 +139,17 @@ export class Bot {
       case 'top':
         return void (await this.#reply(user, this.content.topText(user.lang, this.now())));
       default:
-        // /start, /play, and anything else: the welcome with the Play button.
-        return void (await this.#reply(user, t(user.lang, 'welcome')));
+        // /start, /play, and anything else.
+        return void (await this.#welcome(user));
     }
+  }
+
+  /** The welcome with Play, or for someone who came by the event link, the button into the live game. */
+  async #welcome(user) {
+    const forEvent = user.event_at !== null && this.now() - user.event_at < EVENT_KEPT_MS;
+    if (user.event_at !== null) this.db.setEventAt(user.id, null);
+    if (forEvent) await this.#reply(user, t(user.lang, 'eventReady'), { replyMarkup: this.notifier.eventMarkup(user.lang) });
+    else await this.#reply(user, t(user.lang, 'welcome'));
   }
 
   /**
@@ -151,7 +167,7 @@ export class Bot {
     await this.#unlock(user);
     // One message can't both remove the share button and carry Play.
     await this.#reply(user, text, { replyMarkup: { remove_keyboard: true } });
-    await this.#reply(user, t(user.lang, 'welcome'));
+    await this.#welcome(user);
   }
 
   async #sendQuiz(user) {

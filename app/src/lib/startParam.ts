@@ -2,9 +2,10 @@
  * Telegram Mini App deep links carry one `startapp` value, and Telegram only allows
  * `A-Za-z0-9_-` there, up to 512 characters. Duel and league codes contain `: . % ~`,
  * so they travel as base64url: a kind letter, an underscore, then the encoded code.
- * Live room codes are four digits and go as they are.
+ * Live room codes are four digits and go as they are. The event link is always `e_live`: it is printed on a QR
+ * code, so it must never change (the Go API and the bot write it too).
  */
-export type StartKind = 'duel' | 'league' | 'room' | 'referral' | 'friend';
+export type StartKind = 'duel' | 'league' | 'room' | 'referral' | 'friend' | 'event';
 
 /** Referral and friend codes are short lowercase base-36 strings and travel as they are, like room codes. */
 export const PLAIN_CODE_RE = /^[0-9a-z]{6,12}$/;
@@ -16,8 +17,11 @@ export interface StartTarget {
 
 export const START_PARAM_MAX = 512;
 
-const LETTER: Record<StartKind, string> = { duel: 'd', league: 'l', room: 'r', referral: 'f', friend: 'u' };
-const KIND: Record<string, StartKind> = { d: 'duel', l: 'league', r: 'room', f: 'referral', u: 'friend' };
+const LETTER: Record<StartKind, string> = { duel: 'd', league: 'l', room: 'r', referral: 'f', friend: 'u', event: 'e' };
+const KIND: Record<string, StartKind> = { d: 'duel', l: 'league', r: 'room', f: 'referral', u: 'friend', e: 'event' };
+
+/** What the event link opens. The room behind it changes; the link doesn't. */
+export const EVENT_TARGET: StartTarget = { kind: 'event', code: 'live' };
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
@@ -71,16 +75,17 @@ function utf8Text(bytes: Uint8Array): string | null {
 }
 
 export function encodeStartParam({ kind, code }: StartTarget): string {
-  if (kind === 'room' || kind === 'referral' || kind === 'friend') return `${LETTER[kind]}_${code}`;
+  if (kind === 'room' || kind === 'referral' || kind === 'friend' || kind === 'event') return `${LETTER[kind]}_${code}`;
   return `${LETTER[kind]}_${toBase64Url(utf8Bytes(code))}`;
 }
 
 /** The target a launch link points at, or null for a plain launch or a broken link. */
 export function decodeStartParam(param: string | undefined | null): StartTarget | null {
-  const m = /^([dlrfu])_([A-Za-z0-9_-]+)$/.exec(param ?? '');
+  const m = /^([dlrfue])_([A-Za-z0-9_-]+)$/.exec(param ?? '');
   if (!m) return null;
   const kind = KIND[m[1]];
   if (kind === 'room') return /^\d{4}$/.test(m[2]) ? { kind, code: m[2] } : null;
+  if (kind === 'event') return m[2] === EVENT_TARGET.code ? EVENT_TARGET : null;
   if (kind === 'referral' || kind === 'friend') return PLAIN_CODE_RE.test(m[2]) ? { kind, code: m[2] } : null;
   const bytes = fromBase64Url(m[2]);
   const code = bytes && utf8Text(bytes);

@@ -141,6 +141,20 @@ describe('<LiveRoomPage>', () => {
     expect(screen.getByText('3 of 20 places taken. Highest score first. This page refreshes every few seconds.')).toBeInTheDocument();
   });
 
+  it('finds a player by name or id in a room of 200', async () => {
+    const players = Array.from({ length: 200 }, (_, i) => player({ userId: i + 1, name: `Player ${i + 1}`, host: i === 0 }));
+    serve(detail({ room: room({ players: 200, maxPlayers: 200 }), players }));
+    const user = userEvent.setup();
+    render('/live/4821-lk3j9x');
+    const t = await table(/^players$/i);
+    expect(within(t).getAllByRole('row')).toHaveLength(201);
+    await user.type(screen.getByRole('searchbox', { name: 'Find a player' }), 'player 157');
+    expect(within(t).getAllByRole('row')).toHaveLength(2);
+    expect(within(t).getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    await user.type(screen.getByRole('searchbox', { name: 'Find a player' }), 'x');
+    expect(screen.getByText('No player with that name')).toBeInTheDocument();
+  });
+
   it('shows dashes for scores before the game starts', async () => {
     serve(detail({ room: room({ phase: 'lobby', index: -1, startedAt: null }), players: [player({ score: null, correct: null })] }));
     render('/live/4821-lk3j9x');

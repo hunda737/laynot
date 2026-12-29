@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Field } from '@/components/Field';
+import { NextGame } from '@/components/lobby/NextGame';
 import { FadeInUp, PopIn, Shake } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt, type IconName } from '@/components/ui';
 import { requireSignIn } from '@/components/RequireSignIn';
@@ -23,6 +24,8 @@ function LiveHome() {
   const [error, setError] = useState<string | null>(null);
   // Counts failed attempts, so the field shakes again each time.
   const [fails, setFails] = useState(0);
+  // A code was refused, so offer the event's next game.
+  const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState<'host' | 'join' | null>(null);
   const [hostError, setHostError] = useState<string | null>(null);
   const options = useRoomOptions();
@@ -65,6 +68,7 @@ function LiveHome() {
           started: 'live.err.started',
           closed: 'live.err.closed',
         };
+        setRefused(true);
         return fail(t(reasons[found.reason]));
       }
       router.push({ pathname: '/live/[code]', params: { code } });
@@ -73,6 +77,11 @@ function LiveHome() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const joinNext = (next: string) => {
+    setRefused(false); // or it would keep asking, and move the player, behind the game
+    router.push({ pathname: '/live/[code]', params: { code: next } });
   };
 
   return (
@@ -163,6 +172,8 @@ function LiveHome() {
           />
         </Card>
       </FadeInUp>
+
+      {refused && <NextGame onJoin={joinNext} />}
 
       {!serverMode && (
         <FadeInUp index={3}>

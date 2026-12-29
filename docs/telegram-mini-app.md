@@ -84,7 +84,7 @@ For developer tools inside Telegram Desktop, go to **Settings → Advanced → E
   - Saves alternate between two slots, and a small meta key that names the complete slot is written last. A save cut off half way never replaces the last good one.
   - Writes wait 1 s so a burst of changes becomes one upload, and are sent at once when the app is hidden.
   - On load, the newer of the cloud and local copies wins.
-- `app/src/lib/startParam.ts`: `startapp` only allows `A-Za-z0-9_-`, so duel and league codes travel as `d_`/`l_` plus base64url. Room codes travel as `r_1234`.
+- `app/src/lib/startParam.ts`: `startapp` only allows `A-Za-z0-9_-`, so duel and league codes travel as `d_`/`l_` plus base64url. Room codes travel as `r_1234`. The live event is always `e_live`: it is printed on QR codes, so never change it.
 - `app/src/app/index.tsx` opens the linked screen on launch. `app/src/components/TelegramBridge.tsx` handles the back button, colours and first-launch language: Amharic if the user's Telegram language is Amharic.
 
 ## Bot backend (Node server)
@@ -103,6 +103,7 @@ trivia/
 | For players | |
 |---|---|
 | `/start`, `/play`, any text | Welcome with a **Play** button that opens the Mini App |
+| `/start e_live` | For players who came by the event link: a **Join the live game** button (see [The event link](#the-event-link)) |
 | Menu button, `/` commands, empty-chat description | Set by the bot at startup, in English and Amharic |
 | `/remind`, `/stop` | Turn the daily reminder on or off and pick 17:00, 19:00 or 21:00 |
 | `/language` | English or አማርኛ for the bot's messages |
@@ -154,6 +155,15 @@ That is what lets reminders skip people who already played, and gives `/top` and
 In Live mode, duels, leagues, rooms, friends and referrals need an account, so those screens wait for sign-in. In a normal browser they show **Open in Telegram**, whose link carries the invite as `?startapp=`, with the code shown as text too. A referral is saved on the device first and claimed once the player is signed in, so a slow or failed connection doesn't lose it.
 
 If `EXPO_PUBLIC_TG_APP` is empty the link is `t.me/<bot>?startapp=...`, which opens the bot's main Mini App (step 1.3). Both names must match BotFather exactly, or the link opens the wrong place.
+
+### The event link
+
+`https://t.me/<bot>/<app>?startapp=e_live` is one link for every live event. It never changes, so it can be printed or shown in a video. The admin portal's **Live** page shows it with a QR code, and admins choose there which open room it leads to. That needs `TG_BOT` and `TG_APP` in the Go API's settings.
+
+- The app opens on the event room, or on a waiting screen that moves the player in when a room opens.
+- A new player shares their phone number first. If they do it on the app's own screen, they stay on the event.
+- If they go to the bot's chat instead, the app opens it with `?start=e_live`. The bot remembers this (in its database, so a restart doesn't lose it, for one day), and once the number is saved it sends **Join the live game** instead of Play.
+- That button opens `WEBAPP_URL/?startapp=e_live`. A chat button can't carry Telegram's own start parameter, so the app also reads it from the page address.
 
 ### Sharing a phone number
 

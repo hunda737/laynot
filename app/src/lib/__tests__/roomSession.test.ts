@@ -281,3 +281,80 @@ describe('reconnecting', () => {
     g.done();
   });
 });
+
+describe('measuring the connection', () => {
+  async function measured() {
+    const g = await setup();
+    g.done(); // this one wants its own session, which listens for the quality
+    const quality: (string | null)[] = [];
+    const sent: ClientMessage[] = [];
+    let listener!: RoomListener;
+    const net = { delay: 50 as number | null };
+    const session = openRoomSession({
+      connect: (l) => {
+        listener = l;
+        const inner = g.server.connect(g.code, l, ME);
+        return {
+          close: () => inner.close(),
+          send: (m) => {
+            sent.push(m);
+            if (m.type !== 'ping') inner.send(m);
+            else if (net.delay !== null) setTimeout(() => inner.send(m), net.delay);
+          },
+        };
+      },
+      join: { type: 'join', roster: true },
+      onRoom: () => {},
+      onLink: () => {},
+      onPending: () => {},
+      onQuality: (q) => quality.push(q),
+    });
+    const pings = () => sent.filter((m) => m.type === 'ping').length;
+    return { ...g, session, quality, net, pings, last: () => quality[quality.length - 1], say: (m: ServerMessage) => listener.onMessage(m) };
+  }
+
+  it('says good, then weak when pings are slow or lost, then good again', async () => {
+    const g = await measured();
+    wait(100);
+    expect(g.last()).toBe('good');
+    g.net.delay = null;
+    wait(12_000);
+    expect(g.last()).toBe('weak');
+    g.net.delay = 1500;
+    wait(12_000);
+    expect(g.last()).toBe('weak');
+    g.net.delay = 50;
+    wait(12_000);
+    expect(g.last()).toBe('good');
+    g.session.stop();
+  });
+
+  it('stops when the game starts and when the player leaves', async () => {
+    const g = await measured();
+    wait(5000);
+    g.host.send({ type: 'start' });
+    const n = g.pings();
+    expect(n).toBeGreaterThan(0);
+    wait(20_000);
+    expect(g.pings()).toBe(n);
+    g.session.stop();
+  });
+
+  it('never pings a server from before pings, which would call it an error', async () => {
+    const sent: ClientMessage[] = [];
+    const g = await setup();
+    g.done();
+    const session = openRoomSession({
+      connect: (l) =>
+        g.server.connect(g.code, { ...l, onMessage: (m) => l.onMessage(m.type === 'state' ? { ...m, startsAtServer: undefined } : m) }, ME),
+      join: { type: 'join' },
+      onRoom: () => {},
+      onLink: () => {},
+      onPending: () => {},
+      onQuality: () => sent.push({ type: 'leave' }),
+    });
+    wait(20_000);
+    expect(sent).toEqual([]);
+    session.stop();
+  });
+});

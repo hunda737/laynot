@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import { decodeStartParam, encodeStartParam, START_PARAM_MAX, type StartTarget } from '@/lib/startParam';
+import { decodeStartParam, encodeStartParam, EVENT_TARGET, START_PARAM_MAX, type StartTarget } from '@/lib/startParam';
 
 /**
  * A thin, typed layer over the Telegram Mini App SDK (telegram-web-app.js, loaded in
@@ -113,22 +113,47 @@ export function telegramUser(): TgUser | null {
 const HANDLED_KEY = 'laynot-start-handled';
 
 /**
- * What the launch link points at, given out once per launch, so a reload or a second visit
- * to the start screen does not open it again. Telegram Web and Desktop can keep sessionStorage between
- * launches, so the launch itself (its signature) is remembered, not just that a link was opened.
+ * The launch link's parameter. A Mini App link hands it over in the launch data. A button in the bot's chat
+ * can't, so the bot puts it in the page's address instead.
  */
-export function takeStartTarget(app: TgWebApp | null = tg()): StartTarget | null {
-  const target = decodeStartParam(app?.initDataUnsafe.start_param);
+function startParam(app: TgWebApp | null): string | null | undefined {
+  if (!app) return null;
+  return app.initDataUnsafe.start_param || new URLSearchParams(window.location?.search ?? '').get('startapp');
+}
+
+/** The app was opened with the event link. Unlike `startTarget` this stays true after it was opened. */
+export function launchedForEvent(app: TgWebApp | null = tg()): boolean {
+  return decodeStartParam(startParam(app))?.kind === 'event';
+}
+
+/** The launch itself, by its signature. Telegram Web and Desktop can keep sessionStorage between launches. */
+function launchId(app: TgWebApp | null): string {
+  const initData = app?.initData ?? '';
+  return new URLSearchParams(initData).get('hash') ?? initData;
+}
+
+/**
+ * What the launch link points at, until `markStartOpened`. Safe to call while rendering: React may render a
+ * screen, throw that away and render it again, and the link must still be there the second time.
+ */
+export function startTarget(app: TgWebApp | null = tg()): StartTarget | null {
+  const target = decodeStartParam(startParam(app));
   if (!target) return null;
   try {
-    const initData = app?.initData ?? '';
-    const launch = new URLSearchParams(initData).get('hash') ?? initData;
-    if (sessionStorage.getItem(HANDLED_KEY) === launch) return null;
-    sessionStorage.setItem(HANDLED_KEY, launch);
+    if (sessionStorage.getItem(HANDLED_KEY) === launchId(app)) return null;
   } catch {
     // Without sessionStorage a reload may open the link again; harmless.
   }
   return target;
+}
+
+/** The link has been followed, so a reload or a second visit to the start screen doesn't open it again. */
+export function markStartOpened(app: TgWebApp | null = tg()): void {
+  try {
+    if (startParam(app)) sessionStorage.setItem(HANDLED_KEY, launchId(app));
+  } catch {
+    // As above.
+  }
 }
 
 /** A display name in the style of the demo players: "Abel T.". */
@@ -184,9 +209,13 @@ export function botLink(): string | null {
   return miniAppLink() ?? (BOT ? `https://t.me/${BOT}` : null);
 }
 
-/** The chat with the bot, where a phone number can be shared too. Null when the bot is not configured. */
+/**
+ * The chat with the bot, where a phone number can be shared too. Null when the bot is not configured. Someone
+ * who came for the event takes that along, so the bot sends them on to the room afterwards.
+ */
 export function botChatLink(): string | null {
-  return BOT ? `https://t.me/${BOT}` : null;
+  if (!BOT) return null;
+  return launchedForEvent() ? `https://t.me/${BOT}?start=${encodeStartParam(EVENT_TARGET)}` : `https://t.me/${BOT}`;
 }
 
 /** `botLink` that also opens an invite. A code too long for a link is left out. */
