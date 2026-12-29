@@ -136,7 +136,7 @@ check() {
   if [ "$got" = "$2" ]; then echo "ok    $1"; else echo "WRONG $1: got $got, expected $2"; bad=1; fi
 }
 check "Mini App" 200 "$url/"
-check "API" 401 "$url/v1/categories"
+check "API" 401 "$url/v1/wallet"
 check "internal API is hidden" 404 -X POST "$url/v1/internal/telegram/contact"
 check "admin portal" 200 "$url/$path/"
 echo "Admin portal: $url/$path/"

@@ -70,7 +70,7 @@ systemctl daemon-reload
 systemctl enable --now laynot-api
 sleep 3
 systemctl is-active laynot-api || { journalctl -u laynot-api -n 30 --no-pager; exit 1; }
-code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/v1/categories")"
+code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/v1/wallet")"
 [ "$code" = 401 ] || { echo "The API answered $code, expected 401"; exit 1; }
 ss -ltn "sport = :$port"
 echo "Done: the API runs on 127.0.0.1:$port. Next: the Node server, then nginx (see the guide)."
