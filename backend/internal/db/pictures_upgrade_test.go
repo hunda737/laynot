@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"laynot/backend/internal/db"
@@ -12,7 +13,7 @@ import (
 	"laynot/backend/internal/testutil"
 )
 
-// A release only runs migrations. 0016 and 0017 have to bring a database that already has its bank and players to the same
+// A release only runs migrations. 0016 to 0018 have to bring a database that already has its bank and players to the same
 // questions a fresh install gets from the seed, without losing anything.
 func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 	ctx := context.Background()
@@ -72,6 +73,9 @@ func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 	ord := 0
 	for _, q := range seed.Questions {
 		category := q.Category
+		if newFootball(q.ID) {
+			continue
+		}
 		if category == "capitals" && q.ID[:4] == "geo-" {
 			category = "geography"
 		} else if category == "capitals" || category == "flags" {
@@ -85,6 +89,10 @@ func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 	exec(`UPDATE questions SET status = 'retired' WHERE id = 'geo-13'`)
 	exec(`UPDATE questions SET text = '{"en":"What is the capital of Uganda?","am":"x"}' WHERE id = 'gen-01'`)
 	exec(`UPDATE questions SET text = '{"en":"what is the capital of Albania?","am":"x"}' WHERE id = 'gen-02'`)
+	// Staff wrote a football question that 0018 also has, under the id the portal gave it.
+	exec(`INSERT INTO questions (id, category_id, difficulty, text, choices, fact, status, ord)
+		SELECT 'fb-101', category_id, difficulty, '{"en":"which English club is nicknamed the gunners?","am":"x"}', choices, fact, 'draft', 5000
+		FROM questions WHERE id = 'fb-100'`)
 	exec(`INSERT INTO users (display_name) VALUES ('old player')`)
 	exec(`INSERT INTO player_category (user_id, category_id) SELECT id, 'geography' FROM users`)
 	exec(`INSERT INTO player_seen (user_id, seen_key, question_id, source, last_seen_at, last_correct) SELECT id, 'geo-03', 'geo-03', 'topic', now(), true FROM users`)
@@ -95,16 +103,17 @@ func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 2 || ran[0] != "0016_pictures" || ran[1] != "0017_more_flags_capitals" {
+	if len(ran) != 3 || ran[0] != "0016_pictures" || ran[1] != "0017_more_flags_capitals" || ran[2] != "0018_more_football" {
 		t.Fatalf("applied %v", ran)
 	}
 
 	for sql, want := range map[string]int{
 		`SELECT count(*) FROM categories`: 10,
-		`SELECT count(*) FROM questions`:  before + 100 + 77 + 50 + 49, // two new capitals were already there
+		`SELECT count(*) FROM questions`:  before + 100 + 77 + 50 + 49 + 49, // one new capital and one football question were already there
 		`SELECT count(*) FROM questions WHERE category_id = 'flags' AND picture <> '' AND status = 'published'`:  100,
 		`SELECT count(*) FROM questions WHERE category_id = 'flags' AND picture <> '' AND status = 'in_review'`:  50,
-		`SELECT count(*) FROM questions WHERE status = 'in_review' AND published_at IS NULL`:                     99,
+		`SELECT count(*) FROM questions WHERE status = 'in_review' AND published_at IS NULL`:                     148,
+		`SELECT count(*) FROM questions WHERE category_id = 'football' AND status = 'in_review'`:                 49,
 		`SELECT count(*) FROM questions WHERE category_id = 'capitals'`:                                          148,
 		`SELECT count(*) FROM questions WHERE category_id = 'geography'`:                                         78,
 		`SELECT count(*) FROM questions WHERE id = 'geo-13' AND status = 'retired' AND category_id = 'capitals'`: 1,
@@ -119,16 +128,16 @@ func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 		}
 	}
 
-	// The migration's rows are the seed's rows: seeding afterwards adds only the two that were skipped.
+	// The migration's rows are the seed's rows: seeding afterwards adds only the three that were skipped.
 	res, err := question.Seed(ctx, pool, filepath.Join(root, "seed", "questions.json"), false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Inserted != 2 {
+	if res.Inserted != 3 {
 		t.Errorf("seed inserted %d", res.Inserted)
 	}
 	for _, q := range seed.Questions {
-		if q.Category != "flags" && q.Category != "capitals" {
+		if q.Category != "flags" && q.Category != "capitals" && !newFootball(q.ID) {
 			continue
 		}
 		if q.ID[:4] != "geo-" && one(`SELECT count(*) FROM questions WHERE id = $1 AND text = $2 AND choices = $3 AND fact = $4
@@ -137,3 +146,6 @@ func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 		}
 	}
 }
+
+// newFootball is true for the questions 0018 adds.
+func newFootball(id string) bool { return strings.HasPrefix(id, "fb-2") && len(id) == len("fb-201") }

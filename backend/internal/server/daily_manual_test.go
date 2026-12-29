@@ -585,7 +585,7 @@ func TestPracticeAndListRespectTheDailyReserve(t *testing.T) {
 		t.Fatalf("daily=true: %d", list.Total)
 	}
 	e.must(200, "GET", "/v1/admin/questions?daily=false", ed, nil, &list)
-	if list.Total != 918 {
+	if list.Total != 968 {
 		t.Fatalf("daily=false: %d", list.Total)
 	}
 	e.must(200, "GET", "/v1/admin/questions?daily=false&category=general", ed, nil, &list)
@@ -593,7 +593,7 @@ func TestPracticeAndListRespectTheDailyReserve(t *testing.T) {
 		t.Fatalf("daily=false in general: %d", list.Total)
 	}
 	e.must(200, "GET", "/v1/admin/questions?daily=whatever", ed, nil, &list)
-	if list.Total != 1078 {
+	if list.Total != 1128 {
 		t.Fatalf("an unknown filter should mean all: %d", list.Total)
 	}
 }
