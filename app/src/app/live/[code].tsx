@@ -48,7 +48,8 @@ function Game({ code }: { code: string }) {
 
   const inGame = s?.phase === 'question' || s?.phase === 'reveal';
   const hostInLobby = s?.phase === 'lobby' && room.isHost;
-  const needsConfirm = inGame || hostInLobby;
+  // Not once the room is gone for this phone: the guard would block the way out, with no dialog on screen.
+  const needsConfirm = !room.gone && (inGame || hostInLobby);
   usePreventRemove(needsConfirm && !leaving, () => setDialog({ kind: hostInLobby ? 'close' : 'leave' }));
 
   const rank1 = s?.phase === 'final' && me?.rank === 1;
@@ -98,7 +99,7 @@ function Game({ code }: { code: string }) {
     ) : null;
 
   // ---------- The room is gone ----------
-  if (room.gone) return <Gone reason={room.gone} />;
+  if (room.gone) return <Gone reason={room.gone} onPlayHere={room.playHere} />;
 
   // ---------- Connecting ----------
   if (!s) {
@@ -388,7 +389,7 @@ function Notice({ room }: { room: RoomHandle }) {
 }
 
 /** Why you can't be in this room, with a way out. */
-function Gone({ reason }: { reason: GoneReason }) {
+function Gone({ reason, onPlayHere }: { reason: GoneReason; onPlayHere: () => void }) {
   const { colors } = useTheme();
   const { t } = useT();
   return (
@@ -405,7 +406,8 @@ function Gone({ reason }: { reason: GoneReason }) {
           </Txt>
         </Card>
       </PopIn>
-      <Button label={t('live.back')} onPress={() => router.dismissTo('/live')} />
+      {reason === 'replaced' && <Button label={t('live.playHere')} icon="play" onPress={onPlayHere} />}
+      <Button label={t('live.back')} kind={reason === 'replaced' ? 'secondary' : undefined} onPress={() => router.dismissTo('/live')} />
     </Screen>
   );
 }

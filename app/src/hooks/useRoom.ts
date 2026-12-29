@@ -14,6 +14,10 @@ type Link = 'connecting' | 'live' | 'reconnecting' | 'offline';
 /** Refusals after which the server hangs up for good, so the app must not reconnect. */
 const TERMINAL_ERRORS: string[] = ['room_not_found', 'room_full', 'room_started', 'kicked'];
 
+/** Tells this run of the app apart from the same account on another phone. */
+const INSTANCE = Math.random().toString(36).slice(2);
+const JOIN: ClientMessage = { type: 'join', compact: true, instance: INSTANCE };
+
 /** Games already recorded in this session, so a remount or a resume cannot record one twice. */
 const recorded = new Set<string>();
 
@@ -52,6 +56,8 @@ export interface RoomHandle {
   /** Tell the server you are leaving, then disconnect. Do this before navigating away. */
   leave(): void;
   retry(): void;
+  /** Take the game back after another phone on this account joined. */
+  playHere(): void;
 }
 
 /**
@@ -64,7 +70,7 @@ export function useRoom(code: string): RoomHandle {
   const [link, setLink] = useState<Link>('connecting');
   const [pending, setPending] = useState<{ gameId: string; index: number; pick: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const control = useRef<{ send(m: ClientMessage): void; retry(): void; leave(): void } | null>(null);
+  const control = useRef<{ send(m: ClientMessage): void; retry(): void; playHere(): void; leave(): void } | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 200);
@@ -88,7 +94,7 @@ export function useRoom(code: string): RoomHandle {
         onOpen: () => {
           if (mine !== generation) return;
           opened = true;
-          c?.send({ type: 'join', compact: true });
+          c?.send(JOIN);
         },
         onMessage: (m) => {
           if (mine !== generation) return;
@@ -114,7 +120,7 @@ export function useRoom(code: string): RoomHandle {
       });
       conn = c;
       // A connection that opened before `connect` returned (an instant transport) still has to join.
-      if (opened) c.send({ type: 'join', compact: true });
+      if (opened) c.send(JOIN);
     };
 
     control.current = {
@@ -124,6 +130,15 @@ export function useRoom(code: string): RoomHandle {
         attempt = 0;
         if (timer) clearTimeout(timer);
         conn?.close();
+        setLink('connecting');
+        open();
+      },
+      playHere: () => {
+        over = false;
+        attempt = 0;
+        if (timer) clearTimeout(timer);
+        conn?.close();
+        setRoom(initialRoomState);
         setLink('connecting');
         open();
       },
@@ -178,5 +193,6 @@ export function useRoom(code: string): RoomHandle {
     kick: useCallback((playerId: string) => control.current?.send({ type: 'kick', playerId }), []),
     leave: useCallback(() => control.current?.leave(), []),
     retry: useCallback(() => control.current?.retry(), []),
+    playHere: useCallback(() => control.current?.playHere(), []),
   };
 }

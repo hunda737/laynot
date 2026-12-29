@@ -313,7 +313,7 @@ Transport is a **WebSocket** with small JSON messages, plus two REST calls to cr
 - **Coins:** **5 per right answer, plus 25 for first place** (a tie for first pays the bonus to each). Sent to each player in their `final` snapshot as `coins`, and paid with the wallet's idempotency key **`room:<gameId>:<userId>`**, so a repeat can never pay twice. Do not key on the room code: codes are reused. Until the server wallet exists the app pays through `grantReward` with that same key.
 - **Leaving:** `leave` in the lobby removes the player, and **a host who leaves the lobby closes the room for everyone** (`closed`, `host_left`). `leave` mid-game removes the player from the standings and pays nothing; the others are not held up. If nobody is left, the room closes. After `final`, `leave` is only a disconnect.
 - **Closing:** a room closes when the host leaves the lobby (`host_left`), when staff close it (`admin`), when a lobby sits **30 minutes** with no activity, or **2 minutes after `final`** (`expired`). Everyone connected is sent `closed` and disconnected. A player who comes back to a closed room is sent `closed` again, so keep the reason for about 10 minutes.
-- **Resume:** a dropped player keeps their place. Reconnecting with the same room code and the same user sends a fresh snapshot of the current phase. While away the player is shown as `connected: false`. The clock does not pause for them. A second connection by the same user replaces the first.
+- **Resume:** a dropped player keeps their place. Reconnecting with the same room code and the same user sends a fresh snapshot of the current phase. While away the player is shown as `connected: false`. The clock does not pause for them. A second connection by the same user replaces the first, which is sent `closed`, `replaced` so that it stops reconnecting; the room stays open, and that phone can take the game back by joining again. `join` may carry `instance`, a random id for one run of the app: a new connection with the same `instance` as the old one replaces it silently.
 
 ### Player endpoints (`requireUser`)
 
@@ -332,7 +332,7 @@ A caller who is **already in** a room that is full or started gets `200`, so a d
 
 ```ts
 type ClientMessage =
-  | { type: 'join'; token?: string; name?: string; compact?: boolean }   // first message, and again after every reconnect
+  | { type: 'join'; token?: string; name?: string; compact?: boolean; instance?: string }   // first message, and again after every reconnect
   | { type: 'start' }                                  // host only
   | { type: 'answer'; index: number; pick: number; clientMs: number }
   | { type: 'kick'; playerId: string }                 // host only, lobby only
@@ -342,7 +342,7 @@ type ServerMessage =
   | RoomSnapshot
   | { type: 'answered'; index: number; ids: string[] }   // only to a client that joined with compact
   | { type: 'error'; code: RoomErrorCode; message: string }
-  | { type: 'closed'; reason: 'host_left' | 'admin' | 'expired' }
+  | { type: 'closed'; reason: 'host_left' | 'admin' | 'expired' | 'replaced' }
   | { type: 'kicked'; by: 'host' | 'admin' };
 
 type RoomErrorCode = 'room_not_found' | 'room_full' | 'room_started' | 'kicked'      // the server hangs up after these

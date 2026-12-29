@@ -60,6 +60,8 @@ const (
 	CloseHostLeft = "host_left"
 	CloseAdmin    = "admin"
 	CloseExpired  = "expired"
+	// CloseReplaced is told to one connection only: the same player joined on another phone. The room stays open.
+	CloseReplaced = "replaced"
 )
 
 // Refusal codes. The first five end the connection; the rest leave the game going.

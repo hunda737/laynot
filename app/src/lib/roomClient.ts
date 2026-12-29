@@ -4,7 +4,7 @@ import type { RoomClosedReason, RoomErrorCode, RoomSnapshot, ServerMessage } fro
 const SAMPLES = 8;
 
 /** Why a player can no longer be in the room. */
-export type GoneReason = 'not_found' | 'full' | 'started' | 'kicked' | 'host_left' | 'admin' | 'expired';
+export type GoneReason = 'not_found' | 'full' | 'started' | 'kicked' | 'host_left' | 'admin' | 'expired' | 'replaced';
 
 export interface RoomState {
   snapshot: RoomSnapshot | null;
@@ -33,7 +33,7 @@ const GONE_BY_ERROR: Partial<Record<RoomErrorCode, GoneReason>> = {
   kicked: 'kicked',
 };
 
-const GONE_BY_CLOSE: Record<RoomClosedReason, GoneReason> = { host_left: 'host_left', admin: 'admin', expired: 'expired' };
+const GONE_BY_CLOSE: Record<RoomClosedReason, GoneReason> = { host_left: 'host_left', admin: 'admin', expired: 'expired', replaced: 'replaced' };
 
 /** Apply one server message. `receivedAt` is the phone's own clock when it arrived. */
 export function reduceRoom(state: RoomState, message: ServerMessage, receivedAt: number): RoomState {

@@ -344,7 +344,7 @@ export interface RoomSnapshot {
 
 export type ClientMessage =
   /** First message on every connection, and again after a reconnect. */
-  | { type: 'join'; token?: string; name?: string; compact?: boolean }
+  | { type: 'join'; token?: string; name?: string; compact?: boolean; instance?: string }
   /** Host only, from the lobby, with at least 2 players. */
   | { type: 'start' }
   | { type: 'answer'; index: number; pick: number; clientMs: number }
@@ -363,7 +363,8 @@ export type RoomErrorCode =
   | 'already_answered'
   | 'too_late';
 
-export type RoomClosedReason = 'host_left' | 'admin' | 'expired';
+/** `replaced` goes to one connection only: the same player joined on another phone, and the room stays open. */
+export type RoomClosedReason = 'host_left' | 'admin' | 'expired' | 'replaced';
 
 export type ServerMessage =
   | RoomSnapshot

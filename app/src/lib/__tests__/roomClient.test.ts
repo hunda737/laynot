@@ -74,6 +74,8 @@ describe('reduceRoom', () => {
     expect(reduceRoom(initialRoomState, { type: 'closed', reason: 'host_left' }, 0).gone).toBe('host_left');
     expect(reduceRoom(initialRoomState, { type: 'closed', reason: 'admin' }, 0).gone).toBe('admin');
     expect(reduceRoom(initialRoomState, { type: 'closed', reason: 'expired' }, 0).gone).toBe('expired');
+    // Not a closed room: the same account joined on another phone.
+    expect(reduceRoom(initialRoomState, { type: 'closed', reason: 'replaced' }, 0).gone).toBe('replaced');
     expect(reduceRoom(initialRoomState, { type: 'kicked', by: 'admin' }, 0).gone).toBe('kicked');
   });
 

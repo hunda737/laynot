@@ -861,6 +861,42 @@ func TestReconnectingReplacesTheOldConnection(t *testing.T) {
 	}
 }
 
+// Without the reason, the replaced phone takes the drop for a lost network and reconnects, which pushes the
+// other phone out, and so on until the game ends.
+func TestTheReplacedPhoneIsToldWhy(t *testing.T) {
+	k := newKit(t)
+	code, _ := k.create(1)
+	old := k.join(code, 2)
+	k.join(code, 2)
+	if m := old.last("closed"); m == nil || m["reason"] != "replaced" || !old.isClosed() {
+		t.Fatalf("%v closed=%v", old.last(""), old.isClosed())
+	}
+}
+
+// After a lost network the phone can be back before its old connection has died. It is not another phone.
+func TestAPhoneReplacingItsOwnConnectionIsNotTold(t *testing.T) {
+	k := newKit(t)
+	code, _ := k.create(1)
+	on := func(device string) *fakeConn {
+		id := k.identity(2)
+		id.Device = device
+		c := &fakeConn{}
+		if !k.h.Attach(code, id, c, false) {
+			t.Fatalf("refused: %v", c.last(""))
+		}
+		return c
+	}
+	first := on("a")
+	back := on("a")
+	if first.last("closed") != nil || !first.isClosed() {
+		t.Fatalf("the same phone: %v closed=%v", first.last(""), first.isClosed())
+	}
+	on("b")
+	if m := back.last("closed"); m == nil || m["reason"] != "replaced" {
+		t.Fatalf("another phone: %v", back.last(""))
+	}
+}
+
 func TestResumeMidGameGetsTheCurrentPhase(t *testing.T) {
 	k := newKit(t)
 	g := k.startGame(2)

@@ -365,6 +365,7 @@ func (h *Handlers) live(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	id.Old = !client.Current(r.Context())
+	id.Device = join.Instance
 	if !h.hub.Attach(code, id, conn, join.Compact) {
 		conn.Close()
 		<-writerDone
@@ -400,6 +401,8 @@ type joinMessage struct {
 	Name  string `json:"name"`
 	// Compact asks for short "answered" messages in place of a whole snapshot each time someone answers.
 	Compact bool `json:"compact"`
+	// Instance is a random id for this run of the app, so a phone isn't told that it replaced itself.
+	Instance string `json:"instance"`
 }
 
 // readJoin reads the first message, which has ten seconds to arrive.

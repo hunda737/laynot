@@ -30,6 +30,7 @@ type Identity struct {
 	Name   string // what is shown; "Player" when they have not set one
 	Named  bool   // the name is the player's own
 	Old    bool   // on an older copy of the app, which can't show pictures or name the newest categories
+	Device string // which run of the app is connected; "" from a copy that doesn't say
 }
 
 // Payout is coins a finished game owes a player. GameID and UserID make the wallet's idempotency key
@@ -560,10 +561,14 @@ func (h *Hub) Attach(code string, id Identity, conn Conn, compact bool) bool {
 		p = r.add(id, false)
 	}
 	if p.conn != nil && p.conn != conn { // a second connection by the same player replaces the first
+		// A phone coming back before its old connection has died is not told: it is the one now playing.
+		if id.Device == "" || id.Device != p.Device {
+			p.conn.Send(closedMsg(CloseReplaced))
+		}
 		p.conn.Close()
 	}
 	p.conn, p.compact = conn, compact
-	p.Name, p.Old = id.Name, id.Old
+	p.Name, p.Old, p.Device = id.Name, id.Old, id.Device
 	if !r.started() {
 		r.lastActive = now
 	}
