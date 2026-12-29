@@ -1,7 +1,8 @@
 // Package room runs the Live Room: real multiplayer where up to 20 players answer the same questions at
 // the same time over a WebSocket. The server is the referee: it issues the room code, picks the
 // questions, runs the phase clock, scores every answer, hides other players' picks until the reveal,
-// decides the ranks and pays. Rooms live in memory; nothing about a game survives a restart.
+// decides the ranks and pays. Open rooms live in memory, so a restart
+// ends every game; a started game is saved when it ends (history.go).
 package room
 
 import (

@@ -63,6 +63,8 @@ func NewDeps(pool *pgxpool.Pool, questions *question.Service, w *wallet.Service)
 			return out, nil
 		},
 
+		Save: func(ctx context.Context, g GameRecord) error { return saveGame(ctx, pool, g) },
+
 		Pay: func(ctx context.Context, p Payout) error {
 			return db.WithTx(ctx, pool, func(tx pgx.Tx) error {
 				wl, err := w.Lock(ctx, tx, p.UserID)

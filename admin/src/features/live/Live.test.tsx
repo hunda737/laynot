@@ -138,7 +138,7 @@ describe('<LiveRoomPage>', () => {
     expect(within(rows[0]).getByText('Host')).toBeInTheDocument();
     expect(within(rows[0]).getByText('290')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Disconnected')).toBeInTheDocument();
-    expect(screen.getByText('3 of 20 places taken. This page refreshes every few seconds.')).toBeInTheDocument();
+    expect(screen.getByText('3 of 20 places taken. Highest score first. This page refreshes every few seconds.')).toBeInTheDocument();
   });
 
   it('shows dashes for scores before the game starts', async () => {

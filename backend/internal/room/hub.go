@@ -1,6 +1,7 @@
 package room
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -49,6 +50,8 @@ type Deps struct {
 	Questions func(ctx context.Context, topic question.LiveTopic, n int) ([]Question, error)
 	// Pay credits coins, once per (game, player). Called without the hub's lock.
 	Pay func(ctx context.Context, p Payout) error
+	// Save keeps an ended game, once per game id. Called without the hub's lock; nil keeps none.
+	Save func(ctx context.Context, g GameRecord) error
 }
 
 type player struct {
@@ -90,6 +93,7 @@ type room struct {
 	kicked     map[int64]bool
 	lastActive time.Time
 	finalAt    time.Time
+	recorded   bool // queued for the history
 }
 
 type closedRoom struct {
@@ -106,10 +110,14 @@ type Hub struct {
 	byGame  map[string]*room
 	closed  map[string]closedRoom
 	pending map[string]Payout // owed coins, keyed by game and player
+
+	unsaved  []*GameRecord // ended games not yet written, oldest first
+	toSave   chan struct{} // wakes saveLoop
+	stopping bool          // the server is shutting down
 }
 
 func NewHub(deps Deps) *Hub {
-	return &Hub{now: time.Now, deps: deps, rooms: map[string]*room{}, byGame: map[string]*room{}, closed: map[string]closedRoom{}, pending: map[string]Payout{}}
+	return &Hub{now: time.Now, deps: deps, rooms: map[string]*room{}, byGame: map[string]*room{}, closed: map[string]closedRoom{}, pending: map[string]Payout{}, toSave: make(chan struct{}, 1)}
 }
 
 // SetClock replaces the clock (tests only).
@@ -351,6 +359,7 @@ func (h *Hub) advance(r *room, now time.Time) bool {
 				r.enter(PhaseFinal, r.index, r.phaseEnd, 0)
 				r.finalAt = r.phaseStart
 				h.owe(r)
+				h.record(r, EndFinished, r.finalAt)
 			}
 		}
 	}
@@ -384,6 +393,14 @@ func (h *Hub) owe(r *room) {
 func (h *Hub) closeRoom(r *room, reason string, now time.Time) {
 	if h.rooms[r.code] != r {
 		return
+	}
+	switch { // a game that reached the end is already recorded
+	case reason == CloseAdmin:
+		h.record(r, EndClosed, now)
+	case h.stopping:
+		h.record(r, EndShutdown, now)
+	default:
+		h.record(r, EndAbandoned, now)
 	}
 	delete(h.rooms, r.code)
 	delete(h.byGame, r.id)
@@ -813,14 +830,23 @@ func (h *Hub) Owed() int {
 	return len(h.pending)
 }
 
-// Run ticks until ctx ends, then closes every room.
+// Run ticks until ctx ends, then closes every room and saves what it can of their games.
 func (h *Hub) Run(ctx context.Context) {
+	saving := make(chan struct{})
+	go func() {
+		defer close(saving)
+		h.saveLoop(ctx)
+	}()
 	t := time.NewTicker(250 * time.Millisecond)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			h.CloseAll()
+			<-saving
+			last, cancel := context.WithTimeout(context.Background(), saveTimeout)
+			defer cancel()
+			h.SaveHistory(last)
 			return
 		case <-t.C:
 			h.Tick(ctx)
@@ -833,6 +859,7 @@ func (h *Hub) CloseAll() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
+	h.stopping = true
 	for _, r := range slices.Collect(mapValues(h.rooms)) {
 		h.closeRoom(r, CloseExpired, now)
 	}
@@ -883,6 +910,11 @@ func (h *Hub) detail(r *room, now time.Time) AdminDetail {
 			ap.Score, ap.Correct = &pts, &ok
 		}
 		d.Players = append(d.Players, ap)
+	}
+	if r.started() { // highest score first; the list is in join order, which a tie keeps
+		slices.SortStableFunc(d.Players, func(a, b AdminPlayer) int {
+			return cmp.Or(cmp.Compare(*b.Score, *a.Score), cmp.Compare(*b.Correct, *a.Correct))
+		})
 	}
 	return d
 }

@@ -358,7 +358,7 @@ Every step is in `duel_events` (`created`, `joined`, `played`, `claimed`, `voide
 
 ### Live rooms 🔒
 
-Up to 50 players answer the same questions at once: 7, or what an admin has set. A room lives **in memory** (a `room.Hub`), so a restart ends every game; only staff actions are kept, in `room_events`. A phase clock drives the game (15 s question, 3 s reveal, and the ranking once at the end), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
+Up to 50 players answer the same questions at once: 7, or what an admin has set. An open room lives **in memory** (a `room.Hub`), so a restart ends every game. A started game is saved when it ends ([history](#live-room-history)), and staff actions are kept in `room_events`. A phase clock drives the game (15 s question, 3 s reveal, and the ranking once at the end), checked every 250 ms by `Hub.Run`, which `serve` starts next to the daily jobs. Questions come from `question.Service.LiveQuestions` (see [live question pools](#live-question-pools)) and are copied into the room when it opens, so a later edit or pool switch doesn't change an open game. A host runs at most 3 rooms (`409 room_limit`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -393,11 +393,20 @@ Staff (editor reads, admin changes, served from the hub):
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/v1/admin/rooms` | `{rooms}`, newest first, the rooms open now |
-| GET | `/v1/admin/rooms/{id}` | `{room, players}` (`id` is the game id). `404 room_not_found` once it has closed |
+| GET | `/v1/admin/rooms/{id}` | `{room, players}` (`id` is the game id). Once started, `players` are highest score first; in the lobby, in join order. `404 room_not_found` once it has closed |
 | POST | `/v1/admin/rooms/{id}/close` | Admin only. `{note}` required (`400 note_invalid`). `204`. Players are told `closed: admin`; **nothing is paid** |
 | POST | `/v1/admin/rooms/{id}/players/{userId}/kick` | Admin only. `{note}` required. Returns the room. `404 room_player_not_found`, `409 host_cannot_be_removed`. The player is barred from rejoining |
 
+| GET | `/v1/admin/room-history?page=` | `{games, total, page}`: ended games, the latest started first, 50 a page |
+| GET | `/v1/admin/room-history/{id}` | `{game, players, questions}`; players highest score first. `404 game_not_found` |
+
 Staff closes and kicks are kept in `room_events`.
+
+##### Live room history
+
+A game that was **started** is written once (tables `room_games`, `room_game_players`, `room_game_questions`, migration `0019`) when it reaches the final, staff close it, everyone leaves, or the server stops (`ended`: `finished`, `closed`, `abandoned`, `shutdown`). A lobby that never started isn't kept. It holds the players (score, rank, right answers, coins, whether they left; a player who left has no rank) and, for each question asked, how many got it right, wrong or didn't answer. Coins are those the game owed, so only a finished game shows any.
+
+Writing happens outside the hub's lock and off its clock. A write that fails is logged and tried again every 10 seconds; up to 500 games wait, and then the oldest is dropped. **A game is lost** if the server is killed or crashes before it is written. Games played before migration `0019` were never recorded.
 
 #### Request limits
 

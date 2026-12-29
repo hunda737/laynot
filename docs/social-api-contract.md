@@ -387,12 +387,26 @@ interface RoomSnapshot {
 
 | Call | Notes |
 | --- | --- |
-| `GET /v1/admin/rooms` | `{rooms: AdminRoom[]}`: the rooms open now, newest first. No history |
-| `GET /v1/admin/rooms/{id}` | `AdminRoomDetail`. **404 `room_not_found`** once it has closed (the portal tells that apart from a server with no live rooms). `{id}` is the game id, not the code |
+| `GET /v1/admin/rooms` | `{rooms: AdminRoom[]}`: the rooms open now, newest first. Ended games are in the history |
+| `GET /v1/admin/rooms/{id}` | `AdminRoomDetail`. **404 `room_not_found`** once it has closed (the portal tells that apart from a server with no live rooms). `{id}` is the game id, not the code. Once started, `players` are highest score first |
+| `GET /v1/admin/room-history?page=` | `{games: RoomGame[], total, page}`: started games that have ended, the latest started first, 50 a page |
+| `GET /v1/admin/room-history/{id}` | `{game: RoomGame, players, questions}`, players highest score first. **404 `game_not_found`** |
 | `POST /v1/admin/rooms/{id}/close` | **Admin only.** Body `{note}` (required). Closes the room for everyone (`closed`, `admin`). The game pays no coins. `204` |
 | `POST /v1/admin/rooms/{id}/players/{userId}/kick` | **Admin only.** Body `{note}` (required). Removes the player (`kicked`, `admin`) and bars them from the room. Works in any phase. Returns `AdminRoomDetail`. **404 `room_player_not_found`** |
 
 ```ts
+interface RoomGame {
+  id: string; code: string;
+  hostId: number; hostName: string | null;
+  category: string; poolId: number | null; poolName: string;   // the host's choice, if any
+  maxPlayers: number; questions: number; players: number;
+  createdAt: string; startedAt: string; endedAt: string;
+  ended: 'finished' | 'closed' | 'abandoned' | 'shutdown';
+}
+// GET /v1/admin/room-history/{id} also returns:
+//   players:   { userId, name | null, host, left, rank | null, score, correct, coins }[]
+//   questions: { index, questionId, text: { en, am }, right, wrong, noAnswer }[]   // those asked
+
 interface AdminRoom {
   id: string; code: string;
   hostId: number; hostName: string | null;

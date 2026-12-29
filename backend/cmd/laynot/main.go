@@ -213,7 +213,18 @@ func serve(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) error {
 	deps := server.NewDeps(pool, cfg, codes)
 	go runJobs(ctx, deps)
 	go runAlerts(ctx, deps)
-	go deps.Rooms.Run(ctx) // the Live Room clock; it hangs up every room when ctx ends
+	// The Live Room clock. When ctx ends it hangs up every room and saves their games, which has to finish
+	// before the database is closed.
+	roomsCtx, stopRooms := context.WithCancel(ctx)
+	roomsDone := make(chan struct{})
+	go func() {
+		defer close(roomsDone)
+		deps.Rooms.Run(roomsCtx)
+	}()
+	defer func() {
+		stopRooms()
+		<-roomsDone
+	}()
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(cfg.BindHost, cfg.Port),

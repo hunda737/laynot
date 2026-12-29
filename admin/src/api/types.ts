@@ -634,7 +634,7 @@ export interface AdminDuelList {
 }
 
 // --- Live rooms ------------------------------------------------------------------------------
-// Not served by the backend yet. The shapes are the contract in docs/social-api-contract.md §4.
+// The shapes are the contract in docs/social-api-contract.md §4.
 
 /** The room's stage, as the players see it. */
 export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'final';
@@ -676,6 +676,66 @@ export interface AdminRoomDetail {
 
 export interface AdminRoomList {
   rooms: AdminRoom[];
+}
+
+/** How a started game ended: at the last question, closed by staff, everyone left, or the server stopped. */
+export type GameEnd = 'finished' | 'closed' | 'abandoned' | 'shutdown';
+
+/** A started game that has ended. `id` is the id its room had. */
+export interface RoomGame {
+  id: string;
+  code: string;
+  hostId: number;
+  hostName: string | null;
+  /** The topic the host chose; '' when none. */
+  category: string;
+  poolId: number | null;
+  /** '' when the host chose no pool, or the pool was gone by the time the game was saved. */
+  poolName: string;
+  maxPlayers: number;
+  questions: number;
+  createdAt: string;
+  startedAt: string;
+  endedAt: string;
+  ended: GameEnd;
+  /** Everyone who was in the game when it started. */
+  players: number;
+}
+
+export interface RoomGamePlayer {
+  userId: number;
+  name: string | null;
+  host: boolean;
+  /** Left, or was removed, before the game ended. */
+  left: boolean;
+  /** Null for a player who left. */
+  rank: number | null;
+  score: number;
+  correct: number;
+  coins: number;
+}
+
+/** One question that was asked, and how the players did on it. */
+export interface RoomGameQuestion {
+  index: number;
+  questionId: string;
+  text: { en: string; am: string };
+  right: number;
+  wrong: number;
+  noAnswer: number;
+}
+
+export interface RoomGameDetail {
+  game: RoomGame;
+  /** Highest score first. */
+  players: RoomGamePlayer[];
+  questions: RoomGameQuestion[];
+}
+
+export interface RoomGameList {
+  games: RoomGame[];
+  total: number;
+  page: number;
 }
 
 // --- Broadcasts -------------------------------------------------------------------------------

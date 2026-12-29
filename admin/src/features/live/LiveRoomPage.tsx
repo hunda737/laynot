@@ -86,7 +86,12 @@ export function LiveRoomPage() {
         {back}
         <PageHeader title="Live room" />
         {gone ? (
-          <EmptyState title="This room has closed">Rooms disappear as soon as the game ends or the host leaves.</EmptyState>
+          <EmptyState title="This room has closed">
+            A game that had started is kept in the history.{' '}
+            <Link to={`/live/history/${encodeURIComponent(id)}`} className="text-indigo-700 hover:underline">
+              See how it went
+            </Link>
+          </EmptyState>
         ) : (
           <ErrorBanner error={notServedYet(query.error, 'Live rooms')} onRetry={() => void query.refetch()} title="Couldn't load this room" />
         )}
@@ -155,7 +160,7 @@ export function LiveRoomPage() {
         empty={<EmptyState title="Nobody is in this room" />}
       />
       <p className="mt-2 text-xs text-slate-500">
-        {room.players} of {room.maxPlayers} places taken. This page refreshes every few seconds.
+        {room.players} of {room.maxPlayers} places taken.{room.startedAt && ' Highest score first.'} This page refreshes every few seconds.
       </p>
 
       <NoteDialog open={closing} title="Close this room?" confirmLabel="Close room" loading={closed.isPending} onCancel={() => setClosing(false)} onConfirm={(note) => closed.mutate(note)}>

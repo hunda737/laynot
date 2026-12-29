@@ -1,8 +1,13 @@
 import { request } from './client';
-import type { AdminRoomDetail, AdminRoomList } from './types';
+import type { AdminRoomDetail, AdminRoomList, RoomGameDetail, RoomGameList } from './types';
 
-/** The rooms that are open now. There is no history: a closed room is gone from this list. */
+/** The rooms that are open now. A closed room leaves this list; its game, if it had started, is in the history. */
 export const listRooms = () => request<AdminRoomList>('GET', '/v1/admin/rooms');
+
+/** Games that have ended, the latest first. */
+export const listRoomGames = (page: number) => request<RoomGameList>('GET', `/v1/admin/room-history?page=${page}`);
+
+export const getRoomGame = (id: string) => request<RoomGameDetail>('GET', `/v1/admin/room-history/${encodeURIComponent(id)}`);
 
 /** `id` is the game's id, not the 4-digit code: codes are reused. */
 export const getRoom = (id: string) => request<AdminRoomDetail>('GET', `/v1/admin/rooms/${encodeURIComponent(id)}`);

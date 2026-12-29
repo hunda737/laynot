@@ -1,4 +1,4 @@
-import type { RoomPhase } from '@/api/types';
+import type { GameEnd, RoomPhase } from '@/api/types';
 import type { Tone } from '@/components/Badge';
 
 export const ROOM_PHASE: Record<RoomPhase, { label: string; tone: Tone }> = {
@@ -6,6 +6,13 @@ export const ROOM_PHASE: Record<RoomPhase, { label: string; tone: Tone }> = {
   question: { label: 'Question', tone: 'amber' },
   reveal: { label: 'Showing answer', tone: 'amber' },
   final: { label: 'Finished', tone: 'green' },
+};
+
+export const GAME_END: Record<GameEnd, { label: string; tone: Tone }> = {
+  finished: { label: 'Finished', tone: 'green' },
+  closed: { label: 'Closed by staff', tone: 'red' },
+  abandoned: { label: 'Everyone left', tone: 'amber' },
+  shutdown: { label: 'Server restarted', tone: 'slate' },
 };
 
 /** "Question 3 of 7" while playing, the phase label otherwise. */

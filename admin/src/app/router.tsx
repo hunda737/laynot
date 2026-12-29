@@ -7,6 +7,8 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { LeaderboardPage } from '@/features/leaderboard/LeaderboardPage';
 import { DuelDetailPage } from '@/features/duels/DuelDetailPage';
 import { DuelsPage } from '@/features/duels/DuelsPage';
+import { LiveGamePage } from '@/features/live/LiveGamePage';
+import { LiveHistoryPage } from '@/features/live/LiveHistoryPage';
 import { LivePage } from '@/features/live/LivePage';
 import { LiveRoomPage } from '@/features/live/LiveRoomPage';
 import { LivePoolPage } from '@/features/livepools/LivePoolPage';
@@ -56,6 +58,8 @@ export const routes = [
       { path: '/duels/:id', element: <DuelDetailPage /> },
       { path: '/live', element: <LivePage /> },
       { path: '/live/:id', element: <LiveRoomPage /> },
+      { path: '/live/history', element: <LiveHistoryPage /> },
+      { path: '/live/history/:id', element: <LiveGamePage /> },
       { path: '/live-pools', element: <LivePoolsPage /> },
       { path: '/live-pools/:id', element: <LivePoolPage /> },
       {

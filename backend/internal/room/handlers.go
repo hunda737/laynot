@@ -55,6 +55,8 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor, require
 	admin("PUT /v1/admin/live-rooms/settings", h.putSettings)
 	editor("GET /v1/admin/rooms", h.adminList)
 	editor("GET /v1/admin/rooms/{id}", h.adminGet)
+	editor("GET /v1/admin/room-history", h.historyList)
+	editor("GET /v1/admin/room-history/{id}", h.historyGet)
 	admin("POST /v1/admin/rooms/{id}/close", h.adminClose)
 	admin("POST /v1/admin/rooms/{id}/players/{userId}/kick", h.adminKick)
 }
@@ -490,8 +492,7 @@ func (h *Handlers) adminKick(w http.ResponseWriter, r *http.Request) error {
 	return httpx.OK(w, d)
 }
 
-// audit keeps staff actions. Rooms are in memory, so this is the only record of a room that was closed or
-// had a player removed.
+// audit keeps staff actions, with the reason given. The game's history doesn't say who did what.
 func (h *Handlers) audit(ctx context.Context, action, gameID string, user *int64, actor int64, note string) {
 	if _, err := h.pool.Exec(ctx, `INSERT INTO room_events (game_id, action, actor_id, user_id, note, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
 		gameID, action, actor, user, note, h.hub.now()); err != nil {
