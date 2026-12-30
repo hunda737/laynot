@@ -8,7 +8,8 @@ import (
 	"laynot/backend/internal/httpx"
 )
 
-// mountPools registers the staff routes for live question pools: editors and admins.
+// mountPools registers the staff routes for live question pools: editors and admins. Only an admin may reset one, which
+// the service checks.
 func (h *Handlers) mountPools(editor func(pattern string, fn httpx.HandlerFunc)) {
 	editor("GET /v1/admin/live-pools", h.poolList)
 	editor("POST /v1/admin/live-pools", h.poolCreate)
@@ -17,6 +18,7 @@ func (h *Handlers) mountPools(editor func(pattern string, fn httpx.HandlerFunc))
 	editor("DELETE /v1/admin/live-pools/{id}", h.poolDelete)
 	editor("POST /v1/admin/live-pools/{id}/activate", h.poolSwitch(true))
 	editor("POST /v1/admin/live-pools/{id}/deactivate", h.poolSwitch(false))
+	editor("POST /v1/admin/live-pools/{id}/reset", h.poolReset)
 	editor("GET /v1/admin/live-pools/{id}/questions", h.poolQuestions)
 	editor("POST /v1/admin/live-pools/{id}/questions", h.poolAdd)
 	editor("POST /v1/admin/live-pools/{id}/questions/remove", h.poolRemove)
@@ -114,6 +116,18 @@ func (h *Handlers) poolSwitch(active bool) httpx.HandlerFunc {
 		}
 		return httpx.OK(w, p)
 	}
+}
+
+func (h *Handlers) poolReset(w http.ResponseWriter, r *http.Request) error {
+	id, err := poolID(r)
+	if err != nil {
+		return err
+	}
+	p, err := h.svc.ResetPool(r.Context(), auth.MustPrincipal(r.Context()), id)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, p)
 }
 
 func (h *Handlers) poolQuestions(w http.ResponseWriter, r *http.Request) error {

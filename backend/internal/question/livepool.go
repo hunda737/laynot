@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"laynot/backend/internal/auth"
-	"laynot/backend/internal/client"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
 )
@@ -40,12 +39,6 @@ func liveRamp(total int) []levelCount {
 	return []levelCount{{"easy", side}, {"medium", total - 2*side}, {"hard", side}}
 }
 
-// LiveTopic is what a room plays. The zero value means the active pool, or general questions when none is.
-type LiveTopic struct {
-	PoolID   int64  `json:"poolId,omitempty"`
-	Category string `json:"category,omitempty"`
-}
-
 // LevelCounts is how many usable questions of each level there are.
 type LevelCounts struct {
 	Easy   int `json:"easy"`
@@ -63,6 +56,9 @@ type LivePool struct {
 	Levels    LevelCounts `json:"levels"`
 	// Paused would be usable if their category weren't hidden.
 	Paused int `json:"paused"`
+	// Total is Usable with near duplicates counted once; Left is how many of those this round hasn't played.
+	Total int `json:"total"`
+	Left  int `json:"left"`
 }
 
 // PoolRef names a pool a question is in.
@@ -87,10 +83,13 @@ func (s *Service) queryPools(ctx context.Context, q db.Querier, id int64) ([]Liv
 			count(q.id) FILTER (WHERE `+usable+` AND `+LevelSQL+` = 'easy'),
 			count(q.id) FILTER (WHERE `+usable+` AND `+LevelSQL+` = 'medium'),
 			count(q.id) FILTER (WHERE `+usable+` AND `+LevelSQL+` = 'hard'),
-			count(q.id) FILTER (WHERE `+liveReady("$1")+` AND NOT `+NotHidden+`)
+			count(q.id) FILTER (WHERE `+liveReady("$1")+` AND NOT `+NotHidden+`),
+			count(DISTINCT coalesce(q.group_id, q.id)) FILTER (WHERE `+usable+`),
+			count(DISTINCT coalesce(q.group_id, q.id)) FILTER (WHERE `+usable+` AND coalesce(u.last, 0) <= p.round_draw)
 		FROM live_pools p
 		LEFT JOIN live_pool_questions m ON m.pool_id = p.id
 		LEFT JOIN questions q ON q.id = m.question_id
+		LEFT JOIN `+lastDraws+` u ON u.key = coalesce(q.group_id, q.id)
 		WHERE $2 = 0 OR p.id = $2
 		GROUP BY p.id ORDER BY p.active DESC, lower(p.name)`, s.now(), id)
 	if err != nil {
@@ -100,7 +99,7 @@ func (s *Service) queryPools(ctx context.Context, q db.Querier, id int64) ([]Liv
 	out := []LivePool{}
 	for rows.Next() {
 		var p LivePool
-		if err := rows.Scan(&p.ID, &p.Name, &p.Active, &p.Questions, &p.Levels.Easy, &p.Levels.Medium, &p.Levels.Hard, &p.Paused); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Active, &p.Questions, &p.Levels.Easy, &p.Levels.Medium, &p.Levels.Hard, &p.Paused, &p.Total, &p.Left); err != nil {
 			return nil, err
 		}
 		p.Usable = p.Levels.Easy + p.Levels.Medium + p.Levels.Hard
@@ -394,137 +393,4 @@ func poolsOf(ctx context.Context, q db.Querier, ids []string) (map[string][]Pool
 	var ref PoolRef
 	_, err = pgx.ForEachRow(rows, []any{&id, &ref.ID, &ref.Name}, func() error { out[id] = append(out[id], ref); return nil })
 	return out, err
-}
-
-// --- Picking a room's questions --------------------------------------------------------------
-
-type liveCand struct{ id, key, level string }
-
-// ErrNotEnough means there aren't enough questions for a room's game.
-var ErrNotEnough = httpx.Conflict("not_enough_questions", "there aren't enough questions for a room yet")
-
-var errTopic = httpx.BadRequest("topic_invalid", "that topic doesn't exist")
-
-func (s *Service) liveCands(ctx context.Context, sql string, args ...any) ([]liveCand, error) {
-	rows, err := s.pool.Query(ctx, `SELECT q.id, coalesce(q.group_id, q.id), `+LevelSQL+` FROM questions q
-		WHERE `+sql+` ORDER BY random()`, args...)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (liveCand, error) {
-		var c liveCand
-		err := row.Scan(&c.id, &c.key, &c.level)
-		return c, err
-	})
-}
-
-// general is what Topic Play may serve, for one category or all of them.
-func (s *Service) general(ctx context.Context, category string) ([]liveCand, error) {
-	return s.liveCands(ctx, ServableSQL("$1", "$2", "$3")+client.NoPictures(ctx)+` AND ($4 = '' OR q.category_id = $4)`,
-		s.now(), s.Today(), ReleaseDays, category)
-}
-
-func (s *Service) topicCands(ctx context.Context, topic LiveTopic) ([]liveCand, error) {
-	switch {
-	case topic.PoolID != 0 && topic.Category != "":
-		return nil, errTopic
-	case topic.Category != "":
-		if _, open, err := categoryOpen(ctx, s.pool, topic.Category); err != nil {
-			return nil, err
-		} else if !open {
-			return nil, errTopic
-		}
-		return s.general(ctx, topic.Category)
-	}
-	id := topic.PoolID
-	if id == 0 {
-		err := s.pool.QueryRow(ctx, `SELECT id FROM live_pools WHERE active`).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		var exists bool
-		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM live_pools WHERE id = $1)`, id).Scan(&exists); err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, errTopic
-		}
-	}
-	return s.liveCands(ctx, liveUsable("$1")+` AND EXISTS (SELECT 1 FROM live_pool_questions m
-		WHERE m.pool_id = $2 AND m.question_id = q.id)`, s.now(), id)
-}
-
-// pickLive takes total questions: the ramp from the topic, then any level from the topic, then general
-// questions for the levels still missing, then anything general. It never takes a question (or a near
-// duplicate of one) twice, and returns them easy to hard.
-func pickLive(topic, general []liveCand, total int) []string {
-	ramp := liveRamp(total)
-	var chosen []liveCand
-	used := map[string]bool{}
-	have := map[string]int{}
-	take := func(from []liveCand, level string, n int) {
-		for _, c := range from {
-			if n <= 0 || len(chosen) >= total {
-				return
-			}
-			if used[c.key] || (level != "" && c.level != level) {
-				continue
-			}
-			used[c.key], have[c.level] = true, have[c.level]+1
-			chosen = append(chosen, c)
-			n--
-		}
-	}
-	for _, step := range ramp {
-		take(topic, step.Level, step.N)
-	}
-	take(topic, "", total)
-	for _, step := range ramp {
-		take(general, step.Level, step.N-have[step.Level])
-	}
-	take(general, "", total)
-
-	slices.SortStableFunc(chosen, func(a, b liveCand) int {
-		return slices.Index(Difficulties, a.level) - slices.Index(Difficulties, b.level)
-	})
-	ids := make([]string, len(chosen))
-	for i, c := range chosen {
-		ids[i] = c.id
-	}
-	return ids
-}
-
-// LiveQuestions picks the total questions of one room game and returns their content, at the level served.
-func (s *Service) LiveQuestions(ctx context.Context, topic LiveTopic, total int) ([]PlayQuestion, error) {
-	own, err := s.topicCands(ctx, topic)
-	if err != nil {
-		return nil, err
-	}
-	general, err := s.general(ctx, "")
-	if err != nil {
-		return nil, err
-	}
-	ids := pickLive(own, general, total)
-	if len(ids) < total {
-		return nil, ErrNotEnough
-	}
-	byID, err := getQuestions(ctx, s.pool, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]PlayQuestion, 0, total)
-	for _, id := range ids {
-		q := byID[id]
-		if q == nil {
-			return nil, ErrNotEnough
-		}
-		p := q.Play()
-		p.Difficulty = q.EffectiveLevel()
-		out = append(out, p)
-	}
-	return out, nil
 }

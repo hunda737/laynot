@@ -237,15 +237,23 @@ export interface DuelsApi {
 
 export type RoomPhase = 'lobby' | 'question' | 'reveal' | 'final';
 
-/** What a room plays: a named pool (staff only) or a category. Neither means the active pool, else anything. */
+/** What a room plays: pools (staff only) or a category. Neither means the active pool, else anything. One pool is `poolId`, several are `poolIds`. */
 export interface RoomTopic {
   poolId?: number;
+  poolIds?: number[];
   category?: string;
 }
 
 /** An admin's choices for a new room. Left out, the server decides. */
 export interface RoomChoice extends RoomTopic {
   maxPlayers?: number;
+  questions?: number;
+}
+
+/** How many different questions some pools hold together, and how many this round has not played. */
+export interface PoolCount {
+  total: number;
+  left: number;
 }
 
 /** Whether this player may open a room, and what an admin can choose from. */
@@ -255,9 +263,13 @@ export interface RoomOptions {
   minPlayers: number;
   /** The largest room that can be opened. */
   maxPlayers: number;
-  /** Questions in a game: a topic with fewer usable ones is filled up with general questions. */
+  /** Questions in a game unless the host chooses: a topic with fewer usable ones is filled up with general questions. */
   questions: number;
-  pools: { id: number; name: string; active: boolean; usable: number }[];
+  /** The range the host may choose from. An older server leaves these out, and then takes no number. */
+  minQuestions?: number;
+  maxQuestions?: number;
+  /** An older server leaves out `total` and `left`. */
+  pools: ({ id: number; name: string; active: boolean; usable: number } & Partial<PoolCount>)[];
   categories: { id: string; name: { en: string; am: string }; usable: number }[];
 }
 
@@ -423,6 +435,8 @@ export interface RoomsApi {
   create(choice?: RoomChoice): Promise<RoomInfo>;
   /** Whether this player may open a room. */
   options(): Promise<RoomOptions>;
+  /** For an admin: these pools counted together, each question once. */
+  poolCount(pools: number[]): Promise<PoolCount>;
   /** Check a code before joining. Does not join. */
   lookup(code: string): Promise<RoomLookup>;
   /** The event room right now. Asked every few seconds by a player who is waiting. */

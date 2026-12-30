@@ -20,6 +20,7 @@ import { useRoom, type RoomHandle } from '@/hooks/useRoom';
 import { useRoomOptions } from '@/hooks/useRoomOptions';
 import { useT, type StringKey } from '@/i18n';
 import { isRoomCode, LIVE_MIN_PLAYERS, LIVE_TIME_MS, playable } from '@/lib/live';
+import { againChoice } from '@/lib/liveTopic';
 import { lobbyPlayers, topRows, TOP_SHOWN } from '@/lib/lobby';
 import { myMarks, myStanding, type GoneReason } from '@/lib/roomClient';
 import { ApiError, getApi, useIsLive, type RoomPlayerView, type RoomStandingRow, type RoomTopic } from '@/services/api';
@@ -237,7 +238,7 @@ function Game({ code }: { code: string }) {
         {!room.isHost && <NextGame onJoin={joinNext} holdMs={RESULT_HOLD_MS} />}
         <StandingsList rows={rows} you={s.you} />
         <FadeInUp delay={300} style={{ gap: space.md }}>
-          <PlayAgain onBefore={room.leave} maxPlayers={s.maxPlayers} topic={s.topic} />
+          <PlayAgain onBefore={room.leave} maxPlayers={s.maxPlayers} total={s.total} topic={s.topic} />
           <Button label={t('live.leave')} kind="secondary" onPress={leaveNow} />
         </FadeInUp>
         <Confetti fire={me?.rank === 1} />
@@ -438,8 +439,8 @@ function Gone({ reason, onPlayHere, onJoin }: { reason: GoneReason; onPlayHere: 
   );
 }
 
-/** Opens a fresh room with the same size and topic, leaving this finished one first. Only for who may host. */
-function PlayAgain({ onBefore, maxPlayers, topic }: { onBefore: () => void; maxPlayers: number; topic?: RoomTopic }) {
+/** Opens a fresh room with the same size, number of questions and topic, leaving this finished one first. Only for who may host. */
+function PlayAgain({ onBefore, maxPlayers, total, topic }: { onBefore: () => void; maxPlayers: number; total: number; topic?: RoomTopic }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -455,11 +456,10 @@ function PlayAgain({ onBefore, maxPlayers, topic }: { onBefore: () => void; maxP
           setBusy(true);
           setFailed(false);
           try {
-            const size = { maxPlayers: Math.min(maxPlayers, options.maxPlayers) };
             const { create } = getApi().rooms;
             // The topic may have been hidden or removed since. Then play any topic rather than not at all.
-            const next = await create(options.canChoose ? { ...topic, ...size } : undefined).catch((e: unknown) => {
-              if (e instanceof ApiError && e.code === 'topic_invalid') return create(size);
+            const next = await create(againChoice(options, { maxPlayers, total, topic })).catch((e: unknown) => {
+              if (e instanceof ApiError && e.code === 'topic_invalid') return create(againChoice(options, { maxPlayers, total }));
               throw e;
             });
             onBefore();

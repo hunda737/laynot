@@ -372,8 +372,9 @@ Up to 200 players answer the same questions at once: 7, or what an admin has set
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/v1/rooms/options` | `{canCreate, canChoose, minPlayers, maxPlayers, questions, pools, categories}`. `canChoose` is true for admins only; only they get `pools` (`id, name, active, usable`) and `categories` (`id, name, usable`) |
-| POST | `/v1/rooms` | Optional body `{maxPlayers?, poolId?, category?}`, for admins. `403 rooms_admin_only` when the caller may not open rooms, `403 forbidden` when a non-admin sends a choice, `400 max_players_invalid` / `topic_invalid`, `409 not_enough_questions`. `201 {code, hostName, players, maxPlayers, phase}`. The 4-digit code is random and may be reused once a room has closed; each game has its own id (`<code>-<base36 time>`) |
+| GET | `/v1/rooms/options` | `{canCreate, canChoose, minPlayers, maxPlayers, questions, minQuestions, maxQuestions, pools, categories}`. `canChoose` is true for admins only; only they get `pools` (`id, name, active, usable, total, left`) and `categories` (`id, name, usable`) |
+| GET | `/v1/rooms/pool-count?pools=1,2` | Admins. `{total, left}` for these pools together: different questions, and how many this round has not played |
+| POST | `/v1/rooms` | Optional body `{maxPlayers?, questions?, poolId?, poolIds?, category?}`, for admins. `poolIds` mixes up to 20 pools evenly; `poolId` is one pool, as older apps send it. `questions` left out means the `live_questions` setting. `403 rooms_admin_only` when the caller may not open rooms, `403 forbidden` when a non-admin sends a choice, `400 max_players_invalid` / `questions_invalid` / `topic_invalid`, `409 not_enough_questions`. `201 {code, hostName, players, maxPlayers, phase}`. The 4-digit code is random and may be reused once a room has closed; each game has its own id (`<code>-<base36 time>`) |
 | GET | `/v1/rooms/{code}` | The same shape. `404 room_not_found`, `410 room_closed` (remembered for 10 minutes), `409 full` / `started` / `kicked`. Someone already in a full or started room may still look it up, so a dropped player can resume |
 | GET | `/v1/rooms/{code}/live` | WebSocket (`github.com/coder/websocket`). The **first message** must be `{type: "join", token, name?}` (a browser can't set headers); within 10 s or the socket is closed. `unauthorized` and `bad_message` are the extra socket errors. Browser origins must be in `CORS_ORIGINS` |
 
@@ -445,9 +446,12 @@ A pool is a named set of questions for live rooms; at most one is **active**. A 
 | GET, POST | `/v1/admin/live-pools` | List with usable counts per level; create `{name}` |
 | GET, PATCH, DELETE | `/v1/admin/live-pools/{id}` | Read, rename, delete (`409 pool_active`). Deleting keeps the questions |
 | POST | `/v1/admin/live-pools/{id}/activate`, `/deactivate` | Activating switches off the other one |
+| POST | `/v1/admin/live-pools/{id}/reset` | **Admin only.** Every question counts as unplayed in this pool again |
 | GET | `/v1/admin/live-pools/{id}/questions` | The question list, filtered to the pool |
 | POST | `/v1/admin/live-pools/{id}/questions` | `{ids, dryRun?}`, up to 500: `{done, failed, hides}`. A draft may be added before it is published. Refusals: `not_found`, `retired`, `expired`, `daily`, `scheduled`. `hides` names categories that would drop out of Topic Play |
 | POST | `/v1/admin/live-pools/{id}/questions/remove` | `{ids}`: `{done, failed}` |
+
+**No repeats.** A room draws its questions when it opens and saves the draw in `live_question_draws`, one room at a time, so a restart forgets nothing and rooms opened together share nothing. A room that never starts has still used its questions. A question, or a near duplicate (`group_id`), used in one pool is used in all. A game takes unplayed questions first, whatever their level, then the ones drawn longest ago; general questions only fill in when the chosen pools hold fewer questions than the game needs. When a pool has to repeat, its next round starts (`live_pools.round_draw`). `total` counts a pool's usable questions with near duplicates once, and `left` those this round hasn't played.
 
 `GET /v1/internal/live-pools/questions` returns `{ids}` of pooled questions to the bot, with the bot secret. A pooled question can't be flagged for the Daily Challenge (`409 in_live_pool`). A Topic Play round or duel already open when a question is pooled still shows it. The app's Demo mode uses the built-in bank and knows nothing of pools. Not built: scheduled, host-curated sessions (see `admin/BACKEND_GAPS.md`). The right answer is the bank's first choice, which the app already holds, so a modified app could read it; the coins are small.
 

@@ -44,6 +44,7 @@ export function LivePoolsPage() {
       ),
     },
     { key: 'usable', header: 'Usable', cell: (p) => `${p.usable} of ${p.questions}${p.paused > 0 ? ` (${p.paused} paused)` : ''}`, className: 'tabular-nums' },
+    { key: 'left', header: 'Not played yet', cell: (p) => `${p.left} of ${p.total} left`, className: 'tabular-nums' },
     { key: 'levels', header: 'Easy / medium / hard', cell: (p) => `${p.levels.easy} / ${p.levels.medium} / ${p.levels.hard}`, className: 'tabular-nums' },
     {
       key: 'warnings',

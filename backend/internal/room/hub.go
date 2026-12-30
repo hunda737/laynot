@@ -254,12 +254,12 @@ func (r *room) snapshot(p *player, now time.Time) Snapshot {
 	}
 	topic := r.topic
 	if !p.host {
-		topic.PoolID = 0 // pool names and numbers are for staff
+		topic.PoolID, topic.PoolIDs = 0, nil // pool names and numbers are for staff
 	}
 	if client.Label(topic.Category, p.Old, p.BuiltIn) != topic.Category {
 		topic.Category = "" // one this copy has no name for
 	}
-	if topic != (question.LiveTopic{}) {
+	if !topic.Empty() {
 		s.Topic = &topic
 	}
 	if r.phase == PhaseLobby {
@@ -537,6 +537,17 @@ type CreateOptions struct {
 	Topic      question.LiveTopic
 }
 
+// hosting is how many open rooms a player hosts. It is called with the hub's lock held.
+func (h *Hub) hosting(userID int64) int {
+	n := 0
+	for _, r := range h.rooms {
+		if r.hostID == userID {
+			n++
+		}
+	}
+	return n
+}
+
 // Create opens a room with the caller as host and first player.
 func (h *Hub) Create(ctx context.Context, hostID int64, opts CreateOptions) (Info, error) {
 	if opts.MaxPlayers <= 0 || opts.MaxPlayers > MaxPlayers {
@@ -549,6 +560,14 @@ func (h *Hub) Create(ctx context.Context, hostID int64, opts CreateOptions) (Inf
 	if err != nil {
 		return Info{}, err
 	}
+	// Checked before the questions are drawn too, because drawing them uses them up.
+	h.mu.Lock()
+	full := h.hosting(hostID) >= MaxHosting
+	h.mu.Unlock()
+	if full {
+		return Info{}, ErrRoomLimit
+	}
+	opts.Topic = opts.Topic.Normal()
 	qs, err := h.deps.Questions(ctx, opts.Topic, opts.Questions)
 	if err != nil {
 		return Info{}, err
@@ -556,13 +575,7 @@ func (h *Hub) Create(ctx context.Context, hostID int64, opts CreateOptions) (Inf
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
-	hosting := 0
-	for _, r := range h.rooms {
-		if r.hostID == hostID {
-			hosting++
-		}
-	}
-	if hosting >= MaxHosting {
+	if h.hosting(hostID) >= MaxHosting {
 		return Info{}, ErrRoomLimit
 	}
 	code, ok := h.newCode(now)

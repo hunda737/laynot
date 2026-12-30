@@ -701,8 +701,11 @@ export interface RoomGame {
   /** The topic the host chose; '' when none. */
   category: string;
   poolId: number | null;
-  /** '' when the host chose no pool, or the pool was gone by the time the game was saved. */
+  /** Every name in one text. '' when the host chose no pool, or the pool was gone by the time the game was saved. */
   poolName: string;
+  /** Every pool the host chose. Same order; a name is '' when that pool was gone by then. */
+  poolIds: number[];
+  poolNames: string[];
   maxPlayers: number;
   questions: number;
   createdAt: string;
@@ -813,6 +816,9 @@ export interface LivePool {
   /** Left out only because their category is hidden. */
   paused: number;
   levels: Record<Difficulty, number>;
+  /** `usable` with near duplicates counted once, and how many of those the current round has not played. */
+  total: number;
+  left: number;
 }
 
 export interface PoolChange {

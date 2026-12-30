@@ -9,6 +9,8 @@ export const createPool = (name: string) => request<LivePool>('POST', base, { bo
 export const renamePool = (id: number, name: string) => request<LivePool>('PATCH', `${base}/${id}`, { body: { name } });
 export const deletePool = (id: number) => request<undefined>('DELETE', `${base}/${id}`);
 export const setPoolActive = (id: number, active: boolean) => request<LivePool>('POST', `${base}/${id}/${active ? 'activate' : 'deactivate'}`);
+/** Every question in the pool counts as unplayed again. Admins only. */
+export const resetPool = (id: number) => request<LivePool>('POST', `${base}/${id}/reset`);
 
 export const listPoolQuestions = (id: number, params: QuestionListParams) =>
   request<QuestionList>('GET', `${base}/${id}/questions`, {

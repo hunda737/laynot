@@ -66,6 +66,12 @@ describe('live room history', () => {
     expect(screen.queryByText(/nobody got coins/i)).not.toBeInTheDocument();
   });
 
+  it('names every pool the game combined', async () => {
+    mockFetch(() => json(200, gameDetail({ game: game({ poolId: 3, poolName: 'Finals + Music', poolIds: [3, 9, 5], poolNames: ['Finals', '', 'Music'] }) })));
+    render('/live/history/4821-lk3j9x');
+    expect(await screen.findByText('Finals, Pool #9, Music')).toBeInTheDocument();
+  });
+
   it('says why nobody was paid for a game that was cut short', async () => {
     mockFetch(() => json(200, gameDetail({ game: game({ ended: 'closed' }) })));
     render('/live/history/4821-lk3j9x');

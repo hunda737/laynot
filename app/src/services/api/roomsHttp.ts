@@ -2,6 +2,7 @@ import {
   ApiError,
   type ClientMessage,
   type EventStatus,
+  type PoolCount,
   type RoomConnection,
   type RoomInfo,
   type RoomListener,
@@ -29,6 +30,7 @@ function endsConnection(m: ServerMessage): boolean {
 export const httpRooms: RoomsApi = {
   create: (choice) => request<RoomInfo>('POST', '/v1/rooms', choice ? { body: choice } : {}),
   options: () => request<RoomOptions>('GET', '/v1/rooms/options'),
+  poolCount: (pools) => request<PoolCount>('GET', `/v1/rooms/pool-count?pools=${pools.join(',')}`),
 
   async lookup(code) {
     try {

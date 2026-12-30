@@ -40,7 +40,7 @@ const questionColumns: Column<RoomGameQuestion>[] = [
 ];
 
 function topicLabel(g: RoomGame, categories: Category[] | undefined): string {
-  if (g.poolId !== null) return g.poolName || `Pool #${g.poolId}`;
+  if (g.poolIds.length > 0) return g.poolIds.map((id, i) => g.poolNames[i] || `Pool #${id}`).join(', ');
   return g.category ? topicName(categories, g.category) : 'No topic chosen';
 }
 

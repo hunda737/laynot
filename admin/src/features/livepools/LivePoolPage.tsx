@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { deletePool, getPool, listPoolQuestions, removeFromPool, renamePool, setPoolActive } from '@/api/livePools';
+import { deletePool, getPool, listPoolQuestions, removeFromPool, renamePool, resetPool, setPoolActive } from '@/api/livePools';
 import { listQuestions } from '@/api/questions';
+import { useCurrentUser } from '@/auth/AuthProvider';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/Dialog';
@@ -17,7 +18,7 @@ import { NameDialog } from './NameDialog';
 import { PoolQuestions } from './PoolQuestions';
 import { poolWarnings, usePerGame } from './warnings';
 
-type Asking = 'activate' | 'deactivate' | 'delete' | 'rename';
+type Asking = 'activate' | 'deactivate' | 'delete' | 'rename' | 'reset';
 
 export function LivePoolPage() {
   const id = Number(useParams<{ id: string }>().id);
@@ -30,6 +31,7 @@ export function LivePoolPage() {
   const [adding, setAdding] = useState<{ ids: string[]; done: () => void } | null>(null);
   const pool = useQuery({ queryKey: ['live-pool', id], queryFn: () => getPool(id) });
   const perGame = usePerGame();
+  const admin = useCurrentUser().role === 'admin';
 
   const fail = (err: unknown) => toast.error(friendlyMessage(err));
   const settled = () => {
@@ -38,6 +40,12 @@ export function LivePoolPage() {
   };
   const activate = useMutation({ mutationFn: (on: boolean) => setPoolActive(id, on), onError: fail, onSettled: settled });
   const rename = useMutation({ mutationFn: (name: string) => renamePool(id, name), onError: fail, onSettled: settled });
+  const reset = useMutation({
+    mutationFn: () => resetPool(id),
+    onSuccess: () => toast.success('Pool reset. Rooms can play all of its questions again.'),
+    onError: fail,
+    onSettled: settled,
+  });
   const remove = useMutation({
     mutationFn: () => deletePool(id),
     onSuccess: () => {
@@ -84,6 +92,9 @@ export function LivePoolPage() {
               {p.usable} usable of {p.questions} · {p.levels.easy} easy, {p.levels.medium} medium, {p.levels.hard} hard
               {p.paused > 0 && ` · ${p.paused} paused: their category is hidden`}
             </span>
+            <span className="text-sm font-medium text-slate-700">
+              {p.left} of {p.total} left to play
+            </span>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to={`/questions/new?pool=${p.id}`}>
@@ -94,6 +105,11 @@ export function LivePoolPage() {
               {p.active ? 'Deactivate' : 'Make active'}
             </Button>
             <Button onClick={() => setAsking('rename')}>Rename</Button>
+            {admin && (
+              <Button disabled={p.left === p.total} title={p.left === p.total ? 'Nothing has been played in this round' : undefined} onClick={() => setAsking('reset')}>
+                Reset
+              </Button>
+            )}
             <Button variant="danger" disabled={p.active} title={p.active ? 'Deactivate it first' : undefined} onClick={() => setAsking('delete')}>
               Delete
             </Button>
@@ -212,6 +228,17 @@ export function LivePoolPage() {
           confirmLabel="Deactivate"
           loading={activate.isPending}
           onConfirm={() => activate.mutate(false)}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+      {asking === 'reset' && (
+        <ConfirmDialog
+          open
+          title={`Reset “${p.name}”?`}
+          message={`All ${p.total} questions will count as not played, so ones from recent games can come up again. Other pools that share a question don't change.`}
+          confirmLabel="Reset pool"
+          loading={reset.isPending}
+          onConfirm={() => reset.mutate()}
           onCancel={() => setAsking(null)}
         />
       )}

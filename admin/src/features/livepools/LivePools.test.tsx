@@ -21,6 +21,8 @@ const pool = (over: Partial<LivePool> = {}): LivePool => ({
   usable: 8,
   paused: 0,
   levels: { easy: 4, medium: 4, hard: 0 },
+  total: 8,
+  left: 3,
   ...over,
 });
 
@@ -36,6 +38,7 @@ function setup(route: string, role: Role = 'editor') {
     if (call.path === '/v1/admin/live-pools') return json(200, { pools: [pool(), pool({ id: 4, name: 'Tiny', active: true, usable: 2, questions: 3 })] });
     if (call.path === '/v1/admin/live-pools/3') return json(200, pool());
     if (call.path === '/v1/admin/live-pools/3/activate') return json(200, pool({ active: true }));
+    if (call.path === '/v1/admin/live-pools/3/reset') return json(200, pool({ left: 8 }));
     if (call.path === '/v1/admin/live-pools/3/questions') {
       if (call.method === 'GET') return json(200, { questions: [{ ...BANK[0], livePools: [{ id: 3, name: 'Finals night' }] }], total: 1, page: 1 });
       return json(200, {
@@ -75,6 +78,7 @@ describe('live question pools', () => {
     setup('/live-pools');
     const finals = (await screen.findByRole('link', { name: 'Finals night' })).closest('tr');
     expect(finals).toHaveTextContent('8 of 8');
+    expect(finals).toHaveTextContent('3 of 8 left');
     expect(finals).toHaveTextContent('Fewer than 2 hard questions');
     const tiny = screen.getByRole('link', { name: 'Tiny' }).closest('tr');
     expect(tiny).toHaveTextContent('Active');
@@ -87,6 +91,21 @@ describe('live question pools', () => {
     expect(sent('/v1/admin/live-pools/3/activate')).toHaveLength(0);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Make active' }));
     await waitFor(() => expect(sent('/v1/admin/live-pools/3/activate')).toHaveLength(1));
+  });
+
+  it('lets an admin reset a pool, after asking', async () => {
+    const { user, sent } = setup('/live-pools/3', 'admin');
+    expect(await screen.findByText('3 of 8 left to play')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(sent('/v1/admin/live-pools/3/reset')).toHaveLength(0);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset pool' }));
+    await waitFor(() => expect(sent('/v1/admin/live-pools/3/reset')).toHaveLength(1));
+  });
+
+  it('shows an editor what is left, without the reset', async () => {
+    setup('/live-pools/3');
+    expect(await screen.findByText('3 of 8 left to play')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
   });
 
   it('checks a selection before adding it, showing refusals and the category it hides', async () => {

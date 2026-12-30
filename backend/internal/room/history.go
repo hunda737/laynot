@@ -36,11 +36,15 @@ const (
 
 // HistoryGame is one ended game, as the staff list shows it.
 type HistoryGame struct {
-	ID         string    `json:"id"`
-	Code       string    `json:"code"`
-	HostID     int64     `json:"hostId"`
-	HostName   *string   `json:"hostName"`
-	Category   string    `json:"category"`
+	ID       string  `json:"id"`
+	Code     string  `json:"code"`
+	HostID   int64   `json:"hostId"`
+	HostName *string `json:"hostName"`
+	Category string  `json:"category"`
+	// PoolIDs and PoolNames are the pools the host chose. PoolID is the first, and PoolName all the names in
+	// one text, for older copies of the portal.
+	PoolIDs    []int64   `json:"poolIds"`
+	PoolNames  []string  `json:"poolNames"`
 	PoolID     *int64    `json:"poolId"`
 	PoolName   string    `json:"poolName"`
 	MaxPlayers int       `json:"maxPlayers"`
@@ -90,9 +94,9 @@ func (h *Hub) record(r *room, ended string, now time.Time) {
 	g := GameRecord{Game: HistoryGame{ID: r.id, Code: r.code, HostID: r.hostID, Category: r.topic.Category,
 		MaxPlayers: r.max, Questions: len(r.questions), CreatedAt: r.createdAt, StartedAt: *r.startedAt, EndedAt: now,
 		Ended: ended, Players: len(r.order)}}
-	if r.topic.PoolID != 0 {
-		id := r.topic.PoolID
-		g.Game.PoolID = &id
+	g.Game.PoolIDs = r.topic.Pools()
+	if len(g.Game.PoolIDs) > 0 {
+		g.Game.PoolID = &g.Game.PoolIDs[0]
 	}
 	ranks := map[string]int{}
 	for _, st := range r.standings() {
@@ -197,11 +201,13 @@ func (h *Hub) saveLoop(ctx context.Context) {
 func saveGame(ctx context.Context, pool *pgxpool.Pool, r GameRecord) error {
 	return db.WithTx(ctx, pool, func(tx pgx.Tx) error {
 		g := r.Game
-		tag, err := tx.Exec(ctx, `INSERT INTO room_games (game_id, code, host_id, host_name, category, pool_id, pool_name,
+		tag, err := tx.Exec(ctx, `INSERT INTO room_games (game_id, code, host_id, host_name, category, pool_id, pool_ids, pool_names, pool_name,
 				max_players, question_count, created_at, started_at, ended_at, ended, player_count)
-			VALUES ($1, $2, $3, $4, $5, $6, coalesce((SELECT name FROM live_pools WHERE id = $6), ''), $7, $8, $9, $10, $11, $12, $13)
+			SELECT $1, $2, $3, $4, $5, $6, p.ids, p.names, array_to_string(array_remove(p.names, ''), ' + '), $8, $9, $10, $11, $12, $13, $14
+			FROM (SELECT coalesce(array_agg(c.id ORDER BY c.ord), '{}') AS ids, coalesce(array_agg(coalesce(lp.name, '') ORDER BY c.ord), '{}') AS names
+				FROM unnest($7::bigint[]) WITH ORDINALITY AS c (id, ord) LEFT JOIN live_pools lp ON lp.id = c.id) p
 			ON CONFLICT (game_id) DO NOTHING`,
-			g.ID, g.Code, g.HostID, g.HostName, g.Category, g.PoolID, g.MaxPlayers, g.Questions, g.CreatedAt, g.StartedAt,
+			g.ID, g.Code, g.HostID, g.HostName, g.Category, g.PoolID, g.PoolIDs, g.MaxPlayers, g.Questions, g.CreatedAt, g.StartedAt,
 			g.EndedAt, g.Ended, g.Players)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
@@ -224,11 +230,11 @@ func saveGame(ctx context.Context, pool *pgxpool.Pool, r GameRecord) error {
 	})
 }
 
-const historyColumns = `game_id, code, host_id, host_name, category, pool_id, pool_name, max_players, question_count,
+const historyColumns = `game_id, code, host_id, host_name, category, pool_id, pool_ids, pool_names, pool_name, max_players, question_count,
 	created_at, started_at, ended_at, ended, player_count`
 
 func scanGame(row pgx.Row) (g HistoryGame, err error) {
-	err = row.Scan(&g.ID, &g.Code, &g.HostID, &g.HostName, &g.Category, &g.PoolID, &g.PoolName, &g.MaxPlayers, &g.Questions,
+	err = row.Scan(&g.ID, &g.Code, &g.HostID, &g.HostName, &g.Category, &g.PoolID, &g.PoolIDs, &g.PoolNames, &g.PoolName, &g.MaxPlayers, &g.Questions,
 		&g.CreatedAt, &g.StartedAt, &g.EndedAt, &g.Ended, &g.Players)
 	return g, err
 }

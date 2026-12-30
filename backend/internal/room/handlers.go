@@ -49,6 +49,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, requireUser, requireEditor, require
 
 	user("POST /v1/rooms", h.create)
 	user("GET /v1/rooms/options", h.options)
+	admin("GET /v1/rooms/pool-count", h.poolCount)
 	user("GET /v1/rooms/{code}", h.lookup)
 	mux.HandleFunc("GET /v1/rooms/{code}/live", h.live)
 	user("GET /v1/event-room", h.eventRoom)
@@ -71,13 +72,15 @@ func me(r *http.Request) int64 { return auth.MustPrincipal(r.Context()).UserID }
 var errAdminOnly = httpx.NewError(http.StatusForbidden, "rooms_admin_only", "only an admin can open a live room")
 
 type createBody struct {
-	MaxPlayers *int   `json:"maxPlayers"`
-	PoolID     *int64 `json:"poolId"`
-	Category   string `json:"category"`
+	MaxPlayers *int    `json:"maxPlayers"`
+	Questions  *int    `json:"questions"`
+	PoolID     *int64  `json:"poolId"` // one pool, as older apps send it
+	PoolIDs    []int64 `json:"poolIds"`
+	Category   string  `json:"category"`
 }
 
-// create opens a room. Who may, and how large it is, come from the settings. Only an admin chooses the size
-// and topic. The role is read from the database on every request, so the app can't claim it.
+// create opens a room. Who may, how large it is and how long its game is come from the settings. Only an admin
+// chooses the size, length and topic. The role is read from the database on every request, so the app can't claim it.
 func (h *Handlers) create(w http.ResponseWriter, r *http.Request) error {
 	var body createBody
 	if err := httpx.DecodeOptional(r, &body); err != nil {
@@ -92,16 +95,22 @@ func (h *Handlers) create(w http.ResponseWriter, r *http.Request) error {
 		if st.Creators != CreatorsEveryone {
 			return errAdminOnly
 		}
-		if body.MaxPlayers != nil || body.PoolID != nil || body.Category != "" {
-			return httpx.Forbidden("only an admin can choose a room's size or topic")
+		if body.MaxPlayers != nil || body.Questions != nil || body.PoolID != nil || len(body.PoolIDs) > 0 || body.Category != "" {
+			return httpx.Forbidden("only an admin can choose a room's size, length or topic")
 		}
 	}
-	opts := CreateOptions{MaxPlayers: st.MaxPlayers, Questions: st.Questions, Topic: question.LiveTopic{Category: body.Category}}
+	opts := CreateOptions{MaxPlayers: st.MaxPlayers, Questions: st.Questions, Topic: question.LiveTopic{PoolIDs: body.PoolIDs, Category: body.Category}}
 	if body.MaxPlayers != nil {
 		if *body.MaxPlayers < MinPlayers || *body.MaxPlayers > st.MaxPlayers {
 			return httpx.BadRequest("max_players_invalid", fmt.Sprintf("a room holds %d to %d players", MinPlayers, st.MaxPlayers))
 		}
 		opts.MaxPlayers = *body.MaxPlayers
+	}
+	if body.Questions != nil {
+		if *body.Questions < MinQuestions || *body.Questions > MaxQuestions {
+			return httpx.BadRequest("questions_invalid", fmt.Sprintf("a game has %d to %d questions", MinQuestions, MaxQuestions))
+		}
+		opts.Questions = *body.Questions
 	}
 	if body.PoolID != nil {
 		if *body.PoolID < 1 {
@@ -128,6 +137,7 @@ type topicPool struct {
 	Name   string `json:"name"`
 	Active bool   `json:"active"`
 	Usable int    `json:"usable"`
+	question.PoolCount
 }
 
 type topicCategory struct {
@@ -144,22 +154,25 @@ func (h *Handlers) options(w http.ResponseWriter, r *http.Request) error {
 	}
 	isAdmin := auth.MustPrincipal(r.Context()).IsAdmin()
 	out := struct {
-		CanCreate  bool            `json:"canCreate"`
-		CanChoose  bool            `json:"canChoose"`
-		MinPlayers int             `json:"minPlayers"`
-		MaxPlayers int             `json:"maxPlayers"`
-		Questions  int             `json:"questions"` // how many a game has: a topic with fewer is filled up
-		Pools      []topicPool     `json:"pools"`
-		Categories []topicCategory `json:"categories"`
+		CanCreate  bool `json:"canCreate"`
+		CanChoose  bool `json:"canChoose"`
+		MinPlayers int  `json:"minPlayers"`
+		MaxPlayers int  `json:"maxPlayers"`
+		// Questions is how many a game has unless the host chooses: a topic with fewer is filled up.
+		Questions    int             `json:"questions"`
+		MinQuestions int             `json:"minQuestions"`
+		MaxQuestions int             `json:"maxQuestions"`
+		Pools        []topicPool     `json:"pools"`
+		Categories   []topicCategory `json:"categories"`
 	}{CanCreate: isAdmin || st.Creators == CreatorsEveryone, CanChoose: isAdmin, MinPlayers: MinPlayers,
-		MaxPlayers: st.MaxPlayers, Questions: st.Questions, Pools: []topicPool{}, Categories: []topicCategory{}}
+		MaxPlayers: st.MaxPlayers, Questions: st.Questions, MinQuestions: st.MinQuestions, MaxQuestions: st.MaxQuestions, Pools: []topicPool{}, Categories: []topicCategory{}}
 	if isAdmin {
 		pools, err := h.bank.Pools(r.Context())
 		if err != nil {
 			return err
 		}
 		for _, p := range pools {
-			out.Pools = append(out.Pools, topicPool{p.ID, p.Name, p.Active, p.Usable})
+			out.Pools = append(out.Pools, topicPool{p.ID, p.Name, p.Active, p.Usable, question.PoolCount{Total: p.Total, Left: p.Left}})
 		}
 		cats, err := h.bank.Categories(r.Context())
 		if err != nil {
@@ -172,6 +185,23 @@ func (h *Handlers) options(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	return httpx.OK(w, out)
+}
+
+// poolCount tells an admin how much of some pools together is unplayed: ?pools=1,2.
+func (h *Handlers) poolCount(w http.ResponseWriter, r *http.Request) error {
+	var pools []int64
+	for _, s := range strings.Split(r.URL.Query().Get("pools"), ",") {
+		id, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			return httpx.BadRequest("topic_invalid", "pools must be a list of pool ids")
+		}
+		pools = append(pools, id)
+	}
+	n, err := h.bank.CountPools(r.Context(), pools)
+	if err != nil {
+		return err
+	}
+	return httpx.OK(w, n)
 }
 
 func (h *Handlers) getSettings(w http.ResponseWriter, r *http.Request) error {

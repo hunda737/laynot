@@ -322,8 +322,9 @@ Transport is a **WebSocket** with small JSON messages, plus two REST calls to cr
 
 | Call | Response |
 | --- | --- |
-| `GET /v1/rooms/options` | `200 RoomOptions`: whether the caller may open a room and, for an admin, the size limit and topics |
-| `POST /v1/rooms` | Optional body `{maxPlayers?, poolId?, category?}` (admins). `201 RoomInfo`. The caller is the host and the room is in the lobby. **403** `rooms_admin_only` / `forbidden`, **400** `max_players_invalid` / `topic_invalid`, **409** `not_enough_questions` |
+| `GET /v1/rooms/options` | `200 RoomOptions`: whether the caller may open a room and, for an admin, the size limit, the range for the number of questions, and topics |
+| `GET /v1/rooms/pool-count?pools=1,2` | Admins. `200 {total, left}`: the pools counted together, each question once |
+| `POST /v1/rooms` | Optional body `{maxPlayers?, questions?, poolId?, poolIds?, category?}` (admins). `poolIds` mixes several pools. `201 RoomInfo`. The caller is the host and the room is in the lobby. **403** `rooms_admin_only` / `forbidden`, **400** `max_players_invalid` / `questions_invalid` / `topic_invalid`, **409** `not_enough_questions` |
 | `GET /v1/rooms/{code}` | `200 RoomInfo`. Does not join. Refusals: **404** `room_not_found`, **409** with code `full` or `started` (the caller is not in it), **410** `room_closed` |
 | `GET /v1/rooms/{code}/live` | WebSocket upgrade (see below) |
 | `GET /v1/event-room` | `200 {on: boolean, room: RoomInfo \| null, canJoin: boolean}`. `canJoin` is for the caller: someone already in a started event room may go back in, a finished game is never joinable. The app asks about every 3 s while a player waits, at slightly different times. **404** from an older server means no event |
@@ -374,7 +375,7 @@ interface RoomSnapshot {
     category: string; difficulty: 'easy' | 'medium' | 'hard';
     text: { en: string; am: string }; choices: { en: string; am: string }[]; fact: { en: string; am: string };
   } | null;                              // null in the lobby and in `final`. The fake sends only id and order
-  topic?: { poolId?: number; category?: string };     // the host's choice; poolId is sent to the host only
+  topic?: { poolId?: number; poolIds?: number[]; category?: string };   // the host's choice; pools are sent to the host only. One pool is poolId, several are poolIds
   startedAtServer: number;               // when this phase began, server clock, epoch ms
   endsAtServer: number | null;           // when it ends. null in the lobby and in `final`
   startsAtServer: number | null;         // lobby countdown, server clock; null when none. Missing on an older server
@@ -416,7 +417,8 @@ interface RoomSnapshot {
 interface RoomGame {
   id: string; code: string;
   hostId: number; hostName: string | null;
-  category: string; poolId: number | null; poolName: string;   // the host's choice, if any
+  category: string; poolIds: number[]; poolNames: string[];   // the host's choice, if any
+  poolId: number | null; poolName: string;  // the first pool and all the names in one text, for older portals
   maxPlayers: number; questions: number; players: number;
   createdAt: string; startedAt: string; endedAt: string;
   ended: 'finished' | 'closed' | 'abandoned' | 'shutdown';
@@ -449,7 +451,7 @@ The portal polls these (5 s for the list, 3 s for one room) rather than using th
 - The game id is `<code>-<base36 start time>`; the staff `{id}` is that game id. A code may be reused once its room has closed, as a new game.
 - The first socket message must be `join {token}` (optionally `name`, used only if the player has no display name), within 10 s. Extra socket errors: `unauthorized`, `bad_message`. `GET /v1/rooms/{code}` answers `409 kicked` for a player removed from that room, and `409 full` / `started` are not applied to players already in the room.
 - A player may host 3 rooms at once (`409 room_limit`). If no code is free: `503 no_codes`.
-- Questions: the room's topic first, then the practice pool (never Daily-reserved), 30% easy, 40% medium, 30% hard (2, 3 and 2 of 7). A question in a live pool appears in live rooms only. Staff manage pools and the three room settings under `/v1/admin/live-pools` and `/v1/admin/live-rooms/settings` (see `backend/README.md`).
+- Questions: unplayed ones of the room's topic first, then its longest unused; only a topic with too few is filled up from the practice pool (never Daily-reserved), 30% easy, 40% medium, 30% hard (2, 3 and 2 of 7). A question in a live pool appears in live rooms only. Staff manage pools and the three room settings under `/v1/admin/live-pools` and `/v1/admin/live-rooms/settings` (see `backend/README.md`).
 - Phase clock: tick every 250 ms; a late tick does not stretch the game (each phase starts when the previous one was due to close). A question ends at once when every player has answered, dropped ones included. Players who left don't count. Otherwise it closes 2 s after its time (`LateAnswerMs`).
 - `clientMs` is clamped to within 3000 ms of the server's own measure and never above it. Points are `scoring.Points`, shared with duels.
 - Coins at the final: 5 per correct answer plus 25 to everyone tied for first, paid once per player (ledger kind `room`, request id `room:<gameId>:<userId>`). A failed payment is retried every tick. Closing by staff pays nothing.

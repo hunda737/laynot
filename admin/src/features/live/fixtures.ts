@@ -39,6 +39,8 @@ export const game = (over: Partial<RoomGame> = {}): RoomGame => ({
   category: '',
   poolId: null,
   poolName: '',
+  poolIds: [],
+  poolNames: [],
   maxPlayers: 20,
   questions: 7,
   createdAt: '2026-11-10T08:00:00Z',
