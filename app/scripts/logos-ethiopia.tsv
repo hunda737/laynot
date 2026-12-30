@@ -1,0 +1,44 @@
+# slug|group|difficulty|English name|Amharic name|fact (English)|fact (Amharic)
+# The picture is local-logos/<slug>.png. A row that starts with "-" is only a wrong answer: its question came with 0022.
+cbe|bank|e|Commercial Bank of Ethiopia|የኢትዮጵያ ንግድ ባንክ|It is the largest bank in Ethiopia.|በኢትዮጵያ ትልቁ ባንክ ነው።
+awashbank|bank|e|Awash Bank|አዋሽ ባንክ|It was the first private bank to open after the fall of the Derg.|ከደርግ መውደቅ በኋላ የተከፈተ የመጀመሪያው የግል ባንክ ነው።
+oromiabank|bank|m|Oromia Bank|ኦሮሚያ ባንክ|It used to be called Oromia International Bank.|ቀድሞ ኦሮሚያ ኢንተርናሽናል ባንክ ይባል ነበር።
+wegagenbank|bank|e|Wegagen Bank|ወጋገን ባንክ|Its name means the first light of dawn.|ስሙ የንጋት የመጀመሪያ ብርሃን ማለት ነው።
+nibbank|bank|m|Nib International Bank|ንብ ኢንተርናሽናል ባንክ|It is named after the bee.|ስሙ የመጣው ከንብ ነው።
+abaybank|bank|m|Abay Bank|ዓባይ ባንክ|It is named after the Abay, the Blue Nile.|ስሙ የመጣው ከዓባይ ወንዝ ነው።
+zemenbank|bank|e|Zemen Bank|ዘመን ባንክ|Its name means “era” or “time”.|ስሙ ጊዜ ወይም ወቅት ማለት ነው።
+berhanbank|bank|m|Berhan Bank|ብርሃን ባንክ|Its name means “light”.|ስሙ የመጣው ከብርሃን ነው።
+amharabank|bank|m|Amhara Bank|አማራ ባንክ|It opened in 2022.|በ2022 (እ.ኤ.አ.) ተከፈተ።
+tsehaybank|bank|m|Tsehay Bank|ፀሐይ ባንክ|Its name means “sun”.|ስሙ የመጣው ከፀሐይ ነው።
+hijrabank|bank|h|Hijra Bank|ሂጅራ ባንክ|It is an interest-free bank.|ከወለድ ነፃ የሆነ ባንክ ነው።
+zamzambank|bank|m|ZamZam Bank|ዘምዘም ባንክ|It was the first fully interest-free bank in Ethiopia.|በኢትዮጵያ የመጀመሪያው ሙሉ በሙሉ ከወለድ ነፃ ባንክ ነው።
+siinqeebank|bank|m|Siinqee Bank|ሲንቄ ባንክ|It is named after a stick that Oromo women carry as a sign of their rights.|ስሙ የመጣው የኦሮሞ ሴቶች የመብታቸው ምልክት አድርገው ከሚይዙት በትር ነው።
+ahadubank|bank|h|Ahadu Bank|አሐዱ ባንክ|Ahadu means “one” in Ge’ez.|አሐዱ በግዕዝ "አንድ" ማለት ነው።
+gadaabank|bank|h|Gadaa Bank|ገዳ ባንክ|It is named after the Gadaa system of the Oromo people.|ስሙ የመጣው ከኦሮሞ ሕዝብ የገዳ ሥርዓት ነው።
+globalbank|bank|h|Global Bank Ethiopia|ግሎባል ባንክ ኢትዮጵያ|It used to be called Debub Global Bank.|ቀድሞ ደቡብ ግሎባል ባንክ ይባል ነበር።
+anbesabank|bank|h|Anbesa Bank|አንበሳ ባንክ|It used to be called Lion International Bank.|ቀድሞ አንበሳ ኢንተርናሽናል ባንክ ይባል ነበር።
+addisbank|bank|h|Addis International Bank|አዲስ ኢንተርናሽናል ባንክ|Addis means “new” in Amharic.|አዲስ የሚለው ቃል በእንግሊዝኛ "new" ማለት ነው።
+tsedeybank|bank|h|Tsedey Bank|ጸደይ ባንክ|It grew out of the Amhara Credit and Saving Institution.|ከአማራ ብድርና ቁጠባ ተቋም ያደገ ባንክ ነው።
+gohbank|bank|h|Goh Betoch Bank|ጎህ ቤቶች ባንክ|It specialises in home loans.|በቤት ብድር ላይ ያተኮረ ባንክ ነው።
+-ethiotelecom|tech|e|Ethio telecom|ኢትዮ ቴሌኮም||
+telebirr|tech|e|telebirr|ቴሌብር|Ethio telecom launched it in 2021.|ኢትዮ ቴሌኮም በ2021 (እ.ኤ.አ.) ጀመረው።
+safaricom|tech|e|Safaricom Ethiopia|ሳፋሪኮም ኢትዮጵያ|It opened its network in Ethiopia in 2022.|በኢትዮጵያ አገልግሎት የጀመረው በ2022 (እ.ኤ.አ.) ነው።
+kacha|tech|h|Kacha|ካቻ|It is a mobile money service.|የሞባይል ገንዘብ አገልግሎት ነው።
+arifpay|tech|h|ArifPay|አሪፍ ፔይ|Arif means “great” in everyday Amharic.|አሪፍ በዕለት ተዕለት አማርኛ "በጣም ጥሩ" ማለት ነው።
+chapa|tech|m|Chapa|ቻፓ|Shops and websites use it to take online payments.|ሱቆችና ድረ-ገጾች በኢንተርኔት ክፍያ ለመቀበል ይጠቀሙበታል።
+feres|tech|m|Feres|ፈረስ|This ride service is named after the horse.|ይህ የጉዞ አገልግሎት ስሙን ያገኘው ከፈረስ ነው።
+zmall|tech|h|ZMall|ዚሞል|People order food and goods with it.|ሰዎች ምግብና ዕቃ ለማዘዝ ይጠቀሙበታል።
+deliveraddis|tech|h|Deliver Addis|ደሊቨር አዲስ|It brings restaurant food to people’s homes.|የምግብ ቤት ምግብ ወደ ሰዎች ቤት ያደርሳል።
+ethiojobs|tech|h|Ethiojobs|ኢትዮጆብስ|People use it to look for work.|ሰዎች ሥራ ለመፈለግ ይጠቀሙበታል።
+ebc|media|e|Ethiopian Broadcasting Corporation (EBC)|የኢትዮጵያ ብሮድካስቲንግ ኮርፖሬሽን (ኢቢሲ)|Ethiopian television began in 1964.|የኢትዮጵያ ቴሌቪዥን በ1964 (እ.ኤ.አ.) ተጀመረ።
+fana|media|m|Fana|ፋና|It started as a radio station.|የጀመረው እንደ ሬዲዮ ጣቢያ ነው።
+reporter|media|m|The Reporter|ሪፖርተር|This newspaper comes out in Amharic and in English.|ይህ ጋዜጣ በአማርኛና በእንግሊዝኛ ይታተማል።
+fortune|media|h|Addis Fortune|አዲስ ፎርቹን|It is an English-language business newspaper.|በእንግሊዝኛ የሚታተም የንግድ ጋዜጣ ነው።
+-addiswalta|media|h|Addis Walta|አዲስ ዋልታ||
+ethiopost|company|e|Ethiopost|ኢትዮ ፖስት|Ethiopia’s postal service began in 1894, under Menelik II.|የኢትዮጵያ የፖስታ አገልግሎት በ1894 (እ.ኤ.አ.) በዳግማዊ ምኒልክ ዘመን ተጀመረ።
+eeu|company|m|Ethiopian Electric Utility|የኢትዮጵያ ኤሌክትሪክ አገልግሎት|It brings electricity to homes and businesses.|ኤሌክትሪክ ለቤቶችና ለድርጅቶች ያደርሳል።
+midroc|company|m|MIDROC|ሚድሮክ|Its founder is Sheikh Mohammed Al Amoudi.|መሥራቹ ሼኽ መሐመድ አል አሙዲ ናቸው።
+moha|company|m|MOHA Soft Drinks|ሞሐ ለስላሳ መጠጦች|It bottles Pepsi in Ethiopia.|በኢትዮጵያ ፔፕሲን የሚያመርተው ይህ ኩባንያ ነው።
+kuriftu|company|m|Kuriftu Resorts|ኩሪፍቱ ሪዞርት|It is named after Lake Kuriftu in Bishoftu.|ስሙ የመጣው በቢሾፍቱ ከሚገኘው ከኩሪፍቱ ሐይቅ ነው።
+awashinsurance|company|h|Awash Insurance|አዋሽ ኢንሹራንስ|It shares its name with the Awash River.|ስሙ ከአዋሽ ወንዝ ጋር አንድ ነው።
+nyala|company|h|Nyala Insurance|ኒያላ ኢንሹራንስ|The mountain nyala lives only in Ethiopia.|የደጋ አጋዘን (ኒያላ) የሚገኘው በኢትዮጵያ ብቻ ነው።

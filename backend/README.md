@@ -133,7 +133,7 @@ A session is `{accessToken (15 min), refreshToken (30 days), user, isNew}`.
 A question can carry one picture, named by `picture`: a key made from the image's bytes, so no file name or URL gives the answer away. Alt text is the same generic sentence everywhere. A Flags question can't be published without one.
 
 - **Built-in flags** (195) come from [flag-icons](https://github.com/lipis/flag-icons) (MIT, `internal/picture/flags/LICENSE`), rendered to 640px PNGs by `app/scripts/build-flags.mjs`. The app keeps the same files in `app/assets/flags`.
-- **Built-in logos** (100) come from [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0), and 11 Ethiopian ones from Wikimedia Commons (`internal/picture/logos/CREDITS.md`), built by `app/scripts/build-logos.mjs`. The trademarks stay their owners'.
+- **Built-in logos** (140) come from [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0), and 11 Ethiopian ones from Wikimedia Commons (`internal/picture/logos/CREDITS.md`), built by `app/scripts/build-logos.mjs`; 40 more Ethiopian ones come from the companies' own sites and apps (`build-logos-ethiopia.mjs`). The trademarks stay their owners'.
 - **Uploads** are JPG or PNG, read from the bytes, at most 2 MB, each side 100 to 4000px, no more than 4:1. The file name is dropped. The portal and the app show them; the bot never posts them.
 
 | Method | Path | Notes |
