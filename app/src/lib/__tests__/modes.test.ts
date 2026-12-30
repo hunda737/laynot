@@ -66,13 +66,15 @@ describe('content', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  // Geography's country-capital questions moved to their own category.
+  const COUNTS: Record<string, number> = { geography: 78, flags: 195, capitals: 194, football: 150 };
+
   it('has a full bank in every category, with a good spread of levels', () => {
     expect(CATEGORIES.map((c) => c.id)).toContain('books');
     for (const { id } of CATEGORIES) {
       const inCat = QUESTIONS.filter((q) => q.category === id);
-      // Geography's country-capital questions moved to their own category.
       const moved = id === 'geography';
-      expect(inCat).toHaveLength(moved ? 78 : id === 'flags' || id === 'capitals' || id === 'football' ? 150 : 100);
+      expect(inCat).toHaveLength(COUNTS[id] ?? 100);
       for (const level of DIFFICULTIES) {
         expect(inCat.filter((q) => q.difficulty === level).length).toBeGreaterThanOrEqual(moved ? 20 : 25);
       }

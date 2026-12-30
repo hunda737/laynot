@@ -36347,6 +36347,2899 @@
         "am": "በፓፑዋ ኒው ጊኒ ከ800 በላይ ቋንቋዎች ይነገራሉ።"
       },
       "daily": false
+    },
+    {
+      "id": "cap-129",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Belarus?",
+        "am": "የቤላሩስ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Minsk",
+          "am": "ሚንስክ"
+        },
+        {
+          "en": "Brest",
+          "am": "ብሬስት"
+        },
+        {
+          "en": "Gomel",
+          "am": "ጎሜል"
+        },
+        {
+          "en": "Vilnius",
+          "am": "ቪልኒየስ"
+        }
+      ],
+      "fact": {
+        "en": "Most of Minsk was destroyed in the Second World War and rebuilt.",
+        "am": "አብዛኛው የሚንስክ ክፍል በሁለተኛው የዓለም ጦርነት ወድሞ እንደገና ተገንብቷል።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-130",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Estonia?",
+        "am": "የኢስቶኒያ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Tallinn",
+          "am": "ታሊን"
+        },
+        {
+          "en": "Tartu",
+          "am": "ታርቱ"
+        },
+        {
+          "en": "Narva",
+          "am": "ናርቫ"
+        },
+        {
+          "en": "Riga",
+          "am": "ሪጋ"
+        }
+      ],
+      "fact": {
+        "en": "Tallinn’s old town is a World Heritage Site.",
+        "am": "የታሊን አሮጌ ከተማ በዓለም ቅርስነት ተመዝግቧል።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-131",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Cyprus?",
+        "am": "የቆጵሮስ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Nicosia",
+          "am": "ኒኮሲያ"
+        },
+        {
+          "en": "Limassol",
+          "am": "ሊማሶል"
+        },
+        {
+          "en": "Larnaca",
+          "am": "ላርናካ"
+        },
+        {
+          "en": "Paphos",
+          "am": "ጳፎስ"
+        }
+      ],
+      "fact": {
+        "en": "A buffer zone watched by UN troops divides the city.",
+        "am": "የተመድ ወታደሮች የሚጠብቁት ነፃ ቀጠና ከተማዋን ለሁለት ይከፍላል።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-132",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Romania?",
+        "am": "የሮማንያ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Bucharest",
+          "am": "ቡካሬስት"
+        },
+        {
+          "en": "Cluj-Napoca",
+          "am": "ክሉዥ ናፖካ"
+        },
+        {
+          "en": "Timișoara",
+          "am": "ቲሚሿራ"
+        },
+        {
+          "en": "Budapest",
+          "am": "ቡዳፔስት"
+        }
+      ],
+      "fact": {
+        "en": "People often mix it up with Budapest, the capital of Hungary.",
+        "am": "ብዙ ሰዎች ከሃንጋሪ ዋና ከተማ ከቡዳፔስት ጋር ያምታቷታል።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-133",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Slovenia?",
+        "am": "የስሎቬንያ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Ljubljana",
+          "am": "ሉብሊያና"
+        },
+        {
+          "en": "Maribor",
+          "am": "ማሪቦር"
+        },
+        {
+          "en": "Zagreb",
+          "am": "ዛግሬብ"
+        },
+        {
+          "en": "Bratislava",
+          "am": "ብራቲስላቫ"
+        }
+      ],
+      "fact": {
+        "en": "The symbol of Ljubljana is a dragon.",
+        "am": "የሉብሊያና ምልክት ዘንዶ ነው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-134",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Liechtenstein?",
+        "am": "የሊኽተንስታይን ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Vaduz",
+          "am": "ፋዱትስ"
+        },
+        {
+          "en": "Schaan",
+          "am": "ሻን"
+        },
+        {
+          "en": "Balzers",
+          "am": "ባልዘርስ"
+        },
+        {
+          "en": "Bern",
+          "am": "በርን"
+        }
+      ],
+      "fact": {
+        "en": "The prince’s castle stands on a hill above the town.",
+        "am": "የልዑሉ ግንብ ከከተማዋ በላይ ባለ ኮረብታ ላይ ይገኛል።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-135",
+      "category": "capitals",
+      "difficulty": "easy",
+      "text": {
+        "en": "What is the capital of Luxembourg?",
+        "am": "የሉክሰምበርግ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Luxembourg City",
+          "am": "ሉክሰምበርግ ከተማ"
+        },
+        {
+          "en": "Esch-sur-Alzette",
+          "am": "ኤሽ ሱር አልዜት"
+        },
+        {
+          "en": "Differdange",
+          "am": "ዲፈርዳንዥ"
+        },
+        {
+          "en": "Brussels",
+          "am": "ብራስልስ"
+        }
+      ],
+      "fact": {
+        "en": "The Court of Justice of the European Union sits there.",
+        "am": "የአውሮፓ ኅብረት ፍርድ ቤት የሚገኘው እዚያ ነው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-136",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Andorra?",
+        "am": "የአንዶራ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Andorra la Vella",
+          "am": "አንዶራ ላ ቬላ"
+        },
+        {
+          "en": "Encamp",
+          "am": "ኤንካምፕ"
+        },
+        {
+          "en": "La Massana",
+          "am": "ላ ማሳና"
+        },
+        {
+          "en": "Escaldes-Engordany",
+          "am": "ኤስካልዴስ ኤንጎርዳኒ"
+        }
+      ],
+      "fact": {
+        "en": "At about 1,020 m, it is the highest capital city in Europe.",
+        "am": "በ1,020 ሜትር ገደማ ከፍታ በአውሮፓ ከፍተኛዋ ዋና ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-137",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of San Marino?",
+        "am": "የሳን ማሪኖ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "City of San Marino",
+          "am": "ሳን ማሪኖ ከተማ"
+        },
+        {
+          "en": "Serravalle",
+          "am": "ሴራቫሌ"
+        },
+        {
+          "en": "Borgo Maggiore",
+          "am": "ቦርጎ ማጆሬ"
+        },
+        {
+          "en": "Rimini",
+          "am": "ሪሚኒ"
+        }
+      ],
+      "fact": {
+        "en": "The city stands on Mount Titano.",
+        "am": "ከተማዋ በቲታኖ ተራራ ላይ ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-138",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which small country on the French Riviera is its own capital city?",
+        "am": "በፈረንሳይ ሪቪየራ ላይ የምትገኝና ራሷ ዋና ከተማዋ የሆነች ትንሽ አገር የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Monaco",
+          "am": "ሞናኮ"
+        },
+        {
+          "en": "Andorra",
+          "am": "አንዶራ"
+        },
+        {
+          "en": "Malta",
+          "am": "ማልታ"
+        },
+        {
+          "en": "Liechtenstein",
+          "am": "ሊኽተንስታይን"
+        }
+      ],
+      "fact": {
+        "en": "Monaco covers only about 2 square kilometres.",
+        "am": "ሞናኮ የምትሸፍነው 2 ካሬ ኪሎ ሜትር ገደማ ብቻ ነው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-139",
+      "category": "capitals",
+      "difficulty": "easy",
+      "text": {
+        "en": "Which country is a single city, with the Pope as its head of state?",
+        "am": "አንድ ከተማ ብቻ የሆነችና ርዕሰ ብሔሯ ጳጳሱ (ፖፑ) የሆኑ አገር የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Vatican City",
+          "am": "ቫቲካን"
+        },
+        {
+          "en": "Monaco",
+          "am": "ሞናኮ"
+        },
+        {
+          "en": "San Marino",
+          "am": "ሳን ማሪኖ"
+        },
+        {
+          "en": "Malta",
+          "am": "ማልታ"
+        }
+      ],
+      "fact": {
+        "en": "It became an independent state in 1929.",
+        "am": "በ1929 (እ.ኤ.አ.) ነፃ አገር ሆነች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-140",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which Asian country is a single city and its own capital?",
+        "am": "አንድ ከተማ ብቻ የሆነችና ራሷ ዋና ከተማዋ የሆነች የእስያ አገር የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Singapore",
+          "am": "ሲንጋፖር"
+        },
+        {
+          "en": "Brunei",
+          "am": "ብሩናይ"
+        },
+        {
+          "en": "Maldives",
+          "am": "ማልዲቭስ"
+        },
+        {
+          "en": "Bhutan",
+          "am": "ቡታን"
+        }
+      ],
+      "fact": {
+        "en": "Singapore left Malaysia and became independent in 1965.",
+        "am": "ሲንጋፖር በ1965 (እ.ኤ.አ.) ከማሌዥያ ተለይታ ነፃ ሆነች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-141",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which city does Israel name as its capital?",
+        "am": "እስራኤል ዋና ከተማዬ ብላ የምትጠራው ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Jerusalem",
+          "am": "ኢየሩሳሌም"
+        },
+        {
+          "en": "Tel Aviv",
+          "am": "ቴል አቪቭ"
+        },
+        {
+          "en": "Haifa",
+          "am": "ሃይፋ"
+        },
+        {
+          "en": "Eilat",
+          "am": "ኤላት"
+        }
+      ],
+      "fact": {
+        "en": "The city’s status is disputed, and most countries keep their embassies in Tel Aviv.",
+        "am": "የከተማዋ ይዞታ አከራካሪ ሲሆን አብዛኞቹ አገሮች ኤምባሲያቸው በቴል አቪቭ ነው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-142",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "In which city does the Palestinian Authority have its headquarters?",
+        "am": "የፍልስጤም አስተዳደር ዋና መሥሪያ ቤት በየትኛው ከተማ ነው?"
+      },
+      "choices": [
+        {
+          "en": "Ramallah",
+          "am": "ራማላ"
+        },
+        {
+          "en": "Hebron",
+          "am": "ሄብሮን"
+        },
+        {
+          "en": "Nablus",
+          "am": "ናብሉስ"
+        },
+        {
+          "en": "Jericho",
+          "am": "ኢያሪኮ"
+        }
+      ],
+      "fact": {
+        "en": "Palestinians claim East Jerusalem as the capital of their state.",
+        "am": "ፍልስጤማውያን ምሥራቅ ኢየሩሳሌምን የአገራቸው ዋና ከተማ አድርገው ይጠይቃሉ።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-143",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which city is the constitutional capital of Yemen?",
+        "am": "የየመን ሕገ መንግሥታዊ ዋና ከተማ የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Sana’a",
+          "am": "ሰንዓ"
+        },
+        {
+          "en": "Taiz",
+          "am": "ታኢዝ"
+        },
+        {
+          "en": "Hodeidah",
+          "am": "ሁዴይዳ"
+        },
+        {
+          "en": "Muscat",
+          "am": "ሙስካት"
+        }
+      ],
+      "fact": {
+        "en": "The Houthis have held Sana’a since 2014, so the recognised government works from Aden.",
+        "am": "ሁቲዎች ሰንዓን ከ2014 (እ.ኤ.አ.) ጀምሮ ስለያዙ ዕውቅና ያለው መንግሥት የሚሠራው ከኤደን ነው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-144",
+      "category": "capitals",
+      "difficulty": "easy",
+      "text": {
+        "en": "What is the capital of Kuwait?",
+        "am": "የኩዌት ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Kuwait City",
+          "am": "ኩዌት ከተማ"
+        },
+        {
+          "en": "Hawalli",
+          "am": "ሐወሊ"
+        },
+        {
+          "en": "Al Jahra",
+          "am": "አል ጃህራ"
+        },
+        {
+          "en": "Basra",
+          "am": "ባስራ"
+        }
+      ],
+      "fact": {
+        "en": "The three Kuwait Towers are its best-known landmark.",
+        "am": "ሦስቱ የኩዌት ማማዎች የከተማዋ ታዋቂ ምልክት ናቸው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-145",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Laos?",
+        "am": "የላኦስ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Vientiane",
+          "am": "ቪየንቲያን"
+        },
+        {
+          "en": "Luang Prabang",
+          "am": "ሉአንግ ፕራባንግ"
+        },
+        {
+          "en": "Pakse",
+          "am": "ፓክሴ"
+        },
+        {
+          "en": "Phnom Penh",
+          "am": "ፕኖም ፔን"
+        }
+      ],
+      "fact": {
+        "en": "Vientiane lies on the Mekong River, across from Thailand.",
+        "am": "ቪየንቲያን በሜኮንግ ወንዝ ዳር ከታይላንድ ፊት ለፊት ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-146",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which city is the official capital of Sri Lanka, where parliament meets?",
+        "am": "ፓርላማው የሚሰበሰብባት የስሪ ላንካ ይፋዊ ዋና ከተማ የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Sri Jayawardenepura Kotte",
+          "am": "ስሪ ጃያዋርዴነፑራ ኮቴ"
+        },
+        {
+          "en": "Kandy",
+          "am": "ካንዲ"
+        },
+        {
+          "en": "Galle",
+          "am": "ጋል"
+        },
+        {
+          "en": "Jaffna",
+          "am": "ጃፍና"
+        }
+      ],
+      "fact": {
+        "en": "Colombo, right beside it, is the largest city.",
+        "am": "ከጎኗ ያለችው ኮሎምቦ ትልቋ ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-147",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which new city is Indonesia building to become its capital?",
+        "am": "ኢንዶኔዥያ ዋና ከተማ እንድትሆን እየገነባቻት ያለችው አዲስ ከተማ የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Nusantara",
+          "am": "ኑሳንታራ"
+        },
+        {
+          "en": "Bandung",
+          "am": "ባንዱንግ"
+        },
+        {
+          "en": "Surabaya",
+          "am": "ሱራባያ"
+        },
+        {
+          "en": "Medan",
+          "am": "ሜዳን"
+        }
+      ],
+      "fact": {
+        "en": "It is on the island of Borneo. Jakarta stays the capital until the move is decreed.",
+        "am": "በቦርኒዮ ደሴት ላይ ትገኛለች። ዝውውሩ በይፋ እስኪታወጅ ድረስ ጃካርታ ዋና ከተማ ሆና ትቆያለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-148",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of New Zealand?",
+        "am": "የኒው ዚላንድ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Wellington",
+          "am": "ዌሊንግተን"
+        },
+        {
+          "en": "Auckland",
+          "am": "ኦክላንድ"
+        },
+        {
+          "en": "Christchurch",
+          "am": "ክራይስትቸርች"
+        },
+        {
+          "en": "Hamilton",
+          "am": "ሃሚልተን"
+        }
+      ],
+      "fact": {
+        "en": "Auckland is the largest city, but not the capital.",
+        "am": "ኦክላንድ ትልቋ ከተማ ብትሆንም ዋና ከተማ አይደለችም።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-149",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Ecuador?",
+        "am": "የኢኳዶር ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Quito",
+          "am": "ኪቶ"
+        },
+        {
+          "en": "Guayaquil",
+          "am": "ጓያኪል"
+        },
+        {
+          "en": "Cuenca",
+          "am": "ኩዌንካ"
+        },
+        {
+          "en": "Lima",
+          "am": "ሊማ"
+        }
+      ],
+      "fact": {
+        "en": "Quito stands about 2,850 m above sea level, close to the equator.",
+        "am": "ኪቶ ከባሕር ወለል በላይ 2,850 ሜትር ገደማ ከፍታ ላይ፣ በምድር ወገብ አቅራቢያ ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-150",
+      "category": "capitals",
+      "difficulty": "easy",
+      "text": {
+        "en": "What is the capital of Panama?",
+        "am": "የፓናማ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Panama City",
+          "am": "ፓናማ ሲቲ"
+        },
+        {
+          "en": "Colón",
+          "am": "ኮሎን"
+        },
+        {
+          "en": "David",
+          "am": "ዳቪድ"
+        },
+        {
+          "en": "San José",
+          "am": "ሳን ሆሴ"
+        }
+      ],
+      "fact": {
+        "en": "It stands at the Pacific end of the Panama Canal.",
+        "am": "በፓናማ ቦይ የፓሲፊክ ውቅያኖስ ጫፍ ላይ ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-151",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Guatemala?",
+        "am": "የጓቴማላ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Guatemala City",
+          "am": "ጓቴማላ ሲቲ"
+        },
+        {
+          "en": "Antigua Guatemala",
+          "am": "አንቲጓ ጓቴማላ"
+        },
+        {
+          "en": "Quetzaltenango",
+          "am": "ኬትሳልቴናንጎ"
+        },
+        {
+          "en": "San Salvador",
+          "am": "ሳን ሳልቫዶር"
+        }
+      ],
+      "fact": {
+        "en": "Antigua Guatemala was the capital until earthquakes ruined it in 1773.",
+        "am": "በ1773 (እ.ኤ.አ.) በመሬት መንቀጥቀጥ እስክትፈርስ ድረስ ዋና ከተማዋ አንቲጓ ጓቴማላ ነበረች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-152",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Antigua and Barbuda?",
+        "am": "የአንቲጓና ባርቡዳ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "St. John’s",
+          "am": "ሴንት ጆንስ"
+        },
+        {
+          "en": "Basseterre",
+          "am": "ባስቴር"
+        },
+        {
+          "en": "Castries",
+          "am": "ካስትሪስ"
+        },
+        {
+          "en": "Roseau",
+          "am": "ሮዞ"
+        }
+      ],
+      "fact": {
+        "en": "St. John’s is on Antigua, the larger of the two main islands.",
+        "am": "ሴንት ጆንስ ከሁለቱ ዋና ደሴቶች በትልቋ በአንቲጓ ላይ ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-153",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Dominica?",
+        "am": "የዶሚኒካ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Roseau",
+          "am": "ሮዞ"
+        },
+        {
+          "en": "Portsmouth",
+          "am": "ፖርትስመዝ"
+        },
+        {
+          "en": "Castries",
+          "am": "ካስትሪስ"
+        },
+        {
+          "en": "Santo Domingo",
+          "am": "ሳንቶ ዶሚንጎ"
+        }
+      ],
+      "fact": {
+        "en": "Santo Domingo is the capital of another country, the Dominican Republic.",
+        "am": "ሳንቶ ዶሚንጎ የሌላ አገር የዶሚኒካን ሪፐብሊክ ዋና ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-154",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Grenada?",
+        "am": "የግሬናዳ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "St. George’s",
+          "am": "ሴንት ጆርጅስ"
+        },
+        {
+          "en": "Gouyave",
+          "am": "ጉያቭ"
+        },
+        {
+          "en": "Bridgetown",
+          "am": "ብሪጅታውን"
+        },
+        {
+          "en": "Kingstown",
+          "am": "ኪንግስታውን"
+        }
+      ],
+      "fact": {
+        "en": "Grenada is known as the Island of Spice.",
+        "am": "ግሬናዳ \"የቅመም ደሴት\" በመባል ትታወቃለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-155",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Saint Kitts and Nevis?",
+        "am": "የሴንት ኪትስና ኔቪስ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Basseterre",
+          "am": "ባስቴር"
+        },
+        {
+          "en": "Charlestown",
+          "am": "ቻርልስታውን"
+        },
+        {
+          "en": "Roseau",
+          "am": "ሮዞ"
+        },
+        {
+          "en": "Castries",
+          "am": "ካስትሪስ"
+        }
+      ],
+      "fact": {
+        "en": "Charlestown is the main town on the island of Nevis.",
+        "am": "ቻርልስታውን የኔቪስ ደሴት ዋና ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-156",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Saint Lucia?",
+        "am": "የሴንት ሉሲያ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Castries",
+          "am": "ካስትሪስ"
+        },
+        {
+          "en": "Soufrière",
+          "am": "ሱፍሪየር"
+        },
+        {
+          "en": "Gros Islet",
+          "am": "ግሮ ዚሌ"
+        },
+        {
+          "en": "Kingstown",
+          "am": "ኪንግስታውን"
+        }
+      ],
+      "fact": {
+        "en": "Two steep mountains called the Pitons are the symbol of Saint Lucia.",
+        "am": "ፒቶን የተባሉ ሁለት ቀጥ ያሉ ተራሮች የሴንት ሉሲያ ምልክት ናቸው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-157",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Saint Vincent and the Grenadines?",
+        "am": "የሴንት ቪንሰንትና ግሬናዲንስ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Kingstown",
+          "am": "ኪንግስታውን"
+        },
+        {
+          "en": "Kingston",
+          "am": "ኪንግስተን"
+        },
+        {
+          "en": "Bridgetown",
+          "am": "ብሪጅታውን"
+        },
+        {
+          "en": "St. George’s",
+          "am": "ሴንት ጆርጅስ"
+        }
+      ],
+      "fact": {
+        "en": "Kingston, with almost the same name, is the capital of Jamaica.",
+        "am": "ስሟ በጣም የሚመሳሰለው ኪንግስተን የጃማይካ ዋና ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-158",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which city became the capital of Equatorial Guinea in 2026?",
+        "am": "በ2026 (እ.ኤ.አ.) የኢኳቶሪያል ጊኒ ዋና ከተማ የሆነችው የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Ciudad de la Paz",
+          "am": "ሲውዳድ ዴ ላ ፓዝ"
+        },
+        {
+          "en": "Malabo",
+          "am": "ማላቦ"
+        },
+        {
+          "en": "Bata",
+          "am": "ባታ"
+        },
+        {
+          "en": "Libreville",
+          "am": "ሊብረቪል"
+        }
+      ],
+      "fact": {
+        "en": "It replaced Malabo, which is on an island.",
+        "am": "በደሴት ላይ የምትገኘውን ማላቦን ተክታለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-159",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of Guinea-Bissau?",
+        "am": "የጊኒ ቢሳው ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Bissau",
+          "am": "ቢሳው"
+        },
+        {
+          "en": "Bafatá",
+          "am": "ባፋታ"
+        },
+        {
+          "en": "Conakry",
+          "am": "ኮናክሪ"
+        },
+        {
+          "en": "Praia",
+          "am": "ፕራያ"
+        }
+      ],
+      "fact": {
+        "en": "The country declared its independence from Portugal in 1973.",
+        "am": "አገሪቱ በ1973 (እ.ኤ.አ.) ከፖርቱጋል ነፃነቷን አወጀች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-160",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of São Tomé and Príncipe?",
+        "am": "የሳኦ ቶሜና ፕሪንሲፔ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "São Tomé",
+          "am": "ሳኦ ቶሜ"
+        },
+        {
+          "en": "Santo António",
+          "am": "ሳንቶ አንቶኒዮ"
+        },
+        {
+          "en": "Trindade",
+          "am": "ትሪንዳዴ"
+        },
+        {
+          "en": "Libreville",
+          "am": "ሊብረቪል"
+        }
+      ],
+      "fact": {
+        "en": "Santo António is the main town of the island of Príncipe.",
+        "am": "ሳንቶ አንቶኒዮ የፕሪንሲፔ ደሴት ዋና ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-161",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "What is the capital of the Seychelles?",
+        "am": "የሲሸልስ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Victoria",
+          "am": "ቪክቶሪያ"
+        },
+        {
+          "en": "Port Louis",
+          "am": "ፖርት ሉዊስ"
+        },
+        {
+          "en": "Moroni",
+          "am": "ሞሮኒ"
+        },
+        {
+          "en": "Malé",
+          "am": "ማሌ"
+        }
+      ],
+      "fact": {
+        "en": "Victoria is on Mahé, the largest island.",
+        "am": "ቪክቶሪያ በትልቁ ደሴት በማሄ ላይ ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-162",
+      "category": "capitals",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which South African capital is home to the president’s offices?",
+        "am": "የፕሬዝዳንቱ ጽሕፈት ቤት የሚገኝባት የደቡብ አፍሪካ ዋና ከተማ የትኛዋ ናት?"
+      },
+      "choices": [
+        {
+          "en": "Pretoria",
+          "am": "ፕሪቶሪያ"
+        },
+        {
+          "en": "Johannesburg",
+          "am": "ጆሃንስበርግ"
+        },
+        {
+          "en": "Durban",
+          "am": "ደርባን"
+        },
+        {
+          "en": "Polokwane",
+          "am": "ፖሎክዋኔ"
+        }
+      ],
+      "fact": {
+        "en": "Parliament is in Cape Town, and the appeal court is in Bloemfontein.",
+        "am": "ፓርላማው በኬፕ ታውን፣ የይግባኝ ፍርድ ቤቱ ደግሞ በብሉምፎንቴን ነው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-163",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Kiribati?",
+        "am": "የኪሪባቲ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Tarawa",
+          "am": "ታራዋ"
+        },
+        {
+          "en": "Funafuti",
+          "am": "ፉናፉቲ"
+        },
+        {
+          "en": "Majuro",
+          "am": "ማጁሮ"
+        },
+        {
+          "en": "Apia",
+          "am": "አፒያ"
+        }
+      ],
+      "fact": {
+        "en": "Tarawa is an atoll, a ring of low coral islands.",
+        "am": "ታራዋ አቶል ናት፤ ማለትም በክብ የተደረደሩ ዝቅተኛ የኮራል ደሴቶች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-164",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of the Marshall Islands?",
+        "am": "የማርሻል ደሴቶች ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Majuro",
+          "am": "ማጁሮ"
+        },
+        {
+          "en": "Kwajalein",
+          "am": "ክዋጃሊን"
+        },
+        {
+          "en": "Palikir",
+          "am": "ፓሊኪር"
+        },
+        {
+          "en": "Funafuti",
+          "am": "ፉናፉቲ"
+        }
+      ],
+      "fact": {
+        "en": "The United States tested nuclear bombs at Bikini Atoll in this country.",
+        "am": "አሜሪካ በዚህች አገር ባለችው ቢኪኒ አቶል የኑክሌር ቦምቦችን ሞክራለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-165",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Micronesia?",
+        "am": "የማይክሮኔዥያ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Palikir",
+          "am": "ፓሊኪር"
+        },
+        {
+          "en": "Kolonia",
+          "am": "ኮሎኒያ"
+        },
+        {
+          "en": "Weno",
+          "am": "ዌኖ"
+        },
+        {
+          "en": "Majuro",
+          "am": "ማጁሮ"
+        }
+      ],
+      "fact": {
+        "en": "Palikir is on the island of Pohnpei.",
+        "am": "ፓሊኪር በፖንፔ ደሴት ላይ ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-166",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "In which district is the parliament of Naoero, once called Nauru?",
+        "am": "ቀድሞ ናውሩ ትባል የነበረችው የናኦኤሮ ፓርላማ በየትኛው ወረዳ ይገኛል?"
+      },
+      "choices": [
+        {
+          "en": "Yaren",
+          "am": "ያሬን"
+        },
+        {
+          "en": "Aiwo",
+          "am": "አይዎ"
+        },
+        {
+          "en": "Boe",
+          "am": "ቦዬ"
+        },
+        {
+          "en": "Anabar",
+          "am": "አናባር"
+        }
+      ],
+      "fact": {
+        "en": "The country has no official capital. It changed its name in 2026.",
+        "am": "አገሪቱ ይፋዊ ዋና ከተማ የላትም። ስሟን የቀየረችው በ2026 (እ.ኤ.አ.) ነው።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-167",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Palau?",
+        "am": "የፓላው ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Ngerulmud",
+          "am": "ንገሩልሙድ"
+        },
+        {
+          "en": "Koror",
+          "am": "ኮሮር"
+        },
+        {
+          "en": "Airai",
+          "am": "አይራይ"
+        },
+        {
+          "en": "Palikir",
+          "am": "ፓሊኪር"
+        }
+      ],
+      "fact": {
+        "en": "It replaced Koror as the capital in 2006.",
+        "am": "በ2006 (እ.ኤ.አ.) ኮሮርን ተክታ ዋና ከተማ ሆነች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-168",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Samoa?",
+        "am": "የሳሞአ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Apia",
+          "am": "አፒያ"
+        },
+        {
+          "en": "Pago Pago",
+          "am": "ፓጎ ፓጎ"
+        },
+        {
+          "en": "Suva",
+          "am": "ሱቫ"
+        },
+        {
+          "en": "Nuku’alofa",
+          "am": "ኑኩአሎፋ"
+        }
+      ],
+      "fact": {
+        "en": "Pago Pago is the capital of American Samoa, a territory of the United States.",
+        "am": "ፓጎ ፓጎ የአሜሪካ ግዛት የሆነችው የአሜሪካን ሳሞአ ዋና ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-169",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of the Solomon Islands?",
+        "am": "የሰለሞን ደሴቶች ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Honiara",
+          "am": "ሆኒያራ"
+        },
+        {
+          "en": "Gizo",
+          "am": "ጊዞ"
+        },
+        {
+          "en": "Auki",
+          "am": "አውኪ"
+        },
+        {
+          "en": "Port Vila",
+          "am": "ፖርት ቪላ"
+        }
+      ],
+      "fact": {
+        "en": "Honiara is on Guadalcanal, where a major battle of the Second World War was fought.",
+        "am": "ሆኒያራ በሁለተኛው የዓለም ጦርነት ትልቅ ውጊያ በተካሄደበት በጓዳልካናል ደሴት ላይ ትገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-170",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Tonga?",
+        "am": "የቶንጋ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Nuku’alofa",
+          "am": "ኑኩአሎፋ"
+        },
+        {
+          "en": "Neiafu",
+          "am": "ኔያፉ"
+        },
+        {
+          "en": "Apia",
+          "am": "አፒያ"
+        },
+        {
+          "en": "Suva",
+          "am": "ሱቫ"
+        }
+      ],
+      "fact": {
+        "en": "Tonga is a kingdom.",
+        "am": "ቶንጋ በንጉሥ የምትመራ አገር ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-171",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Tuvalu?",
+        "am": "የቱቫሉ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Funafuti",
+          "am": "ፉናፉቲ"
+        },
+        {
+          "en": "Nanumea",
+          "am": "ናኑሜያ"
+        },
+        {
+          "en": "Tarawa",
+          "am": "ታራዋ"
+        },
+        {
+          "en": "Apia",
+          "am": "አፒያ"
+        }
+      ],
+      "fact": {
+        "en": "Tuvalu earns money from its internet ending, “.tv”.",
+        "am": "ቱቫሉ \".tv\" ከተባለው የኢንተርኔት አድራሻዋ ገንዘብ ታገኛለች።"
+      },
+      "daily": false
+    },
+    {
+      "id": "cap-172",
+      "category": "capitals",
+      "difficulty": "hard",
+      "text": {
+        "en": "What is the capital of Vanuatu?",
+        "am": "የቫኑዋቱ ዋና ከተማ የትኛው ነው?"
+      },
+      "choices": [
+        {
+          "en": "Port Vila",
+          "am": "ፖርት ቪላ"
+        },
+        {
+          "en": "Luganville",
+          "am": "ሉጋንቪል"
+        },
+        {
+          "en": "Nouméa",
+          "am": "ኑሜያ"
+        },
+        {
+          "en": "Honiara",
+          "am": "ሆኒያራ"
+        }
+      ],
+      "fact": {
+        "en": "Nouméa is the capital of New Caledonia, a French territory.",
+        "am": "ኑሜያ የፈረንሳይ ግዛት የሆነችው የኒው ካሌዶኒያ ዋና ከተማ ናት።"
+      },
+      "daily": false
+    },
+    {
+      "id": "flag-151",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Afghanistan",
+          "am": "አፍጋኒስታን"
+        },
+        {
+          "en": "Pakistan",
+          "am": "ፓኪስታን"
+        },
+        {
+          "en": "Iran",
+          "am": "ኢራን"
+        },
+        {
+          "en": "Libya",
+          "am": "ሊቢያ"
+        }
+      ],
+      "fact": {
+        "en": "The Taliban, who took power in 2021, fly a white flag instead.",
+        "am": "በ2021 (እ.ኤ.አ.) ሥልጣን የያዘው ታሊባን በምትኩ ነጭ ሰንደቅ ዓላማ ይጠቀማል።"
+      },
+      "daily": false,
+      "picture": "55a952a06c66b47ed8510a5c0e31822b"
+    },
+    {
+      "id": "flag-152",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Andorra",
+          "am": "አንዶራ"
+        },
+        {
+          "en": "Spain",
+          "am": "ስፔን"
+        },
+        {
+          "en": "Portugal",
+          "am": "ፖርቱጋል"
+        },
+        {
+          "en": "France",
+          "am": "ፈረንሳይ"
+        }
+      ],
+      "fact": {
+        "en": "Its colours join those of its two neighbours, France and Spain.",
+        "am": "ቀለሞቹ የሁለቱን ጎረቤቶቹን የፈረንሳይንና የስፔንን ቀለሞች ያጣምራሉ።"
+      },
+      "daily": false,
+      "picture": "9e6a44e156aead4ca3c110bd1b66de31"
+    },
+    {
+      "id": "flag-153",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Antigua and Barbuda",
+          "am": "አንቲጓና ባርቡዳ"
+        },
+        {
+          "en": "Grenada",
+          "am": "ግሬናዳ"
+        },
+        {
+          "en": "Saint Kitts and Nevis",
+          "am": "ሴንት ኪትስና ኔቪስ"
+        },
+        {
+          "en": "Timor-Leste",
+          "am": "ቲሞር ሌስቴ"
+        }
+      ],
+      "fact": {
+        "en": "The rising sun stands for a new beginning.",
+        "am": "የምትወጣው ፀሐይ አዲስ ጅማሮን ትወክላለች።"
+      },
+      "daily": false,
+      "picture": "a4cc80eabbd1ee6294464e3f20b0b318"
+    },
+    {
+      "id": "flag-154",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Barbados",
+          "am": "ባርቤዶስ"
+        },
+        {
+          "en": "Saint Lucia",
+          "am": "ሴንት ሉሲያ"
+        },
+        {
+          "en": "Saint Vincent and the Grenadines",
+          "am": "ሴንት ቪንሰንትና ግሬናዲንስ"
+        },
+        {
+          "en": "Ukraine",
+          "am": "ዩክሬን"
+        }
+      ],
+      "fact": {
+        "en": "The broken trident stands for the break from British rule.",
+        "am": "የተሰበረው ባለ ሦስት ጣት ጦር ከብሪታንያ አገዛዝ መላቀቅን ይወክላል።"
+      },
+      "daily": false,
+      "picture": "74adf535dd688231cbeb4522a2e42ef6"
+    },
+    {
+      "id": "flag-155",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Belize",
+          "am": "ቤሊዝ"
+        },
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        },
+        {
+          "en": "Suriname",
+          "am": "ሱሪናም"
+        },
+        {
+          "en": "Guatemala",
+          "am": "ጓቴማላ"
+        }
+      ],
+      "fact": {
+        "en": "Two workers stand beside a mahogany tree.",
+        "am": "ሁለት ሠራተኞች በማሆጋኒ ዛፍ አጠገብ ቆመዋል።"
+      },
+      "daily": false,
+      "picture": "c762d5846d618107b8745294b8047754"
+    },
+    {
+      "id": "flag-156",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Bolivia",
+          "am": "ቦሊቪያ"
+        },
+        {
+          "en": "Ecuador",
+          "am": "ኢኳዶር"
+        },
+        {
+          "en": "Peru",
+          "am": "ፔሩ"
+        },
+        {
+          "en": "Colombia",
+          "am": "ኮሎምቢያ"
+        }
+      ],
+      "fact": {
+        "en": "From top to bottom its stripes are red, yellow and green.",
+        "am": "ሰንበሮቹ ከላይ ወደ ታች ቀይ፣ ቢጫና አረንጓዴ ናቸው።"
+      },
+      "daily": false,
+      "picture": "7348e233468a7b583cdaa728343ef09e"
+    },
+    {
+      "id": "flag-157",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Brunei",
+          "am": "ብሩናይ"
+        },
+        {
+          "en": "Malaysia",
+          "am": "ማሌዥያ"
+        },
+        {
+          "en": "Sri Lanka",
+          "am": "ስሪ ላንካ"
+        },
+        {
+          "en": "Maldives",
+          "am": "ማልዲቭስ"
+        }
+      ],
+      "fact": {
+        "en": "Yellow is the colour of the Sultan.",
+        "am": "ቢጫ የሱልጣኑ ቀለም ነው።"
+      },
+      "daily": false,
+      "picture": "6d5ff4f9d5761cc5f1eeafd2087de9f6"
+    },
+    {
+      "id": "flag-158",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Dominica",
+          "am": "ዶሚኒካ"
+        },
+        {
+          "en": "Grenada",
+          "am": "ግሬናዳ"
+        },
+        {
+          "en": "Jamaica",
+          "am": "ጃማይካ"
+        },
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        }
+      ],
+      "fact": {
+        "en": "The bird is the sisserou parrot, which lives only in Dominica.",
+        "am": "ወፏ በዶሚኒካ ብቻ የምትኖር ሲሴሩ የተባለች በቀቀን ናት።"
+      },
+      "daily": false,
+      "picture": "1005140d32e8c2b2c1e6762864d6cd7c"
+    },
+    {
+      "id": "flag-159",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Dominican Republic",
+          "am": "ዶሚኒካን ሪፐብሊክ"
+        },
+        {
+          "en": "Cuba",
+          "am": "ኩባ"
+        },
+        {
+          "en": "Costa Rica",
+          "am": "ኮስታ ሪካ"
+        },
+        {
+          "en": "Panama",
+          "am": "ፓናማ"
+        }
+      ],
+      "fact": {
+        "en": "An open Bible is in the middle of its coat of arms.",
+        "am": "በአርማው መሃል የተከፈተ መጽሐፍ ቅዱስ አለ።"
+      },
+      "daily": false,
+      "picture": "9141b7abc71f920f531fbf4f3d76064e"
+    },
+    {
+      "id": "flag-160",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Ecuador",
+          "am": "ኢኳዶር"
+        },
+        {
+          "en": "Peru",
+          "am": "ፔሩ"
+        },
+        {
+          "en": "Bolivia",
+          "am": "ቦሊቪያ"
+        },
+        {
+          "en": "Paraguay",
+          "am": "ፓራጓይ"
+        }
+      ],
+      "fact": {
+        "en": "A condor spreads its wings above Mount Chimborazo.",
+        "am": "ኮንዶር የተባለ ወፍ ከቺምቦራዞ ተራራ በላይ ክንፉን ዘርግቷል።"
+      },
+      "daily": false,
+      "picture": "80fa4442136ce5f959bced4900a41258"
+    },
+    {
+      "id": "flag-161",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "El Salvador",
+          "am": "ኤል ሳልቫዶር"
+        },
+        {
+          "en": "Uruguay",
+          "am": "ኡራጓይ"
+        },
+        {
+          "en": "Cuba",
+          "am": "ኩባ"
+        },
+        {
+          "en": "Belize",
+          "am": "ቤሊዝ"
+        }
+      ],
+      "fact": {
+        "en": "Its coat of arms shows five volcanoes.",
+        "am": "አርማው አምስት እሳተ ገሞራዎችን ያሳያል።"
+      },
+      "daily": false,
+      "picture": "49baa4e64fe3ef2ca391dc575b7ed385"
+    },
+    {
+      "id": "flag-162",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Equatorial Guinea",
+          "am": "ኢኳቶሪያል ጊኒ"
+        },
+        {
+          "en": "Gabon",
+          "am": "ጋቦን"
+        },
+        {
+          "en": "São Tomé and Príncipe",
+          "am": "ሳኦ ቶሜና ፕሪንሲፔ"
+        },
+        {
+          "en": "Guinea-Bissau",
+          "am": "ጊኒ ቢሳው"
+        }
+      ],
+      "fact": {
+        "en": "The tree on its shield is a silk-cotton tree.",
+        "am": "በጋሻው ላይ ያለው ዛፍ የሐር ጥጥ ዛፍ ነው።"
+      },
+      "daily": false,
+      "picture": "d8ee1244e56c56306a01ce101775081c"
+    },
+    {
+      "id": "flag-163",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Fiji",
+          "am": "ፊጂ"
+        },
+        {
+          "en": "Samoa",
+          "am": "ሳሞአ"
+        },
+        {
+          "en": "Solomon Islands",
+          "am": "ሰለሞን ደሴቶች"
+        },
+        {
+          "en": "Papua New Guinea",
+          "am": "ፓፑዋ ኒው ጊኒ"
+        }
+      ],
+      "fact": {
+        "en": "Its shield shows sugar cane, a palm tree and bananas.",
+        "am": "ጋሻው ሸንኮራ አገዳ፣ የዘንባባ ዛፍና ሙዝ ያሳያል።"
+      },
+      "daily": false,
+      "picture": "2f325c6ac63cc0c57be1aa05a1280b56"
+    },
+    {
+      "id": "flag-164",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Grenada",
+          "am": "ግሬናዳ"
+        },
+        {
+          "en": "Dominica",
+          "am": "ዶሚኒካ"
+        },
+        {
+          "en": "Antigua and Barbuda",
+          "am": "አንቲጓና ባርቡዳ"
+        },
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        }
+      ],
+      "fact": {
+        "en": "The small sign on the left is a nutmeg, a spice grown there.",
+        "am": "በግራ ያለው ትንሽ ምልክት እዚያ የሚበቅል ነትመግ የተባለ ቅመም ነው።"
+      },
+      "daily": false,
+      "picture": "85dfb387f84fc0603bd4a68c42b3c6cc"
+    },
+    {
+      "id": "flag-165",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Guatemala",
+          "am": "ጓቴማላ"
+        },
+        {
+          "en": "Belize",
+          "am": "ቤሊዝ"
+        },
+        {
+          "en": "Uruguay",
+          "am": "ኡራጓይ"
+        },
+        {
+          "en": "Costa Rica",
+          "am": "ኮስታ ሪካ"
+        }
+      ],
+      "fact": {
+        "en": "The bird in the middle is the quetzal, the national bird.",
+        "am": "በመሃል ያለችው ወፍ የአገሪቱ ብሔራዊ ወፍ ኬትሳል ናት።"
+      },
+      "daily": false,
+      "picture": "abcc4a9191c895bc52ee7672252b904f"
+    },
+    {
+      "id": "flag-166",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Guinea-Bissau",
+          "am": "ጊኒ ቢሳው"
+        },
+        {
+          "en": "São Tomé and Príncipe",
+          "am": "ሳኦ ቶሜና ፕሪንሲፔ"
+        },
+        {
+          "en": "Cameroon",
+          "am": "ካሜሩን"
+        },
+        {
+          "en": "Togo",
+          "am": "ቶጎ"
+        }
+      ],
+      "fact": {
+        "en": "The black star stands for Africa.",
+        "am": "ጥቁሩ ኮከብ አፍሪካን ይወክላል።"
+      },
+      "daily": false,
+      "picture": "754d97054f0d19ae78e849318995f2df"
+    },
+    {
+      "id": "flag-167",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        },
+        {
+          "en": "Suriname",
+          "am": "ሱሪናም"
+        },
+        {
+          "en": "South Africa",
+          "am": "ደቡብ አፍሪካ"
+        },
+        {
+          "en": "Vanuatu",
+          "am": "ቫኑዋቱ"
+        }
+      ],
+      "fact": {
+        "en": "People call this flag the Golden Arrowhead.",
+        "am": "ይህ ሰንደቅ ዓላማ \"ወርቃማው የቀስት ጫፍ\" ይባላል።"
+      },
+      "daily": false,
+      "picture": "4c7f1b62767ff40ee95925470720a8ee"
+    },
+    {
+      "id": "flag-168",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Haiti",
+          "am": "ሄይቲ"
+        },
+        {
+          "en": "Dominican Republic",
+          "am": "ዶሚኒካን ሪፐብሊክ"
+        },
+        {
+          "en": "Cambodia",
+          "am": "ካምቦዲያ"
+        },
+        {
+          "en": "Philippines",
+          "am": "ፊሊፒንስ"
+        }
+      ],
+      "fact": {
+        "en": "A palm tree topped by a cap of liberty stands in the middle.",
+        "am": "በመሃል ላይ የነፃነት ቆብ የተደረገበት የዘንባባ ዛፍ አለ።"
+      },
+      "daily": false,
+      "picture": "7dbb265d475a86d300e3d38e028dc3c1"
+    },
+    {
+      "id": "flag-169",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Honduras",
+          "am": "ሆንዱራስ"
+        },
+        {
+          "en": "Uruguay",
+          "am": "ኡራጓይ"
+        },
+        {
+          "en": "Israel",
+          "am": "እስራኤል"
+        },
+        {
+          "en": "Cuba",
+          "am": "ኩባ"
+        }
+      ],
+      "fact": {
+        "en": "The five stars stand for the five countries of an old Central American union.",
+        "am": "አምስቱ ኮከቦች የቀድሞውን የመካከለኛው አሜሪካ ኅብረት አምስት አገሮች ይወክላሉ።"
+      },
+      "daily": false,
+      "picture": "f3f6a7f112d4cd104605d71ee5992db0"
+    },
+    {
+      "id": "flag-170",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Kiribati",
+          "am": "ኪሪባቲ"
+        },
+        {
+          "en": "Tuvalu",
+          "am": "ቱቫሉ"
+        },
+        {
+          "en": "Seychelles",
+          "am": "ሲሸልስ"
+        },
+        {
+          "en": "Marshall Islands",
+          "am": "ማርሻል ደሴቶች"
+        }
+      ],
+      "fact": {
+        "en": "A frigatebird flies above the rising sun.",
+        "am": "ፍሪጌት የተባለች ወፍ ከምትወጣው ፀሐይ በላይ ትበራለች።"
+      },
+      "daily": false,
+      "picture": "a13d83e9d81e5df7d05fef8e8be381b6"
+    },
+    {
+      "id": "flag-171",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Kyrgyzstan",
+          "am": "ኪርጊስታን"
+        },
+        {
+          "en": "North Macedonia",
+          "am": "ሰሜን መቄዶንያ"
+        },
+        {
+          "en": "Vietnam",
+          "am": "ቪየትናም"
+        },
+        {
+          "en": "China",
+          "am": "ቻይና"
+        }
+      ],
+      "fact": {
+        "en": "The sign inside the sun is the top of a nomad’s tent, seen from below.",
+        "am": "በፀሐይዋ ውስጥ ያለው ምልክት ከሥር የሚታይ የዘላኖች ድንኳን ጣሪያ ነው።"
+      },
+      "daily": false,
+      "picture": "99bfe6626b67aa78bfd1780fd9b3f2cc"
+    },
+    {
+      "id": "flag-172",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Liechtenstein",
+          "am": "ሊኽተንስታይን"
+        },
+        {
+          "en": "Luxembourg",
+          "am": "ሉክሰምበርግ"
+        },
+        {
+          "en": "Monaco",
+          "am": "ሞናኮ"
+        },
+        {
+          "en": "Czech Republic",
+          "am": "ቼክ ሪፐብሊክ"
+        }
+      ],
+      "fact": {
+        "en": "The crown was added after its flag matched Haiti’s at the 1936 Olympics.",
+        "am": "በ1936 (እ.ኤ.አ.) ኦሊምፒክ ከሄይቲ ሰንደቅ ዓላማ ጋር ስለተመሳሰለ በኋላ ዘውዱ ተጨመረበት።"
+      },
+      "daily": false,
+      "picture": "1c8d5e8122f8ac2e6f70f4c3276c520f"
+    },
+    {
+      "id": "flag-173",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Maldives",
+          "am": "ማልዲቭስ"
+        },
+        {
+          "en": "Pakistan",
+          "am": "ፓኪስታን"
+        },
+        {
+          "en": "Turkey",
+          "am": "ቱርክ"
+        },
+        {
+          "en": "Mauritania",
+          "am": "ሞሪታኒያ"
+        }
+      ],
+      "fact": {
+        "en": "A white crescent lies on a green field with a red border.",
+        "am": "ቀይ ጠርዝ ባለው አረንጓዴ መደብ ላይ ነጭ ግማሽ ጨረቃ አለ።"
+      },
+      "daily": false,
+      "picture": "173fe62730380bdc57332dd2040d5920"
+    },
+    {
+      "id": "flag-174",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Marshall Islands",
+          "am": "ማርሻል ደሴቶች"
+        },
+        {
+          "en": "Naoero (Nauru)",
+          "am": "ናኦኤሮ (ናውሩ)"
+        },
+        {
+          "en": "Micronesia",
+          "am": "ማይክሮኔዥያ"
+        },
+        {
+          "en": "Solomon Islands",
+          "am": "ሰለሞን ደሴቶች"
+        }
+      ],
+      "fact": {
+        "en": "Its star has 24 points, one for each voting district.",
+        "am": "ኮከቡ 24 ጫፎች አሉት፤ እያንዳንዱ አንድ የምርጫ ክልል ይወክላል።"
+      },
+      "daily": false,
+      "picture": "9042ea8bcaa8cf91e0d2a308a0fd6155"
+    },
+    {
+      "id": "flag-175",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Micronesia",
+          "am": "ማይክሮኔዥያ"
+        },
+        {
+          "en": "Palau",
+          "am": "ፓላው"
+        },
+        {
+          "en": "Somalia",
+          "am": "ሶማሊያ"
+        },
+        {
+          "en": "Tuvalu",
+          "am": "ቱቫሉ"
+        }
+      ],
+      "fact": {
+        "en": "Its four stars stand for its four states.",
+        "am": "አራቱ ኮከቦች አራቱን ክልሎች ይወክላሉ።"
+      },
+      "daily": false,
+      "picture": "850982c4fcab672a4e2277d3030ddd50"
+    },
+    {
+      "id": "flag-176",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Naoero (Nauru)",
+          "am": "ናኦኤሮ (ናውሩ)"
+        },
+        {
+          "en": "Marshall Islands",
+          "am": "ማርሻል ደሴቶች"
+        },
+        {
+          "en": "Barbados",
+          "am": "ባርቤዶስ"
+        },
+        {
+          "en": "Micronesia",
+          "am": "ማይክሮኔዥያ"
+        }
+      ],
+      "fact": {
+        "en": "The yellow line is the equator, and the star is the island just south of it.",
+        "am": "ቢጫው መስመር የምድር ወገብ ሲሆን ኮከቡ ከእርሱ በስተ ደቡብ ያለችው ደሴት ናት።"
+      },
+      "daily": false,
+      "picture": "e7f71e8dc24e24ae71ec1bd6d2add87a"
+    },
+    {
+      "id": "flag-177",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Nicaragua",
+          "am": "ኒካራጓ"
+        },
+        {
+          "en": "Costa Rica",
+          "am": "ኮስታ ሪካ"
+        },
+        {
+          "en": "Uruguay",
+          "am": "ኡራጓይ"
+        },
+        {
+          "en": "Greece",
+          "am": "ግሪክ"
+        }
+      ],
+      "fact": {
+        "en": "Its triangle holds a rainbow and five volcanoes.",
+        "am": "በሦስት ማዕዘኑ ውስጥ ቀስተ ደመናና አምስት እሳተ ገሞራዎች አሉ።"
+      },
+      "daily": false,
+      "picture": "0d2e85b1a3a003da407308a7792dba7a"
+    },
+    {
+      "id": "flag-178",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Palau",
+          "am": "ፓላው"
+        },
+        {
+          "en": "Kazakhstan",
+          "am": "ካዛክስታን"
+        },
+        {
+          "en": "Japan",
+          "am": "ጃፓን"
+        },
+        {
+          "en": "Micronesia",
+          "am": "ማይክሮኔዥያ"
+        }
+      ],
+      "fact": {
+        "en": "The yellow circle is the full moon.",
+        "am": "ቢጫው ክብ ሙሉ ጨረቃ ናት።"
+      },
+      "daily": false,
+      "picture": "7abbdb605ca4766c6cadbe4429a18d19"
+    },
+    {
+      "id": "flag-179",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Paraguay",
+          "am": "ፓራጓይ"
+        },
+        {
+          "en": "France",
+          "am": "ፈረንሳይ"
+        },
+        {
+          "en": "Czech Republic",
+          "am": "ቼክ ሪፐብሊክ"
+        },
+        {
+          "en": "Chile",
+          "am": "ቺሊ"
+        }
+      ],
+      "fact": {
+        "en": "The front and the back of this flag show different emblems.",
+        "am": "የዚህ ሰንደቅ ዓላማ ፊትና ጀርባ የተለያዩ ምልክቶች አሏቸው።"
+      },
+      "daily": false,
+      "picture": "f3270689812c845a84f6819f1f1c592b"
+    },
+    {
+      "id": "flag-180",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Saint Kitts and Nevis",
+          "am": "ሴንት ኪትስና ኔቪስ"
+        },
+        {
+          "en": "Trinidad and Tobago",
+          "am": "ትሪኒዳድና ቶቤጎ"
+        },
+        {
+          "en": "Jamaica",
+          "am": "ጃማይካ"
+        },
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        }
+      ],
+      "fact": {
+        "en": "The two stars stand for hope and liberty.",
+        "am": "ሁለቱ ኮከቦች ተስፋንና ነፃነትን ይወክላሉ።"
+      },
+      "daily": false,
+      "picture": "abc98e7771b792f1c580ad8860d51b6f"
+    },
+    {
+      "id": "flag-181",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Saint Lucia",
+          "am": "ሴንት ሉሲያ"
+        },
+        {
+          "en": "Barbados",
+          "am": "ባርቤዶስ"
+        },
+        {
+          "en": "Bahamas",
+          "am": "ባሃማስ"
+        },
+        {
+          "en": "Saint Vincent and the Grenadines",
+          "am": "ሴንት ቪንሰንትና ግሬናዲንስ"
+        }
+      ],
+      "fact": {
+        "en": "The triangles stand for the Pitons, two steep mountains by the sea.",
+        "am": "ሦስት ማዕዘኖቹ በባሕር ዳር ያሉትን ፒቶን የተባሉ ሁለት ቀጥ ያሉ ተራሮች ይወክላሉ።"
+      },
+      "daily": false,
+      "picture": "7b3a64a98ebf991b90afeeff0ea04377"
+    },
+    {
+      "id": "flag-182",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Saint Vincent and the Grenadines",
+          "am": "ሴንት ቪንሰንትና ግሬናዲንስ"
+        },
+        {
+          "en": "Barbados",
+          "am": "ባርቤዶስ"
+        },
+        {
+          "en": "Saint Lucia",
+          "am": "ሴንት ሉሲያ"
+        },
+        {
+          "en": "Brazil",
+          "am": "ብራዚል"
+        }
+      ],
+      "fact": {
+        "en": "The three green diamonds form the letter V.",
+        "am": "ሦስቱ አረንጓዴ አልማዞች የV ፊደል ቅርፅ ይሠራሉ።"
+      },
+      "daily": false,
+      "picture": "56d8ce91bc479701e98917048fd8db13"
+    },
+    {
+      "id": "flag-183",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Samoa",
+          "am": "ሳሞአ"
+        },
+        {
+          "en": "Tonga",
+          "am": "ቶንጋ"
+        },
+        {
+          "en": "New Zealand",
+          "am": "ኒው ዚላንድ"
+        },
+        {
+          "en": "Chile",
+          "am": "ቺሊ"
+        }
+      ],
+      "fact": {
+        "en": "Its five stars show the Southern Cross.",
+        "am": "አምስቱ ኮከቦች \"ደቡባዊ መስቀል\" የተባሉትን ኮከቦች ያሳያሉ።"
+      },
+      "daily": false,
+      "picture": "b81bc67291f5c2e3183259d7ea5fbf5f"
+    },
+    {
+      "id": "flag-184",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "San Marino",
+          "am": "ሳን ማሪኖ"
+        },
+        {
+          "en": "Vatican City",
+          "am": "ቫቲካን"
+        },
+        {
+          "en": "Argentina",
+          "am": "አርጀንቲና"
+        },
+        {
+          "en": "Greece",
+          "am": "ግሪክ"
+        }
+      ],
+      "fact": {
+        "en": "Its coat of arms shows the three towers of Mount Titano.",
+        "am": "አርማው የቲታኖ ተራራን ሦስት ማማዎች ያሳያል።"
+      },
+      "daily": false,
+      "picture": "e83bb35381360b911b97be37472753ae"
+    },
+    {
+      "id": "flag-185",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "São Tomé and Príncipe",
+          "am": "ሳኦ ቶሜና ፕሪንሲፔ"
+        },
+        {
+          "en": "Guinea-Bissau",
+          "am": "ጊኒ ቢሳው"
+        },
+        {
+          "en": "Equatorial Guinea",
+          "am": "ኢኳቶሪያል ጊኒ"
+        },
+        {
+          "en": "Cameroon",
+          "am": "ካሜሩን"
+        }
+      ],
+      "fact": {
+        "en": "The two black stars stand for its two main islands.",
+        "am": "ሁለቱ ጥቁር ኮከቦች ሁለቱን ዋና ደሴቶች ይወክላሉ።"
+      },
+      "daily": false,
+      "picture": "d0a1f09f8ec5ec6ed3f3017a1fe70532"
+    },
+    {
+      "id": "flag-186",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Solomon Islands",
+          "am": "ሰለሞን ደሴቶች"
+        },
+        {
+          "en": "Papua New Guinea",
+          "am": "ፓፑዋ ኒው ጊኒ"
+        },
+        {
+          "en": "Vanuatu",
+          "am": "ቫኑዋቱ"
+        },
+        {
+          "en": "Marshall Islands",
+          "am": "ማርሻል ደሴቶች"
+        }
+      ],
+      "fact": {
+        "en": "Blue stands for the water and green for the land.",
+        "am": "ሰማያዊው ውሃን፣ አረንጓዴው ደግሞ ምድሩን ይወክላል።"
+      },
+      "daily": false,
+      "picture": "9813e386a40dfc78d43ae7117305aae0"
+    },
+    {
+      "id": "flag-187",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Suriname",
+          "am": "ሱሪናም"
+        },
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        },
+        {
+          "en": "Togo",
+          "am": "ቶጎ"
+        },
+        {
+          "en": "Burkina Faso",
+          "am": "ቡርኪና ፋሶ"
+        }
+      ],
+      "fact": {
+        "en": "The yellow star stands for the unity of its peoples.",
+        "am": "ቢጫው ኮከብ የሕዝቦቿን አንድነት ይወክላል።"
+      },
+      "daily": false,
+      "picture": "150fa3b56dca19c8f05ce195902842fa"
+    },
+    {
+      "id": "flag-188",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Syria",
+          "am": "ሶሪያ"
+        },
+        {
+          "en": "Lebanon",
+          "am": "ሊባኖስ"
+        },
+        {
+          "en": "Libya",
+          "am": "ሊቢያ"
+        },
+        {
+          "en": "Afghanistan",
+          "am": "አፍጋኒስታን"
+        }
+      ],
+      "fact": {
+        "en": "It came into use after the fall of Bashar al-Assad in December 2024.",
+        "am": "ከባሻር አል አሳድ መውደቅ በኋላ በዲሴምበር 2024 (እ.ኤ.አ.) ሥራ ላይ ዋለ።"
+      },
+      "daily": false,
+      "picture": "e22298a8ed0695b86f9c2610ae0db15e"
+    },
+    {
+      "id": "flag-189",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Timor-Leste",
+          "am": "ቲሞር ሌስቴ"
+        },
+        {
+          "en": "Mozambique",
+          "am": "ሞዛምቢክ"
+        },
+        {
+          "en": "Vanuatu",
+          "am": "ቫኑዋቱ"
+        },
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        }
+      ],
+      "fact": {
+        "en": "The country became independent in 2002.",
+        "am": "አገሪቱ በ2002 (እ.ኤ.አ.) ነፃ ሆነች።"
+      },
+      "daily": false,
+      "picture": "5540287f3729740c96553dbea114fb03"
+    },
+    {
+      "id": "flag-190",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Tonga",
+          "am": "ቶንጋ"
+        },
+        {
+          "en": "Samoa",
+          "am": "ሳሞአ"
+        },
+        {
+          "en": "Switzerland",
+          "am": "ስዊዘርላንድ"
+        },
+        {
+          "en": "Georgia",
+          "am": "ጆርጂያ"
+        }
+      ],
+      "fact": {
+        "en": "The red cross stands for Christianity.",
+        "am": "ቀዩ መስቀል ክርስትናን ይወክላል።"
+      },
+      "daily": false,
+      "picture": "d7a05428e063ec3e2c72a1384c7897d8"
+    },
+    {
+      "id": "flag-191",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Trinidad and Tobago",
+          "am": "ትሪኒዳድና ቶቤጎ"
+        },
+        {
+          "en": "Saint Kitts and Nevis",
+          "am": "ሴንት ኪትስና ኔቪስ"
+        },
+        {
+          "en": "Jamaica",
+          "am": "ጃማይካ"
+        },
+        {
+          "en": "Antigua and Barbuda",
+          "am": "አንቲጓና ባርቡዳ"
+        }
+      ],
+      "fact": {
+        "en": "A black band edged with white crosses the red.",
+        "am": "ነጭ ጠርዝ ያለው ጥቁር ሰንበር ቀዩን በሰያፍ ያቋርጣል።"
+      },
+      "daily": false,
+      "picture": "2d136ad294443a066b09f41d308c602b"
+    },
+    {
+      "id": "flag-192",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Tuvalu",
+          "am": "ቱቫሉ"
+        },
+        {
+          "en": "Kiribati",
+          "am": "ኪሪባቲ"
+        },
+        {
+          "en": "Naoero (Nauru)",
+          "am": "ናኦኤሮ (ናውሩ)"
+        },
+        {
+          "en": "Samoa",
+          "am": "ሳሞአ"
+        }
+      ],
+      "fact": {
+        "en": "Its nine stars stand for the country’s nine islands.",
+        "am": "ዘጠኙ ኮከቦች የአገሪቱን ዘጠኝ ደሴቶች ይወክላሉ።"
+      },
+      "daily": false,
+      "picture": "d0a7584ab3366afaaa1efcbb82be1498"
+    },
+    {
+      "id": "flag-193",
+      "category": "flags",
+      "difficulty": "hard",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Vanuatu",
+          "am": "ቫኑዋቱ"
+        },
+        {
+          "en": "South Africa",
+          "am": "ደቡብ አፍሪካ"
+        },
+        {
+          "en": "Solomon Islands",
+          "am": "ሰለሞን ደሴቶች"
+        },
+        {
+          "en": "Guyana",
+          "am": "ጋያና"
+        }
+      ],
+      "fact": {
+        "en": "The yellow Y follows the shape of the islands on the map.",
+        "am": "ቢጫው የY ቅርፅ ደሴቶቹ በካርታ ላይ ያላቸውን ቅርፅ ይከተላል።"
+      },
+      "daily": false,
+      "picture": "11985dfa1101074dd5a296527d715f8a"
+    },
+    {
+      "id": "flag-194",
+      "category": "flags",
+      "difficulty": "easy",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Vatican City",
+          "am": "ቫቲካን"
+        },
+        {
+          "en": "San Marino",
+          "am": "ሳን ማሪኖ"
+        },
+        {
+          "en": "Malta",
+          "am": "ማልታ"
+        },
+        {
+          "en": "Spain",
+          "am": "ስፔን"
+        }
+      ],
+      "fact": {
+        "en": "The real flag is square, like Switzerland’s.",
+        "am": "ትክክለኛው ሰንደቅ ዓላማ እንደ ስዊዘርላንድ ካሬ ነው።"
+      },
+      "daily": false,
+      "picture": "f0dd375faf844995c772233cd5d9b7c4"
+    },
+    {
+      "id": "flag-195",
+      "category": "flags",
+      "difficulty": "medium",
+      "text": {
+        "en": "Which country does this flag belong to?",
+        "am": "ይህ ሰንደቅ ዓላማ የየትኛው አገር ነው?"
+      },
+      "choices": [
+        {
+          "en": "Palestine",
+          "am": "ፍልስጤም"
+        },
+        {
+          "en": "Lebanon",
+          "am": "ሊባኖስ"
+        },
+        {
+          "en": "Iraq",
+          "am": "ኢራቅ"
+        },
+        {
+          "en": "Libya",
+          "am": "ሊቢያ"
+        }
+      ],
+      "fact": {
+        "en": "Black, white, green and red are the Pan-Arab colours.",
+        "am": "ጥቁር፣ ነጭ፣ አረንጓዴና ቀይ የአረብ አገሮች የጋራ ቀለሞች ናቸው።"
+      },
+      "daily": false,
+      "picture": "16f6d3a3f81f19411a9868acc901a028"
     }
   ]
 }

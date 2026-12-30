@@ -2,7 +2,7 @@ import { BOOKS } from './bank/books';
 import { CAPITALS } from './bank/capitals';
 import { ENTERTAINMENT } from './bank/entertainment';
 import { ETHIOPIA } from './bank/ethiopia';
-import { FLAGS } from './bank/flags';
+import { FLAGS, MORE_FLAGS } from './bank/flags';
 import { FOOTBALL } from './bank/football';
 import { GENERAL } from './bank/general';
 import { GEOGRAPHY } from './bank/geography';
@@ -28,6 +28,8 @@ export const QUESTIONS: Question[] = [
   ...BOOKS,
   ...FLAGS,
   ...CAPITALS,
+  // New questions go at the end: duel codes already shared point at positions in this list.
+  ...MORE_FLAGS,
 ];
 
 /** The Daily Challenge pool: questions with broad appeal. */

@@ -505,3 +505,159 @@ Which country does this flag belong to?
 | cap-126 | What is the capital of Venezuela?<br>የቬንዙዌላ ዋና ከተማ የትኛው ነው? | Caracas<br>ካራካስ | Maracaibo / ማራካይቦ<br>Valencia / ቫሌንሲያ<br>Bogotá / ቦጎታ | The independence leader Simón Bolívar was born in Caracas.<br>የነፃነት መሪው ሲሞን ቦሊቫር የተወለደው በካራካስ ነው። |
 | cap-127 | What is the capital of Fiji?<br>የፊጂ ዋና ከተማ የትኛው ነው? | Suva<br>ሱቫ | Nadi / ናንዲ<br>Lautoka / ላውቶካ<br>Apia / አፒያ | Suva is on Viti Levu, the largest island of Fiji.<br>ሱቫ በፊጂ ትልቁ ደሴት በቪቲ ሌቩ ላይ ትገኛለች። |
 | cap-128 | What is the capital of Papua New Guinea?<br>የፓፑዋ ኒው ጊኒ ዋና ከተማ የትኛው ነው? | Port Moresby<br>ፖርት ሞርስቢ | Lae / ላይ<br>Madang / ማዳንግ<br>Honiara / ሆኒያራ | More than 800 languages are spoken in Papua New Guinea.<br>በፓፑዋ ኒው ጊኒ ከ800 በላይ ቋንቋዎች ይነገራሉ። |
+
+# Added later: the rest of the world (migration 0023)
+
+45 flags and 44 capitals. With these, all 193 UN members, Vatican City and Palestine have a flag and a capital question.
+Checked in December 2026: Nauru is now Naoero, Equatorial Guinea's capital is now Ciudad de la Paz, and Jakarta is still
+Indonesia's capital.
+
+Read these with extra care, because the capital is disputed, shared or unusual: Israel (cap-141), Palestine (cap-142),
+Yemen (cap-143), Sri Lanka (cap-146), Indonesia (cap-147), Equatorial Guinea (cap-158), South Africa (cap-162) and
+Naoero (cap-166). The flag of Afghanistan (flag-151) is the one from before the Taliban.
+
+## Country names added (42)
+
+| English | Amharic |
+| --- | --- |
+| Afghanistan | አፍጋኒስታን |
+| Andorra | አንዶራ |
+| Antigua and Barbuda | አንቲጓና ባርቡዳ |
+| Barbados | ባርቤዶስ |
+| Belize | ቤሊዝ |
+| Bolivia | ቦሊቪያ |
+| Brunei | ብሩናይ |
+| Dominica | ዶሚኒካ |
+| Dominican Republic | ዶሚኒካን ሪፐብሊክ |
+| El Salvador | ኤል ሳልቫዶር |
+| Equatorial Guinea | ኢኳቶሪያል ጊኒ |
+| Grenada | ግሬናዳ |
+| Guatemala | ጓቴማላ |
+| Guinea-Bissau | ጊኒ ቢሳው |
+| Guyana | ጋያና |
+| Haiti | ሄይቲ |
+| Honduras | ሆንዱራስ |
+| Kiribati | ኪሪባቲ |
+| Liechtenstein | ሊኽተንስታይን |
+| Maldives | ማልዲቭስ |
+| Marshall Islands | ማርሻል ደሴቶች |
+| Micronesia | ማይክሮኔዥያ |
+| Naoero (Nauru) | ናኦኤሮ (ናውሩ) |
+| Nicaragua | ኒካራጓ |
+| Palau | ፓላው |
+| Palestine | ፍልስጤም |
+| Paraguay | ፓራጓይ |
+| Saint Kitts and Nevis | ሴንት ኪትስና ኔቪስ |
+| Saint Lucia | ሴንት ሉሲያ |
+| Saint Vincent and the Grenadines | ሴንት ቪንሰንትና ግሬናዲንስ |
+| Samoa | ሳሞአ |
+| San Marino | ሳን ማሪኖ |
+| Solomon Islands | ሰለሞን ደሴቶች |
+| Suriname | ሱሪናም |
+| Syria | ሶሪያ |
+| São Tomé and Príncipe | ሳኦ ቶሜና ፕሪንሲፔ |
+| Timor-Leste | ቲሞር ሌስቴ |
+| Tonga | ቶንጋ |
+| Trinidad and Tobago | ትሪኒዳድና ቶቤጎ |
+| Tuvalu | ቱቫሉ |
+| Vanuatu | ቫኑዋቱ |
+| Vatican City | ቫቲካን |
+
+## Flag facts added (45)
+
+| Id | Right answer | Wrong answers | Fact |
+| --- | --- | --- | --- |
+| flag-151 | Afghanistan | Pakistan, Iran, Libya | The Taliban, who took power in 2021, fly a white flag instead.<br>በ2021 (እ.ኤ.አ.) ሥልጣን የያዘው ታሊባን በምትኩ ነጭ ሰንደቅ ዓላማ ይጠቀማል። |
+| flag-152 | Andorra | Spain, Portugal, France | Its colours join those of its two neighbours, France and Spain.<br>ቀለሞቹ የሁለቱን ጎረቤቶቹን የፈረንሳይንና የስፔንን ቀለሞች ያጣምራሉ። |
+| flag-153 | Antigua and Barbuda | Grenada, Saint Kitts and Nevis, Timor-Leste | The rising sun stands for a new beginning.<br>የምትወጣው ፀሐይ አዲስ ጅማሮን ትወክላለች። |
+| flag-154 | Barbados | Saint Lucia, Saint Vincent and the Grenadines, Ukraine | The broken trident stands for the break from British rule.<br>የተሰበረው ባለ ሦስት ጣት ጦር ከብሪታንያ አገዛዝ መላቀቅን ይወክላል። |
+| flag-155 | Belize | Guyana, Suriname, Guatemala | Two workers stand beside a mahogany tree.<br>ሁለት ሠራተኞች በማሆጋኒ ዛፍ አጠገብ ቆመዋል። |
+| flag-156 | Bolivia | Ecuador, Peru, Colombia | From top to bottom its stripes are red, yellow and green.<br>ሰንበሮቹ ከላይ ወደ ታች ቀይ፣ ቢጫና አረንጓዴ ናቸው። |
+| flag-157 | Brunei | Malaysia, Sri Lanka, Maldives | Yellow is the colour of the Sultan.<br>ቢጫ የሱልጣኑ ቀለም ነው። |
+| flag-158 | Dominica | Grenada, Jamaica, Guyana | The bird is the sisserou parrot, which lives only in Dominica.<br>ወፏ በዶሚኒካ ብቻ የምትኖር ሲሴሩ የተባለች በቀቀን ናት። |
+| flag-159 | Dominican Republic | Cuba, Costa Rica, Panama | An open Bible is in the middle of its coat of arms.<br>በአርማው መሃል የተከፈተ መጽሐፍ ቅዱስ አለ። |
+| flag-160 | Ecuador | Peru, Bolivia, Paraguay | A condor spreads its wings above Mount Chimborazo.<br>ኮንዶር የተባለ ወፍ ከቺምቦራዞ ተራራ በላይ ክንፉን ዘርግቷል። |
+| flag-161 | El Salvador | Uruguay, Cuba, Belize | Its coat of arms shows five volcanoes.<br>አርማው አምስት እሳተ ገሞራዎችን ያሳያል። |
+| flag-162 | Equatorial Guinea | Gabon, São Tomé and Príncipe, Guinea-Bissau | The tree on its shield is a silk-cotton tree.<br>በጋሻው ላይ ያለው ዛፍ የሐር ጥጥ ዛፍ ነው። |
+| flag-163 | Fiji | Samoa, Solomon Islands, Papua New Guinea | Its shield shows sugar cane, a palm tree and bananas.<br>ጋሻው ሸንኮራ አገዳ፣ የዘንባባ ዛፍና ሙዝ ያሳያል። |
+| flag-164 | Grenada | Dominica, Antigua and Barbuda, Guyana | The small sign on the left is a nutmeg, a spice grown there.<br>በግራ ያለው ትንሽ ምልክት እዚያ የሚበቅል ነትመግ የተባለ ቅመም ነው። |
+| flag-165 | Guatemala | Belize, Uruguay, Costa Rica | The bird in the middle is the quetzal, the national bird.<br>በመሃል ያለችው ወፍ የአገሪቱ ብሔራዊ ወፍ ኬትሳል ናት። |
+| flag-166 | Guinea-Bissau | São Tomé and Príncipe, Cameroon, Togo | The black star stands for Africa.<br>ጥቁሩ ኮከብ አፍሪካን ይወክላል። |
+| flag-167 | Guyana | Suriname, South Africa, Vanuatu | People call this flag the Golden Arrowhead.<br>ይህ ሰንደቅ ዓላማ "ወርቃማው የቀስት ጫፍ" ይባላል። |
+| flag-168 | Haiti | Dominican Republic, Cambodia, Philippines | A palm tree topped by a cap of liberty stands in the middle.<br>በመሃል ላይ የነፃነት ቆብ የተደረገበት የዘንባባ ዛፍ አለ። |
+| flag-169 | Honduras | Uruguay, Israel, Cuba | The five stars stand for the five countries of an old Central American union.<br>አምስቱ ኮከቦች የቀድሞውን የመካከለኛው አሜሪካ ኅብረት አምስት አገሮች ይወክላሉ። |
+| flag-170 | Kiribati | Tuvalu, Seychelles, Marshall Islands | A frigatebird flies above the rising sun.<br>ፍሪጌት የተባለች ወፍ ከምትወጣው ፀሐይ በላይ ትበራለች። |
+| flag-171 | Kyrgyzstan | North Macedonia, Vietnam, China | The sign inside the sun is the top of a nomad’s tent, seen from below.<br>በፀሐይዋ ውስጥ ያለው ምልክት ከሥር የሚታይ የዘላኖች ድንኳን ጣሪያ ነው። |
+| flag-172 | Liechtenstein | Luxembourg, Monaco, Czech Republic | The crown was added after its flag matched Haiti’s at the 1936 Olympics.<br>በ1936 (እ.ኤ.አ.) ኦሊምፒክ ከሄይቲ ሰንደቅ ዓላማ ጋር ስለተመሳሰለ በኋላ ዘውዱ ተጨመረበት። |
+| flag-173 | Maldives | Pakistan, Turkey, Mauritania | A white crescent lies on a green field with a red border.<br>ቀይ ጠርዝ ባለው አረንጓዴ መደብ ላይ ነጭ ግማሽ ጨረቃ አለ። |
+| flag-174 | Marshall Islands | Naoero (Nauru), Micronesia, Solomon Islands | Its star has 24 points, one for each voting district.<br>ኮከቡ 24 ጫፎች አሉት፤ እያንዳንዱ አንድ የምርጫ ክልል ይወክላል። |
+| flag-175 | Micronesia | Palau, Somalia, Tuvalu | Its four stars stand for its four states.<br>አራቱ ኮከቦች አራቱን ክልሎች ይወክላሉ። |
+| flag-176 | Naoero (Nauru) | Marshall Islands, Barbados, Micronesia | The yellow line is the equator, and the star is the island just south of it.<br>ቢጫው መስመር የምድር ወገብ ሲሆን ኮከቡ ከእርሱ በስተ ደቡብ ያለችው ደሴት ናት። |
+| flag-177 | Nicaragua | Costa Rica, Uruguay, Greece | Its triangle holds a rainbow and five volcanoes.<br>በሦስት ማዕዘኑ ውስጥ ቀስተ ደመናና አምስት እሳተ ገሞራዎች አሉ። |
+| flag-178 | Palau | Kazakhstan, Japan, Micronesia | The yellow circle is the full moon.<br>ቢጫው ክብ ሙሉ ጨረቃ ናት። |
+| flag-179 | Paraguay | France, Czech Republic, Chile | The front and the back of this flag show different emblems.<br>የዚህ ሰንደቅ ዓላማ ፊትና ጀርባ የተለያዩ ምልክቶች አሏቸው። |
+| flag-180 | Saint Kitts and Nevis | Trinidad and Tobago, Jamaica, Guyana | The two stars stand for hope and liberty.<br>ሁለቱ ኮከቦች ተስፋንና ነፃነትን ይወክላሉ። |
+| flag-181 | Saint Lucia | Barbados, Bahamas, Saint Vincent and the Grenadines | The triangles stand for the Pitons, two steep mountains by the sea.<br>ሦስት ማዕዘኖቹ በባሕር ዳር ያሉትን ፒቶን የተባሉ ሁለት ቀጥ ያሉ ተራሮች ይወክላሉ። |
+| flag-182 | Saint Vincent and the Grenadines | Barbados, Saint Lucia, Brazil | The three green diamonds form the letter V.<br>ሦስቱ አረንጓዴ አልማዞች የV ፊደል ቅርፅ ይሠራሉ። |
+| flag-183 | Samoa | Tonga, New Zealand, Chile | Its five stars show the Southern Cross.<br>አምስቱ ኮከቦች "ደቡባዊ መስቀል" የተባሉትን ኮከቦች ያሳያሉ። |
+| flag-184 | San Marino | Vatican City, Argentina, Greece | Its coat of arms shows the three towers of Mount Titano.<br>አርማው የቲታኖ ተራራን ሦስት ማማዎች ያሳያል። |
+| flag-185 | São Tomé and Príncipe | Guinea-Bissau, Equatorial Guinea, Cameroon | The two black stars stand for its two main islands.<br>ሁለቱ ጥቁር ኮከቦች ሁለቱን ዋና ደሴቶች ይወክላሉ። |
+| flag-186 | Solomon Islands | Papua New Guinea, Vanuatu, Marshall Islands | Blue stands for the water and green for the land.<br>ሰማያዊው ውሃን፣ አረንጓዴው ደግሞ ምድሩን ይወክላል። |
+| flag-187 | Suriname | Guyana, Togo, Burkina Faso | The yellow star stands for the unity of its peoples.<br>ቢጫው ኮከብ የሕዝቦቿን አንድነት ይወክላል። |
+| flag-188 | Syria | Lebanon, Libya, Afghanistan | It came into use after the fall of Bashar al-Assad in December 2024.<br>ከባሻር አል አሳድ መውደቅ በኋላ በዲሴምበር 2024 (እ.ኤ.አ.) ሥራ ላይ ዋለ። |
+| flag-189 | Timor-Leste | Mozambique, Vanuatu, Guyana | The country became independent in 2002.<br>አገሪቱ በ2002 (እ.ኤ.አ.) ነፃ ሆነች። |
+| flag-190 | Tonga | Samoa, Switzerland, Georgia | The red cross stands for Christianity.<br>ቀዩ መስቀል ክርስትናን ይወክላል። |
+| flag-191 | Trinidad and Tobago | Saint Kitts and Nevis, Jamaica, Antigua and Barbuda | A black band edged with white crosses the red.<br>ነጭ ጠርዝ ያለው ጥቁር ሰንበር ቀዩን በሰያፍ ያቋርጣል። |
+| flag-192 | Tuvalu | Kiribati, Naoero (Nauru), Samoa | Its nine stars stand for the country’s nine islands.<br>ዘጠኙ ኮከቦች የአገሪቱን ዘጠኝ ደሴቶች ይወክላሉ። |
+| flag-193 | Vanuatu | South Africa, Solomon Islands, Guyana | The yellow Y follows the shape of the islands on the map.<br>ቢጫው የY ቅርፅ ደሴቶቹ በካርታ ላይ ያላቸውን ቅርፅ ይከተላል። |
+| flag-194 | Vatican City | San Marino, Malta, Spain | The real flag is square, like Switzerland’s.<br>ትክክለኛው ሰንደቅ ዓላማ እንደ ስዊዘርላንድ ካሬ ነው። |
+| flag-195 | Palestine | Lebanon, Iraq, Libya | Black, white, green and red are the Pan-Arab colours.<br>ጥቁር፣ ነጭ፣ አረንጓዴና ቀይ የአረብ አገሮች የጋራ ቀለሞች ናቸው። |
+
+## Capital questions added (44)
+
+| Id | Question | Right answer | Wrong answers | Fact |
+| --- | --- | --- | --- | --- |
+| cap-129 | What is the capital of Belarus?<br>የቤላሩስ ዋና ከተማ የትኛው ነው? | Minsk<br>ሚንስክ | Brest / ብሬስት<br>Gomel / ጎሜል<br>Vilnius / ቪልኒየስ | Most of Minsk was destroyed in the Second World War and rebuilt.<br>አብዛኛው የሚንስክ ክፍል በሁለተኛው የዓለም ጦርነት ወድሞ እንደገና ተገንብቷል። |
+| cap-130 | What is the capital of Estonia?<br>የኢስቶኒያ ዋና ከተማ የትኛው ነው? | Tallinn<br>ታሊን | Tartu / ታርቱ<br>Narva / ናርቫ<br>Riga / ሪጋ | Tallinn’s old town is a World Heritage Site.<br>የታሊን አሮጌ ከተማ በዓለም ቅርስነት ተመዝግቧል። |
+| cap-131 | What is the capital of Cyprus?<br>የቆጵሮስ ዋና ከተማ የትኛው ነው? | Nicosia<br>ኒኮሲያ | Limassol / ሊማሶል<br>Larnaca / ላርናካ<br>Paphos / ጳፎስ | A buffer zone watched by UN troops divides the city.<br>የተመድ ወታደሮች የሚጠብቁት ነፃ ቀጠና ከተማዋን ለሁለት ይከፍላል። |
+| cap-132 | What is the capital of Romania?<br>የሮማንያ ዋና ከተማ የትኛው ነው? | Bucharest<br>ቡካሬስት | Cluj-Napoca / ክሉዥ ናፖካ<br>Timișoara / ቲሚሿራ<br>Budapest / ቡዳፔስት | People often mix it up with Budapest, the capital of Hungary.<br>ብዙ ሰዎች ከሃንጋሪ ዋና ከተማ ከቡዳፔስት ጋር ያምታቷታል። |
+| cap-133 | What is the capital of Slovenia?<br>የስሎቬንያ ዋና ከተማ የትኛው ነው? | Ljubljana<br>ሉብሊያና | Maribor / ማሪቦር<br>Zagreb / ዛግሬብ<br>Bratislava / ብራቲስላቫ | The symbol of Ljubljana is a dragon.<br>የሉብሊያና ምልክት ዘንዶ ነው። |
+| cap-134 | What is the capital of Liechtenstein?<br>የሊኽተንስታይን ዋና ከተማ የትኛው ነው? | Vaduz<br>ፋዱትስ | Schaan / ሻን<br>Balzers / ባልዘርስ<br>Bern / በርን | The prince’s castle stands on a hill above the town.<br>የልዑሉ ግንብ ከከተማዋ በላይ ባለ ኮረብታ ላይ ይገኛል። |
+| cap-135 | What is the capital of Luxembourg?<br>የሉክሰምበርግ ዋና ከተማ የትኛው ነው? | Luxembourg City<br>ሉክሰምበርግ ከተማ | Esch-sur-Alzette / ኤሽ ሱር አልዜት<br>Differdange / ዲፈርዳንዥ<br>Brussels / ብራስልስ | The Court of Justice of the European Union sits there.<br>የአውሮፓ ኅብረት ፍርድ ቤት የሚገኘው እዚያ ነው። |
+| cap-136 | What is the capital of Andorra?<br>የአንዶራ ዋና ከተማ የትኛው ነው? | Andorra la Vella<br>አንዶራ ላ ቬላ | Encamp / ኤንካምፕ<br>La Massana / ላ ማሳና<br>Escaldes-Engordany / ኤስካልዴስ ኤንጎርዳኒ | At about 1,020 m, it is the highest capital city in Europe.<br>በ1,020 ሜትር ገደማ ከፍታ በአውሮፓ ከፍተኛዋ ዋና ከተማ ናት። |
+| cap-137 | What is the capital of San Marino?<br>የሳን ማሪኖ ዋና ከተማ የትኛው ነው? | City of San Marino<br>ሳን ማሪኖ ከተማ | Serravalle / ሴራቫሌ<br>Borgo Maggiore / ቦርጎ ማጆሬ<br>Rimini / ሪሚኒ | The city stands on Mount Titano.<br>ከተማዋ በቲታኖ ተራራ ላይ ትገኛለች። |
+| cap-138 | Which small country on the French Riviera is its own capital city?<br>በፈረንሳይ ሪቪየራ ላይ የምትገኝና ራሷ ዋና ከተማዋ የሆነች ትንሽ አገር የትኛዋ ናት? | Monaco<br>ሞናኮ | Andorra / አንዶራ<br>Malta / ማልታ<br>Liechtenstein / ሊኽተንስታይን | Monaco covers only about 2 square kilometres.<br>ሞናኮ የምትሸፍነው 2 ካሬ ኪሎ ሜትር ገደማ ብቻ ነው። |
+| cap-139 | Which country is a single city, with the Pope as its head of state?<br>አንድ ከተማ ብቻ የሆነችና ርዕሰ ብሔሯ ጳጳሱ (ፖፑ) የሆኑ አገር የትኛዋ ናት? | Vatican City<br>ቫቲካን | Monaco / ሞናኮ<br>San Marino / ሳን ማሪኖ<br>Malta / ማልታ | It became an independent state in 1929.<br>በ1929 (እ.ኤ.አ.) ነፃ አገር ሆነች። |
+| cap-140 | Which Asian country is a single city and its own capital?<br>አንድ ከተማ ብቻ የሆነችና ራሷ ዋና ከተማዋ የሆነች የእስያ አገር የትኛዋ ናት? | Singapore<br>ሲንጋፖር | Brunei / ብሩናይ<br>Maldives / ማልዲቭስ<br>Bhutan / ቡታን | Singapore left Malaysia and became independent in 1965.<br>ሲንጋፖር በ1965 (እ.ኤ.አ.) ከማሌዥያ ተለይታ ነፃ ሆነች። |
+| cap-141 | Which city does Israel name as its capital?<br>እስራኤል ዋና ከተማዬ ብላ የምትጠራው ከተማ የትኛው ነው? | Jerusalem<br>ኢየሩሳሌም | Tel Aviv / ቴል አቪቭ<br>Haifa / ሃይፋ<br>Eilat / ኤላት | The city’s status is disputed, and most countries keep their embassies in Tel Aviv.<br>የከተማዋ ይዞታ አከራካሪ ሲሆን አብዛኞቹ አገሮች ኤምባሲያቸው በቴል አቪቭ ነው። |
+| cap-142 | In which city does the Palestinian Authority have its headquarters?<br>የፍልስጤም አስተዳደር ዋና መሥሪያ ቤት በየትኛው ከተማ ነው? | Ramallah<br>ራማላ | Hebron / ሄብሮን<br>Nablus / ናብሉስ<br>Jericho / ኢያሪኮ | Palestinians claim East Jerusalem as the capital of their state.<br>ፍልስጤማውያን ምሥራቅ ኢየሩሳሌምን የአገራቸው ዋና ከተማ አድርገው ይጠይቃሉ። |
+| cap-143 | Which city is the constitutional capital of Yemen?<br>የየመን ሕገ መንግሥታዊ ዋና ከተማ የትኛዋ ናት? | Sana’a<br>ሰንዓ | Taiz / ታኢዝ<br>Hodeidah / ሁዴይዳ<br>Muscat / ሙስካት | The Houthis have held Sana’a since 2014, so the recognised government works from Aden.<br>ሁቲዎች ሰንዓን ከ2014 (እ.ኤ.አ.) ጀምሮ ስለያዙ ዕውቅና ያለው መንግሥት የሚሠራው ከኤደን ነው። |
+| cap-144 | What is the capital of Kuwait?<br>የኩዌት ዋና ከተማ የትኛው ነው? | Kuwait City<br>ኩዌት ከተማ | Hawalli / ሐወሊ<br>Al Jahra / አል ጃህራ<br>Basra / ባስራ | The three Kuwait Towers are its best-known landmark.<br>ሦስቱ የኩዌት ማማዎች የከተማዋ ታዋቂ ምልክት ናቸው። |
+| cap-145 | What is the capital of Laos?<br>የላኦስ ዋና ከተማ የትኛው ነው? | Vientiane<br>ቪየንቲያን | Luang Prabang / ሉአንግ ፕራባንግ<br>Pakse / ፓክሴ<br>Phnom Penh / ፕኖም ፔን | Vientiane lies on the Mekong River, across from Thailand.<br>ቪየንቲያን በሜኮንግ ወንዝ ዳር ከታይላንድ ፊት ለፊት ትገኛለች። |
+| cap-146 | Which city is the official capital of Sri Lanka, where parliament meets?<br>ፓርላማው የሚሰበሰብባት የስሪ ላንካ ይፋዊ ዋና ከተማ የትኛዋ ናት? | Sri Jayawardenepura Kotte<br>ስሪ ጃያዋርዴነፑራ ኮቴ | Kandy / ካንዲ<br>Galle / ጋል<br>Jaffna / ጃፍና | Colombo, right beside it, is the largest city.<br>ከጎኗ ያለችው ኮሎምቦ ትልቋ ከተማ ናት። |
+| cap-147 | Which new city is Indonesia building to become its capital?<br>ኢንዶኔዥያ ዋና ከተማ እንድትሆን እየገነባቻት ያለችው አዲስ ከተማ የትኛዋ ናት? | Nusantara<br>ኑሳንታራ | Bandung / ባንዱንግ<br>Surabaya / ሱራባያ<br>Medan / ሜዳን | It is on the island of Borneo. Jakarta stays the capital until the move is decreed.<br>በቦርኒዮ ደሴት ላይ ትገኛለች። ዝውውሩ በይፋ እስኪታወጅ ድረስ ጃካርታ ዋና ከተማ ሆና ትቆያለች። |
+| cap-148 | What is the capital of New Zealand?<br>የኒው ዚላንድ ዋና ከተማ የትኛው ነው? | Wellington<br>ዌሊንግተን | Auckland / ኦክላንድ<br>Christchurch / ክራይስትቸርች<br>Hamilton / ሃሚልተን | Auckland is the largest city, but not the capital.<br>ኦክላንድ ትልቋ ከተማ ብትሆንም ዋና ከተማ አይደለችም። |
+| cap-149 | What is the capital of Ecuador?<br>የኢኳዶር ዋና ከተማ የትኛው ነው? | Quito<br>ኪቶ | Guayaquil / ጓያኪል<br>Cuenca / ኩዌንካ<br>Lima / ሊማ | Quito stands about 2,850 m above sea level, close to the equator.<br>ኪቶ ከባሕር ወለል በላይ 2,850 ሜትር ገደማ ከፍታ ላይ፣ በምድር ወገብ አቅራቢያ ትገኛለች። |
+| cap-150 | What is the capital of Panama?<br>የፓናማ ዋና ከተማ የትኛው ነው? | Panama City<br>ፓናማ ሲቲ | Colón / ኮሎን<br>David / ዳቪድ<br>San José / ሳን ሆሴ | It stands at the Pacific end of the Panama Canal.<br>በፓናማ ቦይ የፓሲፊክ ውቅያኖስ ጫፍ ላይ ትገኛለች። |
+| cap-151 | What is the capital of Guatemala?<br>የጓቴማላ ዋና ከተማ የትኛው ነው? | Guatemala City<br>ጓቴማላ ሲቲ | Antigua Guatemala / አንቲጓ ጓቴማላ<br>Quetzaltenango / ኬትሳልቴናንጎ<br>San Salvador / ሳን ሳልቫዶር | Antigua Guatemala was the capital until earthquakes ruined it in 1773.<br>በ1773 (እ.ኤ.አ.) በመሬት መንቀጥቀጥ እስክትፈርስ ድረስ ዋና ከተማዋ አንቲጓ ጓቴማላ ነበረች። |
+| cap-152 | What is the capital of Antigua and Barbuda?<br>የአንቲጓና ባርቡዳ ዋና ከተማ የትኛው ነው? | St. John’s<br>ሴንት ጆንስ | Basseterre / ባስቴር<br>Castries / ካስትሪስ<br>Roseau / ሮዞ | St. John’s is on Antigua, the larger of the two main islands.<br>ሴንት ጆንስ ከሁለቱ ዋና ደሴቶች በትልቋ በአንቲጓ ላይ ትገኛለች። |
+| cap-153 | What is the capital of Dominica?<br>የዶሚኒካ ዋና ከተማ የትኛው ነው? | Roseau<br>ሮዞ | Portsmouth / ፖርትስመዝ<br>Castries / ካስትሪስ<br>Santo Domingo / ሳንቶ ዶሚንጎ | Santo Domingo is the capital of another country, the Dominican Republic.<br>ሳንቶ ዶሚንጎ የሌላ አገር የዶሚኒካን ሪፐብሊክ ዋና ከተማ ናት። |
+| cap-154 | What is the capital of Grenada?<br>የግሬናዳ ዋና ከተማ የትኛው ነው? | St. George’s<br>ሴንት ጆርጅስ | Gouyave / ጉያቭ<br>Bridgetown / ብሪጅታውን<br>Kingstown / ኪንግስታውን | Grenada is known as the Island of Spice.<br>ግሬናዳ "የቅመም ደሴት" በመባል ትታወቃለች። |
+| cap-155 | What is the capital of Saint Kitts and Nevis?<br>የሴንት ኪትስና ኔቪስ ዋና ከተማ የትኛው ነው? | Basseterre<br>ባስቴር | Charlestown / ቻርልስታውን<br>Roseau / ሮዞ<br>Castries / ካስትሪስ | Charlestown is the main town on the island of Nevis.<br>ቻርልስታውን የኔቪስ ደሴት ዋና ከተማ ናት። |
+| cap-156 | What is the capital of Saint Lucia?<br>የሴንት ሉሲያ ዋና ከተማ የትኛው ነው? | Castries<br>ካስትሪስ | Soufrière / ሱፍሪየር<br>Gros Islet / ግሮ ዚሌ<br>Kingstown / ኪንግስታውን | Two steep mountains called the Pitons are the symbol of Saint Lucia.<br>ፒቶን የተባሉ ሁለት ቀጥ ያሉ ተራሮች የሴንት ሉሲያ ምልክት ናቸው። |
+| cap-157 | What is the capital of Saint Vincent and the Grenadines?<br>የሴንት ቪንሰንትና ግሬናዲንስ ዋና ከተማ የትኛው ነው? | Kingstown<br>ኪንግስታውን | Kingston / ኪንግስተን<br>Bridgetown / ብሪጅታውን<br>St. George’s / ሴንት ጆርጅስ | Kingston, with almost the same name, is the capital of Jamaica.<br>ስሟ በጣም የሚመሳሰለው ኪንግስተን የጃማይካ ዋና ከተማ ናት። |
+| cap-158 | Which city became the capital of Equatorial Guinea in 2026?<br>በ2026 (እ.ኤ.አ.) የኢኳቶሪያል ጊኒ ዋና ከተማ የሆነችው የትኛዋ ናት? | Ciudad de la Paz<br>ሲውዳድ ዴ ላ ፓዝ | Malabo / ማላቦ<br>Bata / ባታ<br>Libreville / ሊብረቪል | It replaced Malabo, which is on an island.<br>በደሴት ላይ የምትገኘውን ማላቦን ተክታለች። |
+| cap-159 | What is the capital of Guinea-Bissau?<br>የጊኒ ቢሳው ዋና ከተማ የትኛው ነው? | Bissau<br>ቢሳው | Bafatá / ባፋታ<br>Conakry / ኮናክሪ<br>Praia / ፕራያ | The country declared its independence from Portugal in 1973.<br>አገሪቱ በ1973 (እ.ኤ.አ.) ከፖርቱጋል ነፃነቷን አወጀች። |
+| cap-160 | What is the capital of São Tomé and Príncipe?<br>የሳኦ ቶሜና ፕሪንሲፔ ዋና ከተማ የትኛው ነው? | São Tomé<br>ሳኦ ቶሜ | Santo António / ሳንቶ አንቶኒዮ<br>Trindade / ትሪንዳዴ<br>Libreville / ሊብረቪል | Santo António is the main town of the island of Príncipe.<br>ሳንቶ አንቶኒዮ የፕሪንሲፔ ደሴት ዋና ከተማ ናት። |
+| cap-161 | What is the capital of the Seychelles?<br>የሲሸልስ ዋና ከተማ የትኛው ነው? | Victoria<br>ቪክቶሪያ | Port Louis / ፖርት ሉዊስ<br>Moroni / ሞሮኒ<br>Malé / ማሌ | Victoria is on Mahé, the largest island.<br>ቪክቶሪያ በትልቁ ደሴት በማሄ ላይ ትገኛለች። |
+| cap-162 | Which South African capital is home to the president’s offices?<br>የፕሬዝዳንቱ ጽሕፈት ቤት የሚገኝባት የደቡብ አፍሪካ ዋና ከተማ የትኛዋ ናት? | Pretoria<br>ፕሪቶሪያ | Johannesburg / ጆሃንስበርግ<br>Durban / ደርባን<br>Polokwane / ፖሎክዋኔ | Parliament is in Cape Town, and the appeal court is in Bloemfontein.<br>ፓርላማው በኬፕ ታውን፣ የይግባኝ ፍርድ ቤቱ ደግሞ በብሉምፎንቴን ነው። |
+| cap-163 | What is the capital of Kiribati?<br>የኪሪባቲ ዋና ከተማ የትኛው ነው? | Tarawa<br>ታራዋ | Funafuti / ፉናፉቲ<br>Majuro / ማጁሮ<br>Apia / አፒያ | Tarawa is an atoll, a ring of low coral islands.<br>ታራዋ አቶል ናት፤ ማለትም በክብ የተደረደሩ ዝቅተኛ የኮራል ደሴቶች። |
+| cap-164 | What is the capital of the Marshall Islands?<br>የማርሻል ደሴቶች ዋና ከተማ የትኛው ነው? | Majuro<br>ማጁሮ | Kwajalein / ክዋጃሊን<br>Palikir / ፓሊኪር<br>Funafuti / ፉናፉቲ | The United States tested nuclear bombs at Bikini Atoll in this country.<br>አሜሪካ በዚህች አገር ባለችው ቢኪኒ አቶል የኑክሌር ቦምቦችን ሞክራለች። |
+| cap-165 | What is the capital of Micronesia?<br>የማይክሮኔዥያ ዋና ከተማ የትኛው ነው? | Palikir<br>ፓሊኪር | Kolonia / ኮሎኒያ<br>Weno / ዌኖ<br>Majuro / ማጁሮ | Palikir is on the island of Pohnpei.<br>ፓሊኪር በፖንፔ ደሴት ላይ ትገኛለች። |
+| cap-166 | In which district is the parliament of Naoero, once called Nauru?<br>ቀድሞ ናውሩ ትባል የነበረችው የናኦኤሮ ፓርላማ በየትኛው ወረዳ ይገኛል? | Yaren<br>ያሬን | Aiwo / አይዎ<br>Boe / ቦዬ<br>Anabar / አናባር | The country has no official capital. It changed its name in 2026.<br>አገሪቱ ይፋዊ ዋና ከተማ የላትም። ስሟን የቀየረችው በ2026 (እ.ኤ.አ.) ነው። |
+| cap-167 | What is the capital of Palau?<br>የፓላው ዋና ከተማ የትኛው ነው? | Ngerulmud<br>ንገሩልሙድ | Koror / ኮሮር<br>Airai / አይራይ<br>Palikir / ፓሊኪር | It replaced Koror as the capital in 2006.<br>በ2006 (እ.ኤ.አ.) ኮሮርን ተክታ ዋና ከተማ ሆነች። |
+| cap-168 | What is the capital of Samoa?<br>የሳሞአ ዋና ከተማ የትኛው ነው? | Apia<br>አፒያ | Pago Pago / ፓጎ ፓጎ<br>Suva / ሱቫ<br>Nuku’alofa / ኑኩአሎፋ | Pago Pago is the capital of American Samoa, a territory of the United States.<br>ፓጎ ፓጎ የአሜሪካ ግዛት የሆነችው የአሜሪካን ሳሞአ ዋና ከተማ ናት። |
+| cap-169 | What is the capital of the Solomon Islands?<br>የሰለሞን ደሴቶች ዋና ከተማ የትኛው ነው? | Honiara<br>ሆኒያራ | Gizo / ጊዞ<br>Auki / አውኪ<br>Port Vila / ፖርት ቪላ | Honiara is on Guadalcanal, where a major battle of the Second World War was fought.<br>ሆኒያራ በሁለተኛው የዓለም ጦርነት ትልቅ ውጊያ በተካሄደበት በጓዳልካናል ደሴት ላይ ትገኛለች። |
+| cap-170 | What is the capital of Tonga?<br>የቶንጋ ዋና ከተማ የትኛው ነው? | Nuku’alofa<br>ኑኩአሎፋ | Neiafu / ኔያፉ<br>Apia / አፒያ<br>Suva / ሱቫ | Tonga is a kingdom.<br>ቶንጋ በንጉሥ የምትመራ አገር ናት። |
+| cap-171 | What is the capital of Tuvalu?<br>የቱቫሉ ዋና ከተማ የትኛው ነው? | Funafuti<br>ፉናፉቲ | Nanumea / ናኑሜያ<br>Tarawa / ታራዋ<br>Apia / አፒያ | Tuvalu earns money from its internet ending, “.tv”.<br>ቱቫሉ ".tv" ከተባለው የኢንተርኔት አድራሻዋ ገንዘብ ታገኛለች። |
+| cap-172 | What is the capital of Vanuatu?<br>የቫኑዋቱ ዋና ከተማ የትኛው ነው? | Port Vila<br>ፖርት ቪላ | Luganville / ሉጋንቪል<br>Nouméa / ኑሜያ<br>Honiara / ሆኒያራ | Nouméa is the capital of New Caledonia, a French territory.<br>ኑሜያ የፈረንሳይ ግዛት የሆነችው የኒው ካሌዶኒያ ዋና ከተማ ናት። |

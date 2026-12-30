@@ -1,10 +1,34 @@
 [
   {
+    "code": "ad",
+    "key": "9e6a44e156aead4ca3c110bd1b66de31",
+    "name": {
+      "en": "Andorra",
+      "am": "አንዶራ"
+    }
+  },
+  {
     "code": "ae",
     "key": "82136ce33f57e735fc8a3f3736a4d05d",
     "name": {
       "en": "United Arab Emirates",
       "am": "የተባበሩት ዓረብ ኤሚሬትስ"
+    }
+  },
+  {
+    "code": "af",
+    "key": "55a952a06c66b47ed8510a5c0e31822b",
+    "name": {
+      "en": "Afghanistan",
+      "am": "አፍጋኒስታን"
+    }
+  },
+  {
+    "code": "ag",
+    "key": "a4cc80eabbd1ee6294464e3f20b0b318",
+    "name": {
+      "en": "Antigua and Barbuda",
+      "am": "አንቲጓና ባርቡዳ"
     }
   },
   {
@@ -72,6 +96,14 @@
     }
   },
   {
+    "code": "bb",
+    "key": "74adf535dd688231cbeb4522a2e42ef6",
+    "name": {
+      "en": "Barbados",
+      "am": "ባርቤዶስ"
+    }
+  },
+  {
     "code": "bd",
     "key": "005c9e18d16119ba0b8bd41a5d7429c9",
     "name": {
@@ -128,6 +160,22 @@
     }
   },
   {
+    "code": "bn",
+    "key": "6d5ff4f9d5761cc5f1eeafd2087de9f6",
+    "name": {
+      "en": "Brunei",
+      "am": "ብሩናይ"
+    }
+  },
+  {
+    "code": "bo",
+    "key": "7348e233468a7b583cdaa728343ef09e",
+    "name": {
+      "en": "Bolivia",
+      "am": "ቦሊቪያ"
+    }
+  },
+  {
     "code": "br",
     "key": "7ec9d0cfacd13a10fb3b13134181416d",
     "name": {
@@ -165,6 +213,14 @@
     "name": {
       "en": "Belarus",
       "am": "ቤላሩስ"
+    }
+  },
+  {
+    "code": "bz",
+    "key": "c762d5846d618107b8745294b8047754",
+    "name": {
+      "en": "Belize",
+      "am": "ቤሊዝ"
     }
   },
   {
@@ -312,11 +368,35 @@
     }
   },
   {
+    "code": "dm",
+    "key": "1005140d32e8c2b2c1e6762864d6cd7c",
+    "name": {
+      "en": "Dominica",
+      "am": "ዶሚኒካ"
+    }
+  },
+  {
+    "code": "do",
+    "key": "9141b7abc71f920f531fbf4f3d76064e",
+    "name": {
+      "en": "Dominican Republic",
+      "am": "ዶሚኒካን ሪፐብሊክ"
+    }
+  },
+  {
     "code": "dz",
     "key": "bc0c514d957fa66d65d7b14198577d49",
     "name": {
       "en": "Algeria",
       "am": "አልጄሪያ"
+    }
+  },
+  {
+    "code": "ec",
+    "key": "80fa4442136ce5f959bced4900a41258",
+    "name": {
+      "en": "Ecuador",
+      "am": "ኢኳዶር"
     }
   },
   {
@@ -368,6 +448,22 @@
     }
   },
   {
+    "code": "fj",
+    "key": "2f325c6ac63cc0c57be1aa05a1280b56",
+    "name": {
+      "en": "Fiji",
+      "am": "ፊጂ"
+    }
+  },
+  {
+    "code": "fm",
+    "key": "850982c4fcab672a4e2277d3030ddd50",
+    "name": {
+      "en": "Micronesia",
+      "am": "ማይክሮኔዥያ"
+    }
+  },
+  {
     "code": "fr",
     "key": "577382686536f43564b58b3f5aa27238",
     "name": {
@@ -389,6 +485,14 @@
     "name": {
       "en": "United Kingdom",
       "am": "ዩናይትድ ኪንግደም"
+    }
+  },
+  {
+    "code": "gd",
+    "key": "85dfb387f84fc0603bd4a68c42b3c6cc",
+    "name": {
+      "en": "Grenada",
+      "am": "ግሬናዳ"
     }
   },
   {
@@ -424,6 +528,14 @@
     }
   },
   {
+    "code": "gq",
+    "key": "d8ee1244e56c56306a01ce101775081c",
+    "name": {
+      "en": "Equatorial Guinea",
+      "am": "ኢኳቶሪያል ጊኒ"
+    }
+  },
+  {
     "code": "gr",
     "key": "9961632fd4a0c22181e3ce87304168b5",
     "name": {
@@ -432,11 +544,51 @@
     }
   },
   {
+    "code": "gt",
+    "key": "abcc4a9191c895bc52ee7672252b904f",
+    "name": {
+      "en": "Guatemala",
+      "am": "ጓቴማላ"
+    }
+  },
+  {
+    "code": "gw",
+    "key": "754d97054f0d19ae78e849318995f2df",
+    "name": {
+      "en": "Guinea-Bissau",
+      "am": "ጊኒ ቢሳው"
+    }
+  },
+  {
+    "code": "gy",
+    "key": "4c7f1b62767ff40ee95925470720a8ee",
+    "name": {
+      "en": "Guyana",
+      "am": "ጋያና"
+    }
+  },
+  {
+    "code": "hn",
+    "key": "f3f6a7f112d4cd104605d71ee5992db0",
+    "name": {
+      "en": "Honduras",
+      "am": "ሆንዱራስ"
+    }
+  },
+  {
     "code": "hr",
     "key": "779822e6c0dc6cd17a3f5b170a230f60",
     "name": {
       "en": "Croatia",
       "am": "ክሮኤሽያ"
+    }
+  },
+  {
+    "code": "ht",
+    "key": "7dbb265d475a86d300e3d38e028dc3c1",
+    "name": {
+      "en": "Haiti",
+      "am": "ሄይቲ"
     }
   },
   {
@@ -544,6 +696,14 @@
     }
   },
   {
+    "code": "kg",
+    "key": "99bfe6626b67aa78bfd1780fd9b3f2cc",
+    "name": {
+      "en": "Kyrgyzstan",
+      "am": "ኪርጊስታን"
+    }
+  },
+  {
     "code": "kh",
     "key": "0b642511ee9bca145b348741b9407f81",
     "name": {
@@ -552,11 +712,27 @@
     }
   },
   {
+    "code": "ki",
+    "key": "a13d83e9d81e5df7d05fef8e8be381b6",
+    "name": {
+      "en": "Kiribati",
+      "am": "ኪሪባቲ"
+    }
+  },
+  {
     "code": "km",
     "key": "7138ac43154756f887f17261f39dc932",
     "name": {
       "en": "Comoros",
       "am": "ኮሞሮስ"
+    }
+  },
+  {
+    "code": "kn",
+    "key": "abc98e7771b792f1c580ad8860d51b6f",
+    "name": {
+      "en": "Saint Kitts and Nevis",
+      "am": "ሴንት ኪትስና ኔቪስ"
     }
   },
   {
@@ -605,6 +781,22 @@
     "name": {
       "en": "Lebanon",
       "am": "ሊባኖስ"
+    }
+  },
+  {
+    "code": "lc",
+    "key": "7b3a64a98ebf991b90afeeff0ea04377",
+    "name": {
+      "en": "Saint Lucia",
+      "am": "ሴንት ሉሲያ"
+    }
+  },
+  {
+    "code": "li",
+    "key": "1c8d5e8122f8ac2e6f70f4c3276c520f",
+    "name": {
+      "en": "Liechtenstein",
+      "am": "ሊኽተንስታይን"
     }
   },
   {
@@ -704,6 +896,14 @@
     }
   },
   {
+    "code": "mh",
+    "key": "9042ea8bcaa8cf91e0d2a308a0fd6155",
+    "name": {
+      "en": "Marshall Islands",
+      "am": "ማርሻል ደሴቶች"
+    }
+  },
+  {
     "code": "mk",
     "key": "b6339d2b50d0c140d01c3a4d25e6600f",
     "name": {
@@ -757,6 +957,14 @@
     "name": {
       "en": "Mauritius",
       "am": "ሞሪሸስ"
+    }
+  },
+  {
+    "code": "mv",
+    "key": "173fe62730380bdc57332dd2040d5920",
+    "name": {
+      "en": "Maldives",
+      "am": "ማልዲቭስ"
     }
   },
   {
@@ -816,6 +1024,14 @@
     }
   },
   {
+    "code": "ni",
+    "key": "0d2e85b1a3a003da407308a7792dba7a",
+    "name": {
+      "en": "Nicaragua",
+      "am": "ኒካራጓ"
+    }
+  },
+  {
     "code": "nl",
     "key": "3fe8e2869b4d67cdceaf623ae870da40",
     "name": {
@@ -837,6 +1053,14 @@
     "name": {
       "en": "Nepal",
       "am": "ኔፓል"
+    }
+  },
+  {
+    "code": "nr",
+    "key": "e7f71e8dc24e24ae71ec1bd6d2add87a",
+    "name": {
+      "en": "Naoero (Nauru)",
+      "am": "ናኦኤሮ (ናውሩ)"
     }
   },
   {
@@ -904,11 +1128,35 @@
     }
   },
   {
+    "code": "ps",
+    "key": "16f6d3a3f81f19411a9868acc901a028",
+    "name": {
+      "en": "Palestine",
+      "am": "ፍልስጤም"
+    }
+  },
+  {
     "code": "pt",
     "key": "e824b404508dcb6dec3065536c61dac3",
     "name": {
       "en": "Portugal",
       "am": "ፖርቱጋል"
+    }
+  },
+  {
+    "code": "pw",
+    "key": "7abbdb605ca4766c6cadbe4429a18d19",
+    "name": {
+      "en": "Palau",
+      "am": "ፓላው"
+    }
+  },
+  {
+    "code": "py",
+    "key": "f3270689812c845a84f6819f1f1c592b",
+    "name": {
+      "en": "Paraguay",
+      "am": "ፓራጓይ"
     }
   },
   {
@@ -957,6 +1205,14 @@
     "name": {
       "en": "Saudi Arabia",
       "am": "ሳዑዲ ዓረቢያ"
+    }
+  },
+  {
+    "code": "sb",
+    "key": "9813e386a40dfc78d43ae7117305aae0",
+    "name": {
+      "en": "Solomon Islands",
+      "am": "ሰለሞን ደሴቶች"
     }
   },
   {
@@ -1016,6 +1272,14 @@
     }
   },
   {
+    "code": "sm",
+    "key": "e83bb35381360b911b97be37472753ae",
+    "name": {
+      "en": "San Marino",
+      "am": "ሳን ማሪኖ"
+    }
+  },
+  {
     "code": "sn",
     "key": "56026fd3a199f14ecdc256b2d35b15e2",
     "name": {
@@ -1032,11 +1296,43 @@
     }
   },
   {
+    "code": "sr",
+    "key": "150fa3b56dca19c8f05ce195902842fa",
+    "name": {
+      "en": "Suriname",
+      "am": "ሱሪናም"
+    }
+  },
+  {
     "code": "ss",
     "key": "5129d875ea7b80245887a84c8f1426cd",
     "name": {
       "en": "South Sudan",
       "am": "ደቡብ ሱዳን"
+    }
+  },
+  {
+    "code": "st",
+    "key": "d0a1f09f8ec5ec6ed3f3017a1fe70532",
+    "name": {
+      "en": "São Tomé and Príncipe",
+      "am": "ሳኦ ቶሜና ፕሪንሲፔ"
+    }
+  },
+  {
+    "code": "sv",
+    "key": "49baa4e64fe3ef2ca391dc575b7ed385",
+    "name": {
+      "en": "El Salvador",
+      "am": "ኤል ሳልቫዶር"
+    }
+  },
+  {
+    "code": "sy",
+    "key": "e22298a8ed0695b86f9c2610ae0db15e",
+    "name": {
+      "en": "Syria",
+      "am": "ሶሪያ"
     }
   },
   {
@@ -1080,6 +1376,14 @@
     }
   },
   {
+    "code": "tl",
+    "key": "5540287f3729740c96553dbea114fb03",
+    "name": {
+      "en": "Timor-Leste",
+      "am": "ቲሞር ሌስቴ"
+    }
+  },
+  {
     "code": "tm",
     "key": "5959df362e90e014aa4b6ce1566fd296",
     "name": {
@@ -1096,11 +1400,35 @@
     }
   },
   {
+    "code": "to",
+    "key": "d7a05428e063ec3e2c72a1384c7897d8",
+    "name": {
+      "en": "Tonga",
+      "am": "ቶንጋ"
+    }
+  },
+  {
     "code": "tr",
     "key": "ae3ec42a14140ec7eee865d9c128af5c",
     "name": {
       "en": "Turkey",
       "am": "ቱርክ"
+    }
+  },
+  {
+    "code": "tt",
+    "key": "2d136ad294443a066b09f41d308c602b",
+    "name": {
+      "en": "Trinidad and Tobago",
+      "am": "ትሪኒዳድና ቶቤጎ"
+    }
+  },
+  {
+    "code": "tv",
+    "key": "d0a7584ab3366afaaa1efcbb82be1498",
+    "name": {
+      "en": "Tuvalu",
+      "am": "ቱቫሉ"
     }
   },
   {
@@ -1152,6 +1480,22 @@
     }
   },
   {
+    "code": "va",
+    "key": "f0dd375faf844995c772233cd5d9b7c4",
+    "name": {
+      "en": "Vatican City",
+      "am": "ቫቲካን"
+    }
+  },
+  {
+    "code": "vc",
+    "key": "56d8ce91bc479701e98917048fd8db13",
+    "name": {
+      "en": "Saint Vincent and the Grenadines",
+      "am": "ሴንት ቪንሰንትና ግሬናዲንስ"
+    }
+  },
+  {
     "code": "ve",
     "key": "d6188c71f1dc559e0741430dd0885920",
     "name": {
@@ -1165,6 +1509,22 @@
     "name": {
       "en": "Vietnam",
       "am": "ቪየትናም"
+    }
+  },
+  {
+    "code": "vu",
+    "key": "11985dfa1101074dd5a296527d715f8a",
+    "name": {
+      "en": "Vanuatu",
+      "am": "ቫኑዋቱ"
+    }
+  },
+  {
+    "code": "ws",
+    "key": "b81bc67291f5c2e3183259d7ea5fbf5f",
+    "name": {
+      "en": "Samoa",
+      "am": "ሳሞአ"
     }
   },
   {

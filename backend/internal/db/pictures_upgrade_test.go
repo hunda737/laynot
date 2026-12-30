@@ -13,7 +13,7 @@ import (
 	"laynot/backend/internal/testutil"
 )
 
-// A release only runs migrations. 0016 to 0022 have to bring a database that already has its bank and players to the same
+// A release only runs migrations. 0016 to 0023 have to bring a database that already has its bank and players to the same
 // questions a fresh install gets from the seed, without losing anything.
 func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 	ctx := context.Background()
@@ -103,20 +103,20 @@ func TestPicturesMigrationUpgradesAnExistingBank(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 7 || ran[0] != "0016_pictures" || ran[1] != "0017_more_flags_capitals" || ran[2] != "0018_more_football" || ran[3] != "0019_room_history" || ran[4] != "0020_event_room" || ran[5] != "0021_flexible_categories" || ran[6] != "0022_logos" {
+	if len(ran) != 8 || ran[0] != "0016_pictures" || ran[1] != "0017_more_flags_capitals" || ran[2] != "0018_more_football" || ran[3] != "0019_room_history" || ran[4] != "0020_event_room" || ran[5] != "0021_flexible_categories" || ran[6] != "0022_logos" || ran[7] != "0023_rest_of_the_world" {
 		t.Fatalf("applied %v", ran)
 	}
 
 	for sql, want := range map[string]int{
 		`SELECT count(*) FROM categories`: 11,
-		`SELECT count(*) FROM questions`:  before + 100 + 77 + 50 + 49 + 49 + 100, // one new capital and one football question were already there
+		`SELECT count(*) FROM questions`:  before + 100 + 77 + 50 + 49 + 49 + 100 + 89, // one new capital and one football question were already there
 		`SELECT count(*) FROM questions WHERE category_id = 'flags' AND picture <> '' AND status = 'published'`:  100,
-		`SELECT count(*) FROM questions WHERE category_id = 'flags' AND picture <> '' AND status = 'in_review'`:  50,
-		`SELECT count(*) FROM questions WHERE status = 'in_review' AND published_at IS NULL`:                     148,
+		`SELECT count(*) FROM questions WHERE category_id = 'flags' AND picture <> '' AND status = 'in_review'`:  95,
+		`SELECT count(*) FROM questions WHERE status = 'in_review' AND published_at IS NULL`:                     237,
 		`SELECT count(*) FROM questions WHERE category_id = 'football' AND status = 'in_review'`:                 49,
 		`SELECT count(*) FROM questions WHERE category_id = 'logos' AND picture <> '' AND status = 'draft'`:      100,
 		`SELECT count(*) FROM categories WHERE id = 'logos' AND hidden`:                                          1,
-		`SELECT count(*) FROM questions WHERE category_id = 'capitals'`:                                          148,
+		`SELECT count(*) FROM questions WHERE category_id = 'capitals'`:                                          192,
 		`SELECT count(*) FROM questions WHERE category_id = 'geography'`:                                         78,
 		`SELECT count(*) FROM questions WHERE id = 'geo-13' AND status = 'retired' AND category_id = 'capitals'`: 1,
 		`SELECT count(*) FROM questions WHERE id = 'geo-03' AND category_id = 'capitals' AND version = 2`:        1,
