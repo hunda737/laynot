@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AdBanner } from '@/components/AdBanner';
 import { DifficultyBadge } from '@/components/difficulty';
@@ -10,6 +10,7 @@ import { CoinChip } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { useBoard } from '@/hooks/useBoard';
 import { useNow } from '@/hooks/useNow';
+import { useStoredDaily } from '@/hooks/useStoredDaily';
 import { formatDay, useT } from '@/i18n';
 import { questionById } from '@/data';
 import { BOTS } from '@/data/players';
@@ -61,6 +62,26 @@ export default function DailyResult() {
   }, []);
   const score = useCountUp(shown ? (record?.score ?? 0) : 0, 900);
 
+  // Live, after a reload: the server still has the result, so ask it before giving up.
+  const stored = useStoredDaily(live && !record);
+
+  if (!record && stored.waiting) {
+    return (
+      <Screen edges={['top', 'bottom', 'left', 'right']}>
+        <TopBar left="close" onLeft={() => router.dismissTo('/home')} />
+        {stored.failed ? (
+          <>
+            <Txt tone="muted" center>
+              {t('live.retryBody')}
+            </Txt>
+            <Button label={t('live.retry')} onPress={stored.retry} />
+          </>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
+        )}
+      </Screen>
+    );
+  }
   if (!record) return <Redirect href="/home" />;
 
   const marks = record.answers.map((a) => a.mark);

@@ -9,6 +9,7 @@ import { CoinChip, Hearts } from '@/components/status';
 import { Badge, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
 import { sponsoredCategory } from '@/data/sponsors';
 import { useCategoryLook } from '@/hooks/useCategories';
+import { useRoundSize } from '@/hooks/useRoundSize';
 import { useToday } from '@/hooks/useNow';
 import { useOpenTopic } from '@/hooks/useOpenTopic';
 import { useTopicStats } from '@/hooks/useTopicStats';
@@ -25,6 +26,7 @@ export default function Topics() {
   const { t } = useT();
   const topic = useOpenTopic();
   const look = useCategoryLook();
+  const roundSize = useRoundSize();
   // Live: only the categories the server can serve right now.
   const { stats, playable: shown } = useTopicStats();
   const flash = useGame((s) => s.flashStats);
@@ -48,7 +50,7 @@ export default function Topics() {
       />
 
       <FadeInUp index={0} style={{ gap: space.md }}>
-        <Txt tone="muted">{t('topics.body')}</Txt>
+        <Txt tone="muted">{t('topics.body', { n: roundSize })}</Txt>
         <View style={{ gap: 6 }}>
           <DifficultyPicker value={level} onChange={setLevel} />
           <Txt variant="small" tone="muted">
@@ -83,7 +85,7 @@ export default function Topics() {
               <CategoryTile
                 id={c.id}
                 size="grid"
-                caption={s ? t('topics.best', { n: s.best }) : t('topics.new')}
+                caption={s ? t('topics.best', { n: s.best, total: roundSize }) : t('topics.new')}
                 badge={
                   presented.category === c.id ? (
                     <Badge label={t('common.sponsored').toUpperCase()} bg={fixed.white} fg={fixed.ink} />

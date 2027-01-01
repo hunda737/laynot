@@ -274,8 +274,8 @@ export const am: Record<StringKey, string> = {
   'lives.lost': '−1 ሕይወት',
 
   'topics.title': 'በርዕስ ጨዋታ',
-  'topics.body': 'በአንድ ዙር 5 ጥያቄዎች። የተሳሳተ መልስ አንድ ሕይወት ያስከፍላል።',
-  'topics.best': 'ምርጥ {n}/5',
+  'topics.body': 'በአንድ ዙር {n} ጥያቄዎች። የተሳሳተ መልስ አንድ ሕይወት ያስከፍላል።',
+  'topics.best': 'ምርጥ {n}/{total}',
   'topics.new': 'ገና አልተጫወትክም',
   'topics.hintFifty': '50/50 · {n}',
   'topics.hintSkip': 'እለፍ · {n}',
@@ -321,6 +321,7 @@ export const am: Record<StringKey, string> = {
 
   'review.title': 'ስህተቶችን ከልስ',
   'review.count': 'የሚከለሱ {n} ጥያቄዎች',
+  'review.countOne': '1 የሚከለስ ጥያቄ',
   'review.body': 'የሳትካቸውን ጥያቄዎች ተለማመድ። ሰዓት ቆጣሪም ሕይወትም የለም። በትክክል የመለስከው ከዝርዝሩ ይወጣል።',
   'review.empty': 'የሚከለስ ነገር የለም። የምትስታቸው ጥያቄዎች እዚህ ይታያሉ።',
   'review.left': '{n} ቀርተዋል',
@@ -457,6 +458,7 @@ export const am: Record<StringKey, string> = {
   'duel.anyone': 'ማንኛውም ሰው',
   'duel.anyoneBody': 'መጀመሪያ ተጫወት፣ ከዚያ በዋትስአፕ ወይም በቴሌግራም ኮድ ላክ',
   'duel.friendBody': 'የሙከራ ጓደኛ · በኋላ ይጫወታል',
+  'duel.friendLive': 'ጓደኛ · ተራውን ቆይቶ ይጫወታል',
   'duel.topic': 'ርዕስ',
   'duel.opponent': 'ማንን መገዳደር ትፈልጋለህ?',
   'duel.start': 'ተራዬን ልጫወት',

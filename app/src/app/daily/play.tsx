@@ -7,20 +7,25 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Pop } from '@/components/motion';
 import { AnswerReveal, ProgressDots, QuestionView, TimerBar } from '@/components/quiz';
 import { LiveDailyPlay } from '@/components/LiveDailyPlay';
+import { OpenInTelegram } from '@/components/OpenInTelegram';
 import { Screen, TopBar, Txt } from '@/components/ui';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
 import { useT } from '@/i18n';
 import { dailyQuestions } from '@/lib/daily';
 import { QUESTION_TIME_MS, scoreAnswer } from '@/lib/scoring';
-import { useIsLive } from '@/services/api';
+import { useIsLive, useWantsLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
-import { useTelegramCloseGuard } from '@/services/telegram';
+import { isTelegram, useTelegramCloseGuard } from '@/services/telegram';
 import { todayKey, useGame, type AnswerLog } from '@/store/useGameStore';
 import { space } from '@/theme/tokens';
 
 export default function DailyPlayScreen() {
   // Live: the server serves, times and scores the questions. Demo: this phone does.
-  return useIsLive() ? <LiveDailyPlay /> : <DemoDailyPlay />;
+  const live = useIsLive();
+  const wants = useWantsLive();
+  // Inside Telegram a signed-out player has an account, and may have played today's Daily on it already.
+  if (wants && !live && isTelegram()) return <OpenInTelegram />;
+  return live ? <LiveDailyPlay /> : <DemoDailyPlay />;
 }
 
 function DemoDailyPlay() {

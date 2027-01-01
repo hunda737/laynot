@@ -9,6 +9,7 @@ import { CoinChip, Hearts } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
 import { WeekStreak } from '@/components/WeekStreak';
 import { FEATURED, useHomeData } from '@/hooks/useHomeData';
+import { useRoundSize } from '@/hooks/useRoundSize';
 import { useNeedsTelegram, useProfileGaps } from '@/hooks/useProfile';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
@@ -29,6 +30,7 @@ export function ClassicHome() {
   const scoreSize = Math.min(40, Math.max(26, Math.round(width * 0.082)));
   const { now, today, profile, record, shownPoints, days, atRisk, streakShown, answered, topicStats, playableCategories, streetResults, games, yourTurn, topic } =
     useHomeData();
+  const roundSize = useRoundSize();
   const shown = useSections();
   const needsPhone = useProfileGaps().phone;
   const needsTelegram = useNeedsTelegram();
@@ -167,7 +169,7 @@ export function ClassicHome() {
                 <CategoryTile
                   key={c.id}
                   id={c.id}
-                  caption={best !== undefined ? t('topics.best', { n: best }) : t('home.catCount', { n: c.questions })}
+                  caption={best !== undefined ? t('topics.best', { n: best, total: roundSize }) : t('home.catCount', { n: c.questions })}
                   onPress={() => topic.open(c.id)}
                 />
               );

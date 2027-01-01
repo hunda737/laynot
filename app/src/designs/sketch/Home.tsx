@@ -9,6 +9,7 @@ import { FadeInUp, PressableScale } from '@/components/motion';
 import { Hearts } from '@/components/status';
 import { Badge, Button, HeroCard, Icon, IconButton, ProgressBar, Screen, SectionHeader, Txt } from '@/components/ui';
 import { FEATURED, useHomeData } from '@/hooks/useHomeData';
+import { useRoundSize } from '@/hooks/useRoundSize';
 import { useNeedsTelegram, useProfileGaps } from '@/hooks/useProfile';
 import { useT } from '@/i18n';
 import { dailyNumber, formatCountdown, msUntilNextDay } from '@/lib/clock';
@@ -172,6 +173,7 @@ export function SketchHome() {
     yourTurn,
     topic,
   } = useHomeData();
+  const roundSize = useRoundSize();
   const shown = useSections();
   const needsPhone = useProfileGaps().phone;
   const needsTelegram = useNeedsTelegram();
@@ -309,7 +311,7 @@ export function SketchHome() {
                 <CategoryTile
                   key={c.id}
                   id={c.id}
-                  caption={best !== undefined ? t('topics.best', { n: best }) : t('home.catCount', { n: c.questions })}
+                  caption={best !== undefined ? t('topics.best', { n: best, total: roundSize }) : t('home.catCount', { n: c.questions })}
                   onPress={() => topic.open(c.id)}
                 />
               );
