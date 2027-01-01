@@ -5,6 +5,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn, useCountUp } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, TopBar, Txt } from '@/components/ui';
+import { CASH_PRIZES } from '@/data/prizes';
 import { usePrizes } from '@/hooks/usePrizes';
 import { useNeedsTelegram, useProfileGaps } from '@/hooks/useProfile';
 import { useNow } from '@/hooks/useNow';
@@ -20,6 +21,26 @@ import { useTheme } from '@/theme/useTheme';
 const PLACES: StringKey[] = ['prizes.p1', 'prizes.p2', 'prizes.p3'];
 
 export default function Prizes() {
+  return CASH_PRIZES ? <CashPrizes /> : <NoPrizes />;
+}
+
+function NoPrizes() {
+  const { t } = useT();
+  return (
+    <Screen>
+      <TopBar title={t('prizes.title')} />
+      <FadeInUp>
+        <Card>
+          <Txt variant="heading">{t('prizes.noneTitle')}</Txt>
+          <Txt tone="muted">{t('prizes.noneBody')}</Txt>
+          <Button label={t('prizes.noneCta')} kind="secondary" onPress={() => router.push('/ranks')} />
+        </Card>
+      </FadeInUp>
+    </Screen>
+  );
+}
+
+function CashPrizes() {
   const { colors } = useTheme();
   const { t, lang } = useT();
   const now = useNow(30_000);
@@ -150,9 +171,6 @@ export default function Prizes() {
               </Txt>
             </View>
           ))}
-          <Txt variant="small" tone="danger" style={{ fontWeight: '700' }}>
-            {t('prizes.legal')}
-          </Txt>
         </Card>
       </FadeInUp>
     </Screen>

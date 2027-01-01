@@ -50,6 +50,9 @@ type Deps struct {
 func NewDeps(pool *pgxpool.Pool, cfg *config.Config, codes auth.CodeSender) *Deps {
 	tokens := auth.NewTokens(cfg.JWTSecret)
 	w := wallet.NewService(pool, cfg.DailyTZ)
+	if cfg.AdRewardsOff {
+		w.DisableAdRewards()
+	}
 	q := question.NewService(pool, cfg.DailyTZ)
 	var alerts staffalert.Sender = staffalert.LogSender{}
 	if cfg.StaffAlerts == config.StaffAlertsTelegram {

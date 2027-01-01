@@ -6,6 +6,7 @@ import { refillSponsor, type Sponsor } from '@/data/sponsors';
 import { liveAdLife, liveSponsoredRefill, useAdsLeft, useLives, useRefillUsed } from '@/hooks/useEconomy';
 import { useT } from '@/i18n';
 import { dayKey, formatCountdown } from '@/lib/clock';
+import { RELEASE } from '@/lib/release';
 import { isLive } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
 import { useSections } from '@/store/useSectionsStore';
@@ -98,28 +99,32 @@ export function OutOfLivesSheet({
                 </Txt>
               </PressableScale>
             )}
-            <Button
-              label={adsLeft > 0 ? t('lives.watchAd') : t('ad.capReached')}
-              kind="sponsor"
-              icon="play-circle"
-              disabled={adsLeft <= 0}
-              onPress={() =>
-                ad.show(t('ad.rewardLife'), () => {
-                  if (!isLive()) {
-                    gainLife();
-                    onLifeGained?.();
-                    return;
+            {!RELEASE && (
+              <>
+                <Button
+                  label={adsLeft > 0 ? t('lives.watchAd') : t('ad.capReached')}
+                  kind="sponsor"
+                  icon="play-circle"
+                  disabled={adsLeft <= 0}
+                  onPress={() =>
+                    ad.show(t('ad.rewardLife'), () => {
+                      if (!isLive()) {
+                        gainLife();
+                        onLifeGained?.();
+                        return;
+                      }
+                      liveAdLife()
+                        .then((ok) => ok && onLifeGained?.())
+                        .catch(() => {});
+                    })
                   }
-                  liveAdLife()
-                    .then((ok) => ok && onLifeGained?.())
-                    .catch(() => {});
-                })
-              }
-            />
-            {adsLeft > 0 && (
-              <Txt variant="small" tone="muted" center>
-                {t('ad.left', { n: adsLeft })}
-              </Txt>
+                />
+                {adsLeft > 0 && (
+                  <Txt variant="small" tone="muted" center>
+                    {t('ad.left', { n: adsLeft })}
+                  </Txt>
+                )}
+              </>
             )}
 
             <Txt variant="small" tone="muted" style={{ fontWeight: '700' }}>

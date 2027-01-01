@@ -11,6 +11,7 @@ import { CoinChip, Hearts } from '@/components/status';
 import { Button, HeroCard, Screen, TopBar, Txt } from '@/components/ui';
 import { useCategoryLook } from '@/hooks/useCategories';
 import { useAdsLeft, useLives } from '@/hooks/useEconomy';
+import { RELEASE } from '@/lib/release';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
 import { useT } from '@/i18n';
 import { HINT_COST } from '@/lib/economy';
@@ -252,7 +253,7 @@ export function LiveTopicRound({ category, onAgain }: { category: string; onAgai
               <Txt tone="success" center variant="bodyStrong">
                 {t('topics.doubled')}
               </Txt>
-            ) : (
+            ) : RELEASE ? null : (
               <Button
                 label={adsLeft > 0 ? t('topics.double', { n: summary.coins }) : t('ad.capReached')}
                 kind="sponsor"

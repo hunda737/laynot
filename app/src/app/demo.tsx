@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { Button, Card, Screen, Segmented, TopBar, Txt } from '@/components/ui';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useToday } from '@/hooks/useNow';
 import { formatDay, useT } from '@/i18n';
+import { liveOnly } from '@/services/api';
 import { demoIncomingDuel } from '@/services/api/local/duels';
 import { demoCloseRooms, demoDropRooms, demoEventOn, demoToggleEvent } from '@/services/api/local/roomServer';
 import { demoInviteeJoins, demoInviteeQualifies } from '@/services/api/local/referrals';
@@ -19,7 +20,12 @@ import { space } from '@/theme/tokens';
 const HEAD_ROW = { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md } as const;
 
 /** Shortcuts for showing the flow in one sitting. Not part of the real product. */
-export default function Demo() {
+/** Demo controls. A release build has none, so its address leads Home. */
+export default function DemoScreen() {
+  return liveOnly ? <Redirect href="/home" /> : <Demo />;
+}
+
+function Demo() {
   const { t, lang } = useT();
   const today = useToday();
   const adsLeft = useAdsLeft();

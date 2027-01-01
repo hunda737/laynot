@@ -22,7 +22,7 @@ build_api() {
 }
 build_app() {
   cd "$root/app"
-  EXPO_PUBLIC_API_URL="$APP_URL" EXPO_PUBLIC_TG_BOT="$TG_BOT" EXPO_PUBLIC_TG_APP="$TG_APP" \
+  EXPO_PUBLIC_RELEASE=1 EXPO_PUBLIC_API_URL="$APP_URL" EXPO_PUBLIC_TG_BOT="$TG_BOT" EXPO_PUBLIC_TG_APP="$TG_APP" \
     npx expo export -p web --clear --output-dir "$out/app-dist"
 }
 build_admin() {

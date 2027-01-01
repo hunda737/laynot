@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { FadeInUp, PopIn, PressableScale, useCountUp } from '@/components/motion';
 import { Badge, Button, Card, HeroCard, Icon, Screen, Segmented, Txt, type IconName } from '@/components/ui';
 import { BOTS } from '@/data/players';
+import { CASH_PRIZES } from '@/data/prizes';
 import { useBoard } from '@/hooks/useBoard';
 import { usePrizes } from '@/hooks/usePrizes';
 import { useFriends, useLeagueBoard, useLeagues } from '@/hooks/useSocialData';
@@ -84,7 +85,7 @@ export default function Ranks() {
     <View style={styles.pinned}>
       {me ? (
         <View style={{ gap: space.xs }}>
-          <Row entry={me} prizeZone={tab === 'global' && period === 'week' && me.rank <= 3} crowned={me.id === crownId} pinned />
+          <Row entry={me} prizeZone={CASH_PRIZES && tab === 'global' && period === 'week' && me.rank <= 3} crowned={me.id === crownId} pinned />
           {(!profile || gaps.phone) && tab === 'global' && (
             <PressableScale onPress={() => router.push('/signup')} accessibilityRole="button" hitSlop={6}>
               <Txt variant="small" tone="primary" center style={{ fontWeight: '700' }}>
@@ -119,27 +120,29 @@ export default function Ranks() {
       </FadeInUp>
 
       {tab === 'global' ? (
-        <PopIn key="prize" delay={80}>
-          <HeroCard color={sponsor.color} onPress={() => router.push('/prizes')}>
-            <View style={styles.prize}>
-              <View style={[styles.prizeIcon, { backgroundColor: fixed.white }]}>
-                <Icon name="trophy" size={26} color={sponsor.color} />
+        CASH_PRIZES ? (
+          <PopIn key="prize" delay={80}>
+            <HeroCard color={sponsor.color} onPress={() => router.push('/prizes')}>
+              <View style={styles.prize}>
+                <View style={[styles.prizeIcon, { backgroundColor: fixed.white }]}>
+                  <Icon name="trophy" size={26} color={sponsor.color} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt variant="tiny" tone="onAccent" style={{ opacity: 0.85 }}>
+                    {t('ranks.prizeBanner').toUpperCase()}
+                  </Txt>
+                  <Txt variant="heading" tone="onAccent">
+                    {t('ranks.prizeTop', { amount: formatBirr(lang, prizeAmounts[0]) })}
+                  </Txt>
+                  <Txt variant="small" tone="onAccent" style={{ opacity: 0.9 }}>
+                    {t('ranks.fundedEnds', { name: sponsor.name, time: formatSpan(lang, msUntilWeekEnd(now)) })}
+                  </Txt>
+                </View>
+                <Icon name="chevron-forward" color={colors.onAccent} />
               </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Txt variant="tiny" tone="onAccent" style={{ opacity: 0.85 }}>
-                  {t('ranks.prizeBanner').toUpperCase()}
-                </Txt>
-                <Txt variant="heading" tone="onAccent">
-                  {t('ranks.prizeTop', { amount: formatBirr(lang, prizeAmounts[0]) })}
-                </Txt>
-                <Txt variant="small" tone="onAccent" style={{ opacity: 0.9 }}>
-                  {t('ranks.fundedEnds', { name: sponsor.name, time: formatSpan(lang, msUntilWeekEnd(now)) })}
-                </Txt>
-              </View>
-              <Icon name="chevron-forward" color={colors.onAccent} />
-            </View>
-          </HeroCard>
-        </PopIn>
+            </HeroCard>
+          </PopIn>
+        ) : null
       ) : (
         <FadeInUp key="leagues" index={1} style={{ gap: space.md }}>
           <ScrollView
