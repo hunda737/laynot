@@ -21,6 +21,11 @@ export class ApiError extends Error {
   }
 }
 
+// ---------- Question reports ----------
+
+/** Why a player reports a question. The server accepts exactly these. */
+export type ReportReason = 'wrong_answer' | 'typo' | 'unclear' | 'offensive' | 'other';
+
 // ---------- Referrals ----------
 
 export interface ReferralConfig {

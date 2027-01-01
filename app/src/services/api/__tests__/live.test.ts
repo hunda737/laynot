@@ -86,6 +86,22 @@ describe('request: expired access token', () => {
   });
 });
 
+describe('reporting a question', () => {
+  it('posts the reason and note for that question', async () => {
+    load(BASE);
+    let core!: typeof import('../core');
+    jest.isolateModules(() => {
+      core = require('../core');
+    });
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(json(201, { reported: true }));
+    await expect(core.reportQuestion('books-1', 'typo', 'spelling')).resolves.toEqual({ reported: true });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(new URL(url as string).pathname).toBe('/v1/questions/books-1/report');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ reason: 'typo', note: 'spelling' });
+  });
+});
+
 describe('Demo / Live switch', () => {
   it('uses the on-phone fake in Demo and the server in Live', () => {
     const { api, game } = load(BASE);

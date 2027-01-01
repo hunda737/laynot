@@ -732,6 +732,18 @@ export const en = {
   'games.playerLost': 'Out of clues',
   'games.photoMissing': 'Photo not added yet',
   'lives.games': 'Games: daily puzzles',
+  'report.button': 'Report this question',
+  'report.title': 'What is wrong with this question?',
+  'report.wrong_answer': 'The answer is wrong',
+  'report.typo': 'Spelling or typing mistake',
+  'report.unclear': 'The question is unclear',
+  'report.offensive': 'It is offensive',
+  'report.other': 'Something else',
+  'report.note': 'Tell us more (optional)',
+  'report.send': 'Send report',
+  'report.done': 'Reported. Thank you!',
+  'report.failed': 'Your report did not go through. Try again.',
+  'report.gone': 'This question can’t be reported.',
 } as const;
 
 export type StringKey = keyof typeof en;

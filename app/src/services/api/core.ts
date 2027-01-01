@@ -18,6 +18,7 @@ import type {
   MyPrize,
   PrizesLastWeek,
   PrizesNow,
+  ReportReason,
   RoundAnswerResult,
   RoundView,
   TopicStatView,
@@ -79,6 +80,12 @@ export const hintSkip = (roundId: number): Promise<RoundAnswerResult> =>
 /** Pay a finished round's coins a second time, after a rewarded ad. */
 export const doubleRound = (roundId: number): Promise<DoubleResult> =>
   request<DoubleResult>('POST', `/v1/rounds/${roundId}/double`, { body: { requestId: newRequestId() } });
+
+// ---------- Question reports ----------
+
+/** Fails with `already_reported` while this player's earlier report is still open. `note` is at most 500 characters. */
+export const reportQuestion = (questionId: string, reason: ReportReason, note: string): Promise<{ reported: boolean }> =>
+  request<{ reported: boolean }>('POST', `/v1/questions/${encodeURIComponent(questionId)}/report`, { body: { reason, note } });
 
 // ---------- Prizes ----------
 
