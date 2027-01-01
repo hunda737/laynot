@@ -15,10 +15,12 @@ import { useSession } from '@/store/useSessionStore';
  */
 export function useProfile(): Profile | null {
   const live = useIsLive();
+  const wants = useWantsLive();
   const local = useGame((s) => s.profile);
   const user = useSession((s) => s.user);
   return useMemo(() => {
-    if (!live) return local;
+    // Signed out in Live is a guest: a name saved on this phone in Demo is not this player's account.
+    if (!live) return wants ? null : local;
     if (!user?.displayName) return null;
     return {
       name: user.displayName,
@@ -26,7 +28,7 @@ export function useProfile(): Profile | null {
       adult: user.adult,
       joinedDay: user.createdAt ? dayKey(Date.parse(user.createdAt)) : '',
     };
-  }, [live, local, user]);
+  }, [live, wants, local, user]);
 }
 
 const NO_GAPS: ProfileGaps = { phone: false, adult: false };

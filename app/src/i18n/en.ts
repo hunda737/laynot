@@ -318,6 +318,7 @@ export const en = {
 
   'review.title': 'Review mistakes',
   'review.count': '{n} questions to review',
+  'review.countOne': '1 question to review',
   'review.body': 'Practise the questions you missed. No timer and no lives. Answer one right and it leaves the list.',
   'review.empty': 'Nothing to review. Every question you miss will show up here.',
   'review.left': '{n} left',
@@ -454,6 +455,7 @@ export const en = {
   'duel.anyone': 'Anyone',
   'duel.anyoneBody': 'Play first, then send a code by WhatsApp or Telegram',
   'duel.friendBody': 'Demo friend · plays back later',
+  'duel.friendLive': 'Friend · plays their turn later',
   'duel.topic': 'Topic',
   'duel.opponent': 'Who do you want to challenge?',
   'duel.start': 'Play my turn',

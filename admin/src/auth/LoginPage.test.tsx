@@ -45,6 +45,15 @@ async function signInWithCode(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('<LoginPage>', () => {
+  it('says the server could not be reached when a reload cannot restore the session', async () => {
+    setRefreshToken('refresh-1');
+    mockFetch(() => apiError(502, 'bad_gateway'));
+    renderLogin();
+
+    expect(await screen.findByText(/can't reach the server/i)).toBeInTheDocument();
+    expect(getRefreshToken()).toBe('refresh-1');
+  });
+
   it('signs staff in and returns them to the page they were on', async () => {
     const api = mockFetch((call) => {
       if (call.path === '/v1/auth/otp/request') return json(204);

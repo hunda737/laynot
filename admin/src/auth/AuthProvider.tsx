@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as authApi from '@/api/auth';
 import { acceptSession, configureClient, endSession, refresh } from '@/api/client';
 import type { Role, Session, User } from '@/api/types';
+import { ApiError } from '@/lib/errors';
 import { getRefreshToken } from './tokenStore';
 
 export const NO_PORTAL_ACCESS = "This account doesn't have portal access.";
 const EXPIRED = 'Your session has ended. Sign in again.';
+const UNREACHABLE = "Can't reach the server. Check your connection, then reload this page.";
 
 export class PortalAccessError extends Error {
   constructor() {
@@ -77,10 +79,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSessionUser((u) => u ?? user);
         setStatus('authenticated');
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         // A rejected refresh already ended the session. A network failure leaves us signed out
         // for now; the stored token is kept so a reload can retry.
-        if (!cancelled) setStatus((s) => (s === 'loading' ? 'anonymous' : s));
+        if (cancelled) return;
+        // Say why the sign-in page is showing when the server could not be reached.
+        if (err instanceof ApiError && (err.status === 0 || err.status >= 500)) setEndedReason(UNREACHABLE);
+        setStatus((s) => (s === 'loading' ? 'anonymous' : s));
       });
     return () => {
       cancelled = true;

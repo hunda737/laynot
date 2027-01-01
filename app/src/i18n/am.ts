@@ -321,6 +321,7 @@ export const am: Record<StringKey, string> = {
 
   'review.title': 'ስህተቶችን ከልስ',
   'review.count': 'የሚከለሱ {n} ጥያቄዎች',
+  'review.countOne': '1 የሚከለስ ጥያቄ',
   'review.body': 'የሳትካቸውን ጥያቄዎች ተለማመድ። ሰዓት ቆጣሪም ሕይወትም የለም። በትክክል የመለስከው ከዝርዝሩ ይወጣል።',
   'review.empty': 'የሚከለስ ነገር የለም። የምትስታቸው ጥያቄዎች እዚህ ይታያሉ።',
   'review.left': '{n} ቀርተዋል',
@@ -457,6 +458,7 @@ export const am: Record<StringKey, string> = {
   'duel.anyone': 'ማንኛውም ሰው',
   'duel.anyoneBody': 'መጀመሪያ ተጫወት፣ ከዚያ በዋትስአፕ ወይም በቴሌግራም ኮድ ላክ',
   'duel.friendBody': 'የሙከራ ጓደኛ · በኋላ ይጫወታል',
+  'duel.friendLive': 'ጓደኛ · ተራውን ቆይቶ ይጫወታል',
   'duel.topic': 'ርዕስ',
   'duel.opponent': 'ማንን መገዳደር ትፈልጋለህ?',
   'duel.start': 'ተራዬን ልጫወት',

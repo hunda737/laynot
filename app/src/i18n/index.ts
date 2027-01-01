@@ -19,7 +19,10 @@ const dictionaries: Record<Language, Record<StringKey, string>> = { en, am };
 export type Vars = Record<string, string | number>;
 
 export function translate(lang: Language, key: StringKey, vars?: Vars): string {
-  const template = dictionaries[lang][key] ?? en[key];
+  // A count of one has its own wording where the language needs it: `<key>One`.
+  const one = `${key}One` as StringKey;
+  const used = vars?.n === 1 && one in en ? one : key;
+  const template = dictionaries[lang][used] ?? en[used];
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in vars ? String(vars[name]) : match,

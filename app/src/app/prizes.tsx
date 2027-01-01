@@ -113,31 +113,33 @@ export default function Prizes() {
         </Card>
       </FadeInUp>
 
-      <FadeInUp index={3}>
-        <Card>
-          <Txt variant="heading">{t('prizes.lastWeek')}</Txt>
-          {winners.map((w, i) => (
-            <View key={w.key} style={styles.step}>
-              <Avatar name={w.name} color={w.isYou ? colors.primaryStrong : undefined} />
-              <View style={{ flex: 1 }}>
-                <Txt variant="bodyStrong">
-                  {t(PLACES[i])} · {w.name}
-                </Txt>
-                <Txt variant="small" tone="muted">
-                  {w.score} · {formatBirr(lang, w.amount)}
-                </Txt>
+      {winners.length > 0 && (
+        <FadeInUp index={3}>
+          <Card>
+            <Txt variant="heading">{t('prizes.lastWeek')}</Txt>
+            {winners.map((w, i) => (
+              <View key={w.key} style={styles.step}>
+                <Avatar name={w.name} color={w.isYou ? colors.primaryStrong : undefined} />
+                <View style={{ flex: 1 }}>
+                  <Txt variant="bodyStrong">
+                    {t(PLACES[i])} · {w.name}
+                  </Txt>
+                  <Txt variant="small" tone="muted">
+                    {w.score} · {formatBirr(lang, w.amount)}
+                  </Txt>
+                </View>
+                <View>
+                  <Badge
+                    label={w.paid ? t('prizes.paid') : t('prizes.inReview')}
+                    bg={w.paid ? colors.successSoft : colors.goldSoft}
+                    fg={w.paid ? colors.success : colors.gold}
+                  />
+                </View>
               </View>
-              <View>
-                <Badge
-                  label={w.paid ? t('prizes.paid') : t('prizes.inReview')}
-                  bg={w.paid ? colors.successSoft : colors.goldSoft}
-                  fg={w.paid ? colors.success : colors.gold}
-                />
-              </View>
-            </View>
-          ))}
-        </Card>
-      </FadeInUp>
+            ))}
+          </Card>
+        </FadeInUp>
+      )}
 
       <FadeInUp index={4}>
         <Card>

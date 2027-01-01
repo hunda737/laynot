@@ -12,7 +12,7 @@ import { useFriends } from '@/hooks/useSocialData';
 import { useT } from '@/i18n';
 import { LEVEL_CHOICES, type LevelChoice } from '@/lib/difficulty';
 import { DUEL_SIZE, type DuelCategory } from '@/lib/duel';
-import { getApi } from '@/services/api';
+import { getApi, useIsLive } from '@/services/api';
 import { haptic } from '@/services/haptics';
 import { modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -38,6 +38,7 @@ function NewDuel() {
   // null: nothing picked yet, so the first friend (or "Anyone", with no friends) is used.
   const [picked, setPicked] = useState<string | null>(() => params.friend ?? null);
   const who = picked && (picked === ANYONE || friends.some((f) => f.id === picked)) ? picked : (friends[0]?.id ?? ANYONE);
+  const live = useIsLive();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -102,7 +103,7 @@ function NewDuel() {
       <Card style={{ gap: space.xs, padding: space.sm }}>
         {friends.map((f, i) => (
           <FadeInUp key={f.id} index={Math.min(3 + i, 10)}>
-            <Choice selected={who === f.id} onPress={() => setPicked(f.id)} title={f.name} body={t('duel.friendBody')}>
+            <Choice selected={who === f.id} onPress={() => setPicked(f.id)} title={f.name} body={t(live ? 'duel.friendLive' : 'duel.friendBody')}>
               <Avatar name={f.name} />
             </Choice>
           </FadeInUp>
