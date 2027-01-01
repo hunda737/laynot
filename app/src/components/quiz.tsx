@@ -11,6 +11,7 @@ import { radius, space, type as typeScale } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { DifficultyBadge } from './difficulty';
 import { FadeInUp, Pop, PopIn, PressableScale, Pulse, Shake } from './motion';
+import { ReportQuestion } from './ReportQuestion';
 import { Button, Icon, ProgressBar, Txt } from './ui';
 
 export function TimerBar({ remaining, limit, stopped }: { remaining: number; limit: number; stopped?: boolean }) {
@@ -157,7 +158,7 @@ export function QuestionView({
 
 /**
  * What shows after an answer is picked, top to bottom: the ad, the Next button, then the
- * right/wrong panel with the explanation.
+ * right/wrong panel with the explanation, and the button to report the question.
  */
 export function AnswerReveal({
   ad,
@@ -177,6 +178,7 @@ export function AnswerReveal({
         <Button label={nextLabel} onPress={onNext} icon="arrow-forward" kind="ink" />
       </FadeInUp>
       <RevealPanel {...panel} />
+      <ReportQuestion key={panel.pq.question.id} questionId={panel.pq.question.id} />
     </View>
   );
 }

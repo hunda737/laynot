@@ -7,6 +7,7 @@ import { ApiError } from '@/services/api/contracts';
 import { useGame } from '@/store/useGameStore';
 import { useLives } from './useEconomy';
 import { stakePractice } from './useGameActions';
+import { practiceKey, type SavedPractice } from './useSavedRound';
 
 export type GameKind = 'blitz' | 'wordle' | 'groups' | 'player';
 
@@ -31,7 +32,8 @@ function go({ kind, replace }: Open, mode: 'daily' | 'practice') {
 /**
  * Opens a game. The daily puzzle is free. A practice puzzle stakes one life up front
  * (given back on a win), so with no lives left it shows the out-of-lives sheet instead,
- * and starts by itself once a life comes back. Render `sheet` once on the screen.
+ * and starts by itself once a life comes back. A practice puzzle that was interrupted (a
+ * reload, the app closed) is resumed, with no new stake. Render `sheet` once on the screen.
  */
 export function useOpenGame(): {
   daily: (kind: GameKind) => void;
@@ -42,16 +44,22 @@ export function useOpenGame(): {
   const loseLife = useGame((s) => s.loseLife);
   const [pending, setPending] = useState<Open | null>(null);
 
+  /** Stake is paid: drop the ended round kept under this game, so the screen deals a new one. */
+  const fresh = (open: Open) => {
+    useGame.getState().clearRound(practiceKey(isLive(), open.kind));
+    go(open, 'practice');
+  };
+
   const start = (open: Open) => {
     if (!isLive()) {
       loseLife();
-      go(open, 'practice');
+      fresh(open);
       return;
     }
     // Live: the server takes the staked life, then the puzzle opens. Wordle has one game per language.
     const game = open.kind === 'wordle' ? (useGame.getState().language === 'am' ? 'wordle-am' : 'wordle-en') : open.kind;
     stakePractice(game)
-      .then(() => go(open, 'practice'))
+      .then(() => fresh(open))
       .catch((e) => {
         if (e instanceof ApiError && e.code === 'no_lives') setPending(open);
       });
@@ -59,7 +67,9 @@ export function useOpenGame(): {
 
   const practice = (kind: GameKind, opts?: { replace?: boolean }) => {
     const open = { kind, replace: opts?.replace };
-    if (lives > 0) start(open);
+    const round = useGame.getState().gameRounds[practiceKey(isLive(), kind)]?.state as SavedPractice | undefined;
+    if (round && !round.over) go(open, 'practice');
+    else if (lives > 0) start(open);
     else setPending(open);
   };
 

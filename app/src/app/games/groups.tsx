@@ -11,6 +11,7 @@ import { GROUP_PUZZLES } from '@/data/games/groups';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
+import { useSavedRound, type RoundResult } from '@/hooks/useSavedRound';
 import { useT, type Localized } from '@/i18n';
 import { dailyItem, practiceItem } from '@/lib/games/common';
 import {
@@ -39,15 +40,39 @@ const LEVEL_LOOK = [
 
 const TOAST_MS = 1800;
 
+interface Outcome {
+  points: number;
+  solved: boolean;
+  coins: number;
+  streak?: number;
+  grid: string;
+}
+
+/** What a reload needs to carry on the round. */
+interface Round {
+  puzzleId: string;
+  order: string[];
+  solved: number[];
+  guesses: string[][];
+  mistakes: number;
+  extra: number;
+  hinted: number[];
+  status: 'play' | 'lost' | 'done';
+  outcome: Outcome | null;
+  result?: RoundResult;
+}
+
 export default function Groups() {
   const { t, L } = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const daily = params.mode !== 'practice';
   const [day] = useState(todayKey);
+  const [saved, save, discard] = useSavedRound<Round>('groups', day, daily);
   const [puzzle] = useState<GroupPuzzle<Localized>>(() => {
     const today = dailyItem(GROUP_PUZZLES, 'groups', day);
-    return daily ? today : practiceItem(GROUP_PUZZLES, Math.random, today);
+    if (daily) return today;
+    return GROUP_PUZZLES.find((p) => p.id === saved?.puzzleId) ?? practiceItem(GROUP_PUZZLES, Math.random, today);
   });
   const levelOf = (g: number) => puzzle.groups[g].level;
 
@@ -59,16 +84,24 @@ export default function Groups() {
   const open = useOpenGame();
 
   const allTiles = useMemo(() => puzzle.groups.flatMap((g, gi) => g.tiles.map((_, ti) => tileId(gi, ti))), [puzzle]);
-  const [order, setOrder] = useState(() => shuffle(allTiles, daily ? seeded(`groups:${day}`) : Math.random));
-  const [solved, setSolved] = useState<number[]>([]);
+  const [order, setOrder] = useState(() => saved?.order ?? shuffle(allTiles, daily ? seeded(`groups:${day}`) : Math.random));
+  const [solved, setSolved] = useState<number[]>(saved?.solved ?? []);
   const [selected, setSelected] = useState<string[]>([]);
-  const [guesses, setGuesses] = useState<string[][]>([]);
-  const [mistakes, setMistakes] = useState(0);
-  const [extra, setExtra] = useState(0);
-  const [hinted, setHinted] = useState<number[]>([]);
-  const [status, setStatus] = useState<'play' | 'lost' | 'done'>(() => (stored ? 'done' : 'play'));
+  const [guesses, setGuesses] = useState<string[][]>(saved?.guesses ?? []);
+  const [mistakes, setMistakes] = useState(saved?.mistakes ?? 0);
+  const [extra, setExtra] = useState(saved?.extra ?? 0);
+  const [hinted, setHinted] = useState<number[]>(saved?.hinted ?? []);
+  const [localStatus, setStatus] = useState<Round['status']>(() => saved?.status ?? (stored ? 'done' : 'play'));
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
-  const [outcome, setOutcome] = useState<{ points: number; solved: boolean; coins: number; streak?: number; grid: string } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(saved?.outcome ?? null);
+  // A result that arrives after opening (from another phone, say) ends the round too.
+  const status = stored ? 'done' : localStatus;
+
+  useEffect(() => {
+    // Practice is kept from the start: the life is staked and the puzzle picked.
+    if (daily && guesses.length === 0 && hinted.length === 0) return;
+    save({ puzzleId: puzzle.id, order, solved, guesses, mistakes, extra, hinted, status: localStatus, outcome, result: outcome ?? undefined });
+  }, [daily, save, puzzle, order, solved, guesses, mistakes, extra, hinted, localStatus, outcome]);
 
   useEffect(() => {
     if (!toast) return;
@@ -146,6 +179,7 @@ export default function Groups() {
 
   const guard = useQuitGuard(guesses.length > 0 && status !== 'done', () => {
     if (daily) finish(false, mistakes, guesses);
+    else discard();
   });
 
   const color = modeColors.groups;

@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 
 import { GameDone, useQuitGuard } from '@/components/games/GameKit';
@@ -11,6 +11,7 @@ import { ALL_NAMES, FOOTBALL_PLAYERS, type FootballPlayer } from '@/data/games/p
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
+import { useSavedRound, type RoundResult } from '@/hooks/useSavedRound';
 import { useT, type Localized } from '@/i18n';
 import { dailyItem, practiceItem } from '@/lib/games/common';
 import { blurForStep, CHOICES_COST, PLAYER_STEPS, playerGrid, playerPoints, searchNames, zoomForStep } from '@/lib/games/player';
@@ -23,15 +24,37 @@ import { useTheme } from '@/theme/useTheme';
 const MAX_SUGGESTIONS = 5;
 const LAST = PLAYER_STEPS - 1;
 
+interface Outcome {
+  points: number;
+  solved: boolean;
+  coins: number;
+  streak?: number;
+  grid: string;
+}
+
+/** What a reload needs to carry on the round. */
+interface Round {
+  playerId: string;
+  step: number;
+  wrong: string[];
+  choices: Localized[] | null;
+  extraUsed: boolean;
+  status: 'play' | 'lost' | 'done';
+  outcome: Outcome | null;
+  result?: RoundResult;
+}
+
 export default function PlayerGame() {
   const { t, L } = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const daily = params.mode !== 'practice';
   const [day] = useState(todayKey);
+  const [saved, save, discard] = useSavedRound<Round>('player', day, daily);
   const [player] = useState<FootballPlayer>(() => {
     const today = dailyItem(FOOTBALL_PLAYERS, 'player', day);
-    return daily ? today : practiceItem(FOOTBALL_PLAYERS, Math.random, today);
+    if (daily) return today;
+    return FOOTBALL_PLAYERS.find((p) => p.id === saved?.playerId) ?? practiceItem(FOOTBALL_PLAYERS, Math.random, today);
   });
 
   const actions = useGameActions('player', day);
@@ -41,13 +64,21 @@ export default function PlayerGame() {
   const ad = useRewardedAd();
   const open = useOpenGame();
 
-  const [step, setStep] = useState(0);
-  const [wrong, setWrong] = useState<string[]>([]);
+  const [step, setStep] = useState(saved?.step ?? 0);
+  const [wrong, setWrong] = useState<string[]>(saved?.wrong ?? []);
   const [query, setQuery] = useState('');
-  const [choices, setChoices] = useState<Localized[] | null>(null);
-  const [extraUsed, setExtraUsed] = useState(false);
-  const [status, setStatus] = useState<'play' | 'lost' | 'done'>(() => (stored ? 'done' : 'play'));
-  const [outcome, setOutcome] = useState<{ points: number; solved: boolean; coins: number; streak?: number; grid: string } | null>(null);
+  const [choices, setChoices] = useState<Localized[] | null>(saved?.choices ?? null);
+  const [extraUsed, setExtraUsed] = useState(saved?.extraUsed ?? false);
+  const [localStatus, setStatus] = useState<Round['status']>(() => saved?.status ?? (stored ? 'done' : 'play'));
+  const [outcome, setOutcome] = useState<Outcome | null>(saved?.outcome ?? null);
+  // A result that arrives after opening (from another phone, say) ends the round too.
+  const status = stored ? 'done' : localStatus;
+
+  useEffect(() => {
+    // Practice is kept from the start: the life is staked and the puzzle picked.
+    if (daily && step === 0 && wrong.length === 0 && !choices) return;
+    save({ playerId: player.id, step, wrong, choices, extraUsed, status: localStatus, outcome, result: outcome ?? undefined });
+  }, [daily, save, player, step, wrong, choices, extraUsed, localStatus, outcome]);
 
   const suggestions = useMemo(
     () => searchNames(ALL_NAMES, query).filter((n) => !wrong.includes(n.en)).slice(0, MAX_SUGGESTIONS),
@@ -106,6 +137,7 @@ export default function PlayerGame() {
 
   const guard = useQuitGuard((step > 0 || wrong.length > 0) && status !== 'done', () => {
     if (daily) finish(false, step);
+    else discard();
   });
 
   const color = modeColors.player;

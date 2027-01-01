@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { GameDone, Note, useQuitGuard } from '@/components/games/GameKit';
@@ -11,6 +11,7 @@ import { AM_ANSWERS, EN_ANSWERS, EN_GUESSES } from '@/data/games/wordle';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
+import { practiceKey, useSavedRound, type RoundResult, type SavedPractice } from '@/hooks/useSavedRound';
 import { useT, type StringKey } from '@/i18n';
 import { dailyItem, practiceItem } from '@/lib/games/common';
 import { familyOf, FIDEL } from '@/lib/games/fidel';
@@ -27,7 +28,8 @@ import {
   type WordleLang,
 } from '@/lib/games/wordle';
 import { haptic } from '@/services/haptics';
-import { todayKey } from '@/store/useGameStore';
+import { useIsLive } from '@/services/api';
+import { todayKey, useGame } from '@/store/useGameStore';
 import { fixed, modeColors, radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
@@ -60,18 +62,45 @@ export default function WordleScreen() {
   const { lang: uiLang } = useT();
   const params = useLocalSearchParams<{ mode?: string }>();
   const daily = params.mode !== 'practice';
-  const [lang, setLang] = useState<WordleLang>(uiLang);
+  const live = useIsLive();
+  // An interrupted practice round opens in its own language.
+  const [lang, setLang] = useState<WordleLang>(() => {
+    const round = daily ? undefined : useGame.getState().gameRounds[practiceKey(live, 'wordle')]?.state;
+    const game = (round as SavedPractice | undefined)?.game;
+    return game ? (game === 'wordle-am' ? 'am' : 'en') : uiLang;
+  });
   // One game per language. Switching language starts that language's game.
   return <WordleGame key={lang} lang={lang} onLang={setLang} daily={daily} />;
+}
+
+interface Outcome {
+  points: number;
+  coins: number;
+  streak?: number;
+  grid: string;
+}
+
+/** What a reload needs to carry on the round. */
+interface Round {
+  target: Target;
+  guesses: string[][];
+  marks: TileState[][];
+  extra: number;
+  hints: number[];
+  status: 'play' | 'lost' | 'done';
+  won: boolean;
+  outcome: Outcome | null;
+  result?: RoundResult;
 }
 
 function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: WordleLang) => void; daily: boolean }) {
   const { t } = useT();
   const [day] = useState(todayKey);
-  const [target] = useState(() => pickTarget(lang, daily, day));
+  const game = lang === 'en' ? 'wordle-en' : 'wordle-am';
+  const [saved, save, discard] = useSavedRound<Round>(game, day, daily);
+  const [target] = useState(() => (!daily && saved ? saved.target : pickTarget(lang, daily, day)));
   const answer = useMemo(() => tiles(target.word, lang), [target, lang]);
   const length = WORD_LENGTH[lang];
-  const game = lang === 'en' ? 'wordle-en' : 'wordle-am';
 
   const actions = useGameActions(game, day);
   const stored = daily ? actions.stored : undefined;
@@ -80,15 +109,24 @@ function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: 
   const ad = useRewardedAd();
   const open = useOpenGame();
 
-  const [guesses, setGuesses] = useState<string[][]>([]);
-  const [marks, setMarks] = useState<TileState[][]>([]);
+  const [guesses, setGuesses] = useState<string[][]>(saved?.guesses ?? []);
+  const [marks, setMarks] = useState<TileState[][]>(saved?.marks ?? []);
   const [current, setCurrent] = useState<string[]>([]);
-  const [extra, setExtra] = useState(0);
-  const [hints, setHints] = useState<number[]>([]);
-  const [status, setStatus] = useState<'play' | 'lost' | 'done'>(() => (stored ? 'done' : 'play'));
-  const [won, setWon] = useState(false);
+  const [extra, setExtra] = useState(saved?.extra ?? 0);
+  const [hints, setHints] = useState<number[]>(saved?.hints ?? []);
+  const [localStatus, setStatus] = useState<Round['status']>(() => saved?.status ?? (stored ? 'done' : 'play'));
+  const [won, setWon] = useState(saved?.won ?? false);
   const [message, setMessage] = useState<{ text: string; n: number } | null>(null);
-  const [outcome, setOutcome] = useState<{ points: number; coins: number; streak?: number; grid: string } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(saved?.outcome ?? null);
+  // A result that arrives after opening (from another phone, say) ends the round too.
+  const status = stored ? 'done' : localStatus;
+
+  useEffect(() => {
+    // Practice is kept from the start: the life is staked and the word picked.
+    if (daily && guesses.length === 0 && hints.length === 0) return;
+    const result = outcome ? { points: outcome.points, solved: won, grid: outcome.grid } : undefined;
+    save({ target, guesses, marks, extra, hints, status: localStatus, won, outcome, result });
+  }, [daily, save, target, guesses, marks, extra, hints, localStatus, won, outcome]);
 
   const rows = MAX_GUESSES + extra;
   const keys = useMemo(() => keyStates(guesses, marks), [guesses, marks]);
@@ -161,6 +199,7 @@ function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: 
 
   const guard = useQuitGuard(guesses.length > 0 && status !== 'done', () => {
     if (daily) finish(false, marks);
+    else discard();
   });
 
   const color = modeColors.wordle;

@@ -12,6 +12,7 @@ import { blitzRun, type Statement } from '@/data/games/blitz';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
+import { useSavedRound, type RoundResult } from '@/hooks/useSavedRound';
 import { useT } from '@/i18n';
 import {
   applyBlitzAnswer,
@@ -46,15 +47,34 @@ interface Outcome {
   grid: string;
 }
 
+/** What a reload needs to carry on the run. */
+interface Round {
+  /** Together these deal the same statements again. */
+  seedKey: string;
+  closed: string[];
+  phase: Phase;
+  st: BlitzState;
+  index: number;
+  missed: Statement[];
+  adUsed: boolean;
+  /** When the clock runs out. It keeps running while the app is closed. */
+  deadline: number;
+  /** Time left when the lives ran out, for the ad continue. */
+  left: number;
+  outcome: Outcome | null;
+  result?: RoundResult;
+}
+
 export default function Blitz() {
   const { t, L } = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const daily = params.mode !== 'practice';
   const [day] = useState(todayKey);
-  const [seedKey] = useState(() => (daily ? `blitz:${day}` : `blitz-practice:${Date.now()}`));
+  const [saved, save, discard] = useSavedRound<Round>('blitz', day, daily);
+  const [seedKey] = useState(() => saved?.seedKey ?? (daily ? `blitz:${day}` : `blitz-practice:${Date.now()}`));
   // Fixed when the run opens, so a category hidden meanwhile never changes the questions.
-  const [closed] = useState(closedNow);
+  const [closed] = useState(() => saved?.closed ?? closedNow());
   const run = useMemo(() => blitzRun(seedKey, daily ? DAILY_RUN_SIZE : PRACTICE_RUN_SIZE, closed), [seedKey, daily, closed]);
 
   const actions = useGameActions('blitz', day);
@@ -64,14 +84,29 @@ export default function Blitz() {
   const ad = useRewardedAd();
   const open = useOpenGame();
 
-  const [phase, setPhase] = useState<Phase>(() => (stored ? 'done' : 'ready'));
-  const [st, setSt] = useState<BlitzState>(BLITZ_START);
-  const [index, setIndex] = useState(0);
-  const [missed, setMissed] = useState<Statement[]>([]);
-  const [remaining, setRemaining] = useState(BLITZ_MS);
-  const [adUsed, setAdUsed] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const deadline = useRef(0);
+  const [localPhase, setPhase] = useState<Phase>(() => saved?.phase ?? (stored ? 'done' : 'ready'));
+  // A result that arrives after opening (from another phone, say) ends the run too.
+  const phase: Phase = stored ? 'done' : localPhase;
+  const [st, setSt] = useState<BlitzState>(saved?.st ?? BLITZ_START);
+  const [index, setIndex] = useState(saved?.index ?? 0);
+  const [missed, setMissed] = useState<Statement[]>(saved?.missed ?? []);
+  const [remaining, setRemaining] = useState(() => {
+    if (!saved) return BLITZ_MS;
+    return saved.phase === 'over' ? saved.left : Math.max(0, saved.deadline - Date.now());
+  });
+  const [adUsed, setAdUsed] = useState(saved?.adUsed ?? false);
+  const [outcome, setOutcome] = useState<Outcome | null>(saved?.outcome ?? null);
+  /** Counts the bought seconds, so buying them saves the new deadline. */
+  const [bought, setBought] = useState(0);
+  const deadline = useRef(saved?.deadline ?? 0);
+
+  useEffect(() => {
+    // Practice is kept from the start: the life is staked and the run dealt.
+    if (daily && localPhase === 'ready') return;
+    const left = Math.max(0, deadline.current - Date.now());
+    save({ seedKey, closed, phase: localPhase, st, index, missed, adUsed, deadline: deadline.current, left, outcome, result: outcome ?? undefined });
+  }, [daily, save, seedKey, closed, localPhase, st, index, missed, adUsed, outcome, bought]);
+
   /** A throw asked for by a tap or an arrow key; the card flies off the same way as a swipe. */
   const [flick, setFlick] = useState<{ pick: boolean; id: string } | null>(null);
 
@@ -152,6 +187,7 @@ export default function Blitz() {
     if (!spend('time', EXTRA_TIME_COST)) return haptic.warning();
     haptic.tap();
     deadline.current += EXTRA_TIME_MS;
+    setBought((n) => n + 1);
   };
 
   const skip = () => {
@@ -171,6 +207,7 @@ export default function Blitz() {
 
   const guard = useQuitGuard(phase === 'play' || phase === 'over', () => {
     if (daily) finish(st);
+    else discard();
   });
 
   const statement = run[Math.min(index, run.length - 1)];

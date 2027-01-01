@@ -6,6 +6,7 @@ import { AdBanner } from '@/components/AdBanner';
 import { DifficultyBadge } from '@/components/difficulty';
 import { Confetti, FadeInUp, PopIn, useCountUp } from '@/components/motion';
 import { QuestionPicture } from '@/components/QuestionPicture';
+import { ReportQuestion } from '@/components/ReportQuestion';
 import { CoinChip } from '@/components/status';
 import { Badge, Button, Card, HeroCard, Icon, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { useBoard } from '@/hooks/useBoard';
@@ -217,6 +218,7 @@ export default function DailyResult() {
               <Txt variant="small" tone="muted">
                 {L(q.fact)}
               </Txt>
+              <ReportQuestion questionId={q.id} />
             </Card>
           </FadeInUp>
         );
