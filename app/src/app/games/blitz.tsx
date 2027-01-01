@@ -47,8 +47,11 @@ interface Outcome {
   grid: string;
 }
 
-/** What a reload needs to carry on the daily run. */
+/** What a reload needs to carry on the run. */
 interface Round {
+  /** Together these deal the same statements again. */
+  seedKey: string;
+  closed: string[];
   phase: Phase;
   st: BlitzState;
   index: number;
@@ -68,9 +71,10 @@ export default function Blitz() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const daily = params.mode !== 'practice';
   const [day] = useState(todayKey);
-  const [seedKey] = useState(() => (daily ? `blitz:${day}` : `blitz-practice:${Date.now()}`));
+  const [saved, save, discard] = useSavedRound<Round>('blitz', day, daily);
+  const [seedKey] = useState(() => saved?.seedKey ?? (daily ? `blitz:${day}` : `blitz-practice:${Date.now()}`));
   // Fixed when the run opens, so a category hidden meanwhile never changes the questions.
-  const [closed] = useState(closedNow);
+  const [closed] = useState(() => saved?.closed ?? closedNow());
   const run = useMemo(() => blitzRun(seedKey, daily ? DAILY_RUN_SIZE : PRACTICE_RUN_SIZE, closed), [seedKey, daily, closed]);
 
   const actions = useGameActions('blitz', day);
@@ -79,8 +83,6 @@ export default function Blitz() {
   const adsLeft = useAdsLeft();
   const ad = useRewardedAd();
   const open = useOpenGame();
-
-  const [saved, save] = useSavedRound<Round>('blitz', day, daily);
 
   const [localPhase, setPhase] = useState<Phase>(() => saved?.phase ?? (stored ? 'done' : 'ready'));
   // A result that arrives after opening (from another phone, say) ends the run too.
@@ -99,10 +101,11 @@ export default function Blitz() {
   const deadline = useRef(saved?.deadline ?? 0);
 
   useEffect(() => {
-    if (localPhase === 'ready') return;
+    // Practice is kept from the start: the life is staked and the run dealt.
+    if (daily && localPhase === 'ready') return;
     const left = Math.max(0, deadline.current - Date.now());
-    save({ phase: localPhase, st, index, missed, adUsed, deadline: deadline.current, left, outcome, result: outcome ?? undefined });
-  }, [save, localPhase, st, index, missed, adUsed, outcome, bought]);
+    save({ seedKey, closed, phase: localPhase, st, index, missed, adUsed, deadline: deadline.current, left, outcome, result: outcome ?? undefined });
+  }, [daily, save, seedKey, closed, localPhase, st, index, missed, adUsed, outcome, bought]);
 
   /** A throw asked for by a tap or an arrow key; the card flies off the same way as a swipe. */
   const [flick, setFlick] = useState<{ pick: boolean; id: string } | null>(null);
@@ -204,6 +207,7 @@ export default function Blitz() {
 
   const guard = useQuitGuard(phase === 'play' || phase === 'over', () => {
     if (daily) finish(st);
+    else discard();
   });
 
   const statement = run[Math.min(index, run.length - 1)];

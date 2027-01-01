@@ -48,8 +48,9 @@ interface Outcome {
   grid: string;
 }
 
-/** What a reload needs to carry on the daily round. */
+/** What a reload needs to carry on the round. */
 interface Round {
+  puzzleId: string;
   order: string[];
   solved: number[];
   guesses: string[][];
@@ -67,9 +68,11 @@ export default function Groups() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const daily = params.mode !== 'practice';
   const [day] = useState(todayKey);
+  const [saved, save, discard] = useSavedRound<Round>('groups', day, daily);
   const [puzzle] = useState<GroupPuzzle<Localized>>(() => {
     const today = dailyItem(GROUP_PUZZLES, 'groups', day);
-    return daily ? today : practiceItem(GROUP_PUZZLES, Math.random, today);
+    if (daily) return today;
+    return GROUP_PUZZLES.find((p) => p.id === saved?.puzzleId) ?? practiceItem(GROUP_PUZZLES, Math.random, today);
   });
   const levelOf = (g: number) => puzzle.groups[g].level;
 
@@ -81,7 +84,6 @@ export default function Groups() {
   const open = useOpenGame();
 
   const allTiles = useMemo(() => puzzle.groups.flatMap((g, gi) => g.tiles.map((_, ti) => tileId(gi, ti))), [puzzle]);
-  const [saved, save] = useSavedRound<Round>('groups', day, daily);
   const [order, setOrder] = useState(() => saved?.order ?? shuffle(allTiles, daily ? seeded(`groups:${day}`) : Math.random));
   const [solved, setSolved] = useState<number[]>(saved?.solved ?? []);
   const [selected, setSelected] = useState<string[]>([]);
@@ -96,9 +98,10 @@ export default function Groups() {
   const status = stored ? 'done' : localStatus;
 
   useEffect(() => {
-    if (guesses.length === 0 && hinted.length === 0) return;
-    save({ order, solved, guesses, mistakes, extra, hinted, status: localStatus, outcome, result: outcome ?? undefined });
-  }, [save, order, solved, guesses, mistakes, extra, hinted, localStatus, outcome]);
+    // Practice is kept from the start: the life is staked and the puzzle picked.
+    if (daily && guesses.length === 0 && hinted.length === 0) return;
+    save({ puzzleId: puzzle.id, order, solved, guesses, mistakes, extra, hinted, status: localStatus, outcome, result: outcome ?? undefined });
+  }, [daily, save, puzzle, order, solved, guesses, mistakes, extra, hinted, localStatus, outcome]);
 
   useEffect(() => {
     if (!toast) return;
@@ -176,6 +179,7 @@ export default function Groups() {
 
   const guard = useQuitGuard(guesses.length > 0 && status !== 'done', () => {
     if (daily) finish(false, mistakes, guesses);
+    else discard();
   });
 
   const color = modeColors.groups;

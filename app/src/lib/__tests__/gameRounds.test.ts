@@ -22,4 +22,12 @@ describe('saved daily mini-game rounds', () => {
     useGame.getState().resetAll();
     expect(useGame.getState().gameRounds).toEqual({});
   });
+
+  it('drops one round and keeps the others', () => {
+    const { saveRound, clearRound } = useGame.getState();
+    saveRound('demo:practice:player', '2027-01-01', {});
+    saveRound('demo:player', '2027-01-01', {});
+    clearRound('demo:practice:player');
+    expect(Object.keys(useGame.getState().gameRounds)).toEqual(['demo:player']);
+  });
 });
