@@ -1,5 +1,6 @@
 import type { Api } from './contracts';
 import { API_URL } from './http';
+import { RELEASE } from '@/lib/release';
 import { localDuels } from './local/duels';
 import { localFriends } from './local/friends';
 import { localLeagues } from './local/leagues';
@@ -16,17 +17,20 @@ export * from './contracts';
 /** A server address was set at build time, so Live is possible. */
 export const serverConfigured = API_URL !== undefined;
 
+/** A release build is always Live, whatever this phone had stored. */
+export const liveOnly = serverConfigured && RELEASE;
+
 const local: Api = { referrals: localReferrals, friends: localFriends, leagues: localLeagues, duels: localDuels, rooms: localRooms };
 const http: Api = { referrals: httpReferrals, friends: httpFriends, leagues: httpLeagues, duels: httpDuels, rooms: httpRooms };
 
 /** The player chose Live and a server is configured. Says nothing about being signed in. */
 export function wantsLive(): boolean {
-  return serverConfigured && useGame.getState().dataSource === 'live';
+  return serverConfigured && (liveOnly || useGame.getState().dataSource === 'live');
 }
 
 /** `wantsLive` for components. */
 export function useWantsLive(): boolean {
-  return useGame((s) => serverConfigured && s.dataSource === 'live');
+  return useGame((s) => serverConfigured && (liveOnly || s.dataSource === 'live'));
 }
 
 /**

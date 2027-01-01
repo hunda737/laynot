@@ -4,6 +4,7 @@ import { dayKey } from '@/lib/clock';
 import { AD_DAILY_CAP } from '@/lib/economy';
 import { settleLives, type LivesView } from '@/lib/lives';
 import { useIsLive } from '@/services/api';
+import { RELEASE } from '@/lib/release';
 import { claimAdLife, claimSponsoredRefill } from '@/services/api/core';
 import { ApiError } from '@/services/api/contracts';
 import { refillMsOf, useGame } from '@/store/useGameStore';
@@ -61,6 +62,8 @@ export function useAdsLeft(): number {
   const ads = useGame((s) => s.ads);
   const serverLeft = useWallet((s) => s.adsLeft);
   const today = dayKey(useNow(15_000));
+  // A release build offers no reward ads until there is a real ad network to confirm them.
+  if (RELEASE) return 0;
   return live ? serverLeft : AD_DAILY_CAP - (ads.day === today ? ads.count : 0);
 }
 

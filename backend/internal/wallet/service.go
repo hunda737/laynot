@@ -17,6 +17,19 @@ type Service struct {
 	tz    *time.Location
 	now   func() time.Time
 	every time.Duration
+	// Set from the AD_REWARDS setting before the server starts.
+	adsOff bool
+}
+
+// DisableAdRewards refuses every reward that depends on a watched ad.
+func (s *Service) DisableAdRewards() { s.adsOff = true }
+
+// AdsAllowed is the refusal for an ad reward while they are off, else nil.
+func (s *Service) AdsAllowed() error {
+	if s.adsOff {
+		return httpx.NewError(http.StatusForbidden, "ad_rewards_off", "reward ads are not available yet")
+	}
+	return nil
 }
 
 func NewService(pool *pgxpool.Pool, tz *time.Location) *Service {
@@ -55,6 +68,9 @@ func (s *Service) Get(ctx context.Context, userID int64) (*View, error) {
 func (s *Service) AdReward(ctx context.Context, userID int64, requestID string) (*View, error) {
 	if requestID == "" || len(requestID) > 64 {
 		return nil, httpx.BadRequest("request_id_invalid", "requestId is required (up to 64 characters)")
+	}
+	if err := s.AdsAllowed(); err != nil {
+		return nil, err
 	}
 	var v View
 	err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {

@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Txt } from '@/components/ui';
 import { useT } from '@/i18n';
+import { liveOnly } from '@/services/api';
 import { useGame } from '@/store/useGameStore';
 import { useSession } from '@/store/useSessionStore';
 import { space } from '@/theme/tokens';
@@ -23,7 +24,7 @@ export function LiveRetry() {
       </Txt>
       <View style={styles.buttons}>
         <Button label={t('live.retry')} onPress={() => void start()} />
-        <Button label={t('live.useDemo')} kind="secondary" onPress={() => setDataSource('demo')} />
+        {!liveOnly && <Button label={t('live.useDemo')} kind="secondary" onPress={() => setDataSource('demo')} />}
       </View>
     </View>
   );

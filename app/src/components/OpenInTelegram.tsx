@@ -5,6 +5,7 @@ import { FadeInUp } from '@/components/motion';
 import { Button, Screen, TopBar, Txt } from '@/components/ui';
 import { useT } from '@/i18n';
 import type { StartTarget } from '@/lib/startParam';
+import { liveOnly } from '@/services/api';
 import { botLink, inviteLink, isTelegram, openTelegram } from '@/services/telegram';
 import { useGame } from '@/store/useGameStore';
 import { space } from '@/theme/tokens';
@@ -47,14 +48,16 @@ export function OpenInTelegram({ invite = null }: { invite?: StartTarget | null 
             {t('openTg.code', { code: invite.code })}
           </Txt>
         )}
-        <Button
-          label={t('live.useDemo')}
-          kind="secondary"
-          onPress={() => {
-            setDataSource('demo');
-            close();
-          }}
-        />
+        {!liveOnly && (
+          <Button
+            label={t('live.useDemo')}
+            kind="secondary"
+            onPress={() => {
+              setDataSource('demo');
+              close();
+            }}
+          />
+        )}
       </FadeInUp>
     </Screen>
   );

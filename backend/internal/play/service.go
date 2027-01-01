@@ -893,6 +893,9 @@ func (s *Service) Double(ctx context.Context, userID, roundID int64, requestID s
 			return httpx.Conflict("nothing_to_double", "this round earned no coins")
 		}
 		if !r.Doubled {
+			if err := s.wallet.AdsAllowed(); err != nil {
+				return err
+			}
 			if w.AdsUsed >= wallet.AdDailyCap {
 				return httpx.NewError(http.StatusTooManyRequests, "ad_cap", "no more rewarded ads today")
 			}

@@ -64,6 +64,10 @@ It goes to active editors and admins with a Telegram account, and to `ADMIN_TELE
 
 `STAFF_ALERTS=console` (the default in dev) writes them to the log, and `telegram` (the default in prod) sends them. `laynot daily-check` prints the state at any time, and `laynot daily-check --send` also sends it to the staff now.
 
+### Reward ads
+
+The app only reports that an ad was watched, so production refuses the reward: `AD_REWARDS=off` (the default when `ENV=prod`; `on` in dev) makes `POST /v1/wallet/ad-reward` and `POST /v1/rounds/{id}/double` answer `403 ad_rewards_off`. The release app build offers no reward ads either (`EXPO_PUBLIC_RELEASE=1`, set by `deploy/build.sh`).
+
 For a new server, see the [launch checklist](../docs/launch-checklist.md).
 
 ### Refreshing the question seed from the app

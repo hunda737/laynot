@@ -14,7 +14,7 @@ import {
 import { DESIGN_ORDER, DESIGNS } from "@/designs";
 import { useT, type Language } from "@/i18n";
 import { isTelegram } from "@/services/telegram";
-import { serverConfigured, useWantsLive } from "@/services/api";
+import { liveOnly, serverConfigured, useWantsLive } from "@/services/api";
 import {
   useGame,
   type DataSource,
@@ -102,18 +102,23 @@ export default function Settings() {
 
       <FadeInUp index={3}>
         <Card>
-          <Txt variant="bodyStrong">{t("settings.dataSource")}</Txt>
-          <Segmented<DataSource>
-            value={live ? "live" : "demo"}
-            onChange={setDataSource}
-            options={[
-              { value: "demo", label: t("settings.dataDemo") },
-              { value: "live", label: t("settings.dataLive") },
-            ]}
-          />
-          <Txt variant="small" tone="muted">
-            {dataHint}
-          </Txt>
+          <Txt variant="bodyStrong">{t(liveOnly ? "settings.account" : "settings.dataSource")}</Txt>
+          {/* A release build has no Demo: only the account's state is shown. */}
+          {!liveOnly && (
+            <>
+              <Segmented<DataSource>
+                value={live ? "live" : "demo"}
+                onChange={setDataSource}
+                options={[
+                  { value: "demo", label: t("settings.dataDemo") },
+                  { value: "live", label: t("settings.dataLive") },
+                ]}
+              />
+              <Txt variant="small" tone="muted">
+                {dataHint}
+              </Txt>
+            </>
+          )}
           {live && (
             <View style={styles.status}>
               <Txt

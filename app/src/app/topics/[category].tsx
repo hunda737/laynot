@@ -11,6 +11,7 @@ import { useRewardedAd } from '@/components/RewardedAd';
 import { CoinChip, Hearts } from '@/components/status';
 import { Button, HeroCard, Screen, TopBar, Txt } from '@/components/ui';
 import { SponsorStrip } from '@/components/SponsorStrip';
+import { RELEASE } from '@/lib/release';
 import { SPONSOR_BY_ID, sponsoredCategory } from '@/data/sponsors';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useQuestionTimer } from '@/hooks/useQuestionTimer';
@@ -180,7 +181,7 @@ function TopicRound({ category, onAgain }: { category: string; onAgain: () => vo
               <Txt tone="success" center variant="bodyStrong">
                 {t('topics.doubled')}
               </Txt>
-            ) : (
+            ) : RELEASE ? null : (
               <Button
                 label={adsLeft > 0 ? t('topics.double', { n: done.coins }) : t('ad.capReached')}
                 kind="sponsor"

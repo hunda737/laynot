@@ -23,12 +23,12 @@ const T = {
     en:
       'Welcome to Laynot! 🎯\n' +
       'To start playing, share your phone number: tap <b>📱 Share my phone number</b> below.\n\n' +
-      'It keeps one account per player and lets us reach you if you win a prize. Other players never see it.\n\n' +
+      'It keeps one account per player. Other players never see it.\n\n' +
       "Don't see the button? Send /start.",
     am:
       'ወደ ላይኖት እንኳን በደህና መጡ! 🎯\n' +
       'ለመጫወት መጀመሪያ ስልክ ቁጥርዎን ያጋሩ፦ ከታች ያለውን <b>📱 ስልክ ቁጥሬን አጋራ</b> ይጫኑ።\n\n' +
-      'ለአንድ ተጫዋች አንድ መለያ እንዲኖር እና ሽልማት ካሸነፉ እንድናገኝዎት ይረዳናል። ሌሎች ተጫዋቾች አያዩትም።\n\n' +
+      'ለአንድ ተጫዋች አንድ መለያ እንዲኖር ይረዳናል። ሌሎች ተጫዋቾች አያዩትም።\n\n' +
       'ቁልፉ አይታይዎትም? /start ይላኩ።',
   },
 

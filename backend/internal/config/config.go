@@ -31,6 +31,9 @@ type Config struct {
 	RateLimit   float64 // requests per second per IP (burst is twice this)
 	DailyTZ     *time.Location
 
+	// Reward ads are refused. The server can't yet confirm an ad was watched, so production leaves them off.
+	AdRewardsOff bool
+
 	// How one-time sign-in codes travel: LoginCodesConsole or LoginCodesTelegram. There is no SMS.
 	LoginCodes string
 	// How reminders to editors and admins travel: StaffAlertsConsole or StaffAlertsTelegram.
@@ -96,6 +99,16 @@ func Load() (*Config, error) {
 	defaultCodes, defaultAlerts := LoginCodesConsole, StaffAlertsConsole
 	if c.IsProd() {
 		defaultCodes, defaultAlerts = LoginCodesTelegram, StaffAlertsTelegram
+	}
+	defaultAds := "on"
+	if c.IsProd() {
+		defaultAds = "off"
+	}
+	switch v := get("AD_REWARDS", defaultAds); v {
+	case "on", "off":
+		c.AdRewardsOff = v == "off"
+	default:
+		errs = append(errs, errors.New("AD_REWARDS must be on or off"))
 	}
 	c.LoginCodes = get("LOGIN_CODES", defaultCodes)
 	c.StaffAlerts = get("STAFF_ALERTS", defaultAlerts)
