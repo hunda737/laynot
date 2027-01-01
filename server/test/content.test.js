@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildQuizPoll, randomQuizPoll, runChannelJobs, sendQuiz, weeklyBoard } from '../src/content.js';
+import { buildQuizPoll, createContent, randomQuizPoll, runChannelJobs, sendQuiz, weeklyBoard } from '../src/content.js';
 import { createBackend } from '../src/backend.js';
 import { QUESTIONS, seeded } from '../src/shared.js';
 import { makeBot, person } from './helpers.js';
@@ -186,4 +186,18 @@ test('a flag that cannot be sent is not asked about, and a picture we do not hav
   await assert.rejects(sendQuiz(sender, 5, buildQuizPoll(flag(), 'en')));
   assert.deepEqual(calls, ['sendPhoto']);
   assert.equal(buildQuizPoll({ ...flag(), picture: '0'.repeat(32) }, 'en'), null);
+});
+
+test('/top shows the app’s own board when there is a Go API, and says so when it can’t be read', async () => {
+  const cfg = { defaultTz: 180 };
+  const db = { scoresForDays: () => [] };
+  const now = Date.UTC(2026, 10, 17, 12);
+  const board = (top) => createContent({ db, cfg, backend: { weeklyBoard: async () => top } });
+
+  assert.match(await board([{ name: 'Abel', score: 900, daysPlayed: 2 }]).topText('en', now), /Abel · 900/);
+  assert.match(await board(null).topText('en', now), /can’t be read/);
+  // The winners post needs the minimum number of days, and waits when the API is down.
+  assert.equal(await board([{ name: 'Abel', score: 900, daysPlayed: 2 }]).winnersPost(now), null);
+  assert.match(await board([{ name: 'Sara', score: 500, daysPlayed: 3 }]).winnersPost(now), /Sara · 500/);
+  await assert.rejects(board(null).winnersPost(now));
 });

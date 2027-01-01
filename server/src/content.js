@@ -91,23 +91,37 @@ export function weeklyBoard(rows, days, { minDays = 1, limit = 10 } = {}) {
 const MEDALS = ['🥇', '🥈', '🥉'];
 const rank = (i) => MEDALS[i] ?? `${i + 1}.`;
 
-export function createContent({ db, cfg }) {
+export function createContent({ db, cfg, backend }) {
+  /**
+   * The week's board: the app's own from the Go API, or without one the scores the app reported to the bot.
+   * Null when the API is set up but not answering.
+   */
+  async function board(days, { minDays = 1, limit = 10 } = {}) {
+    const remote = await backend?.weeklyBoard(days[0]);
+    if (remote === null) return null;
+    if (remote) return remote.filter((e) => e.daysPlayed >= minDays).slice(0, limit);
+    return weeklyBoard(db.scoresForDays(days), days, { minDays, limit });
+  }
+
   /** Text for /top: this week's real players. */
-  function topText(lang, now) {
+  async function topText(lang, now) {
     const today = localParts(now, cfg.defaultTz).day;
-    const board = weeklyBoard(db.scoresForDays(weekDays(today)), weekDays(today));
-    if (board.length === 0) return t(lang, 'topEmpty');
-    const lines = board.map((e, i) => `${rank(i)} ${esc(e.name)} · ${e.score}`);
+    const top = await board(weekDays(today));
+    if (!top) return t(lang, 'topUnavailable');
+    if (top.length === 0) return t(lang, 'topEmpty');
+    const lines = top.map((e, i) => `${rank(i)} ${esc(e.name)} · ${e.score}`);
     return `${t(lang, 'topHeader')}\n\n${lines.join('\n')}\n\n${t(lang, 'topFooter')}`;
   }
 
   /** Last week's winners as a channel post, or null when nobody played enough days. */
-  function winnersPost(now) {
+  async function winnersPost(now) {
     const today = localParts(now, cfg.defaultTz).day;
     const lastWeek = weekDays(addDays(weekDays(today)[0], -7));
-    const board = weeklyBoard(db.scoresForDays(lastWeek), lastWeek, { minDays: MIN_DAYS_FOR_PRIZE, limit: 3 });
-    if (board.length === 0) return null;
-    const lines = board.map((e, i) => `${rank(i)} ${esc(e.name)} · ${e.score}`).join('\n');
+    const top = await board(lastWeek, { minDays: MIN_DAYS_FOR_PRIZE, limit: 3 });
+    // Thrown, so the channel job tries again in a minute instead of skipping the week.
+    if (!top) throw new Error('the Go API did not give the weekly board');
+    if (top.length === 0) return null;
+    const lines = top.map((e, i) => `${rank(i)} ${esc(e.name)} · ${e.score}`).join('\n');
     return `${both('channelWinners')}\n\n${lines}`;
   }
 
@@ -136,8 +150,8 @@ export async function runChannelJobs({ cfg, db, sender, notifier, content, now }
   }
 
   if (local.dow === 1 && local.hour >= 9 && local.hour < 12 && db.meta('channel_winners') !== local.day) {
+    const text = await content.winnersPost(now);
     db.setMeta('channel_winners', local.day);
-    const text = content.winnersPost(now);
     if (text) await sender.send('sendMessage', { chat_id: cfg.channelId, text, parse_mode: 'HTML', reply_markup: notifier.linkMarkup() });
   }
 }

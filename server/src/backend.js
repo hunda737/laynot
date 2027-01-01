@@ -136,5 +136,46 @@ export function createBackend({ url, secret, fetchImpl = fetch, sleep = defaultS
     }
   }
 
-  return { dailyShown, shareContact, withPhone, nextBroadcast, broadcastImage, reportBroadcast, pooledQuestions };
+  /** One question to the API for the bot's own use. Null when it can't answer. Never throws. */
+  async function ask(what, path, body) {
+    try {
+      const res = await fetchImpl(`${url}/v1/internal/${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { Authorization: `Bearer ${secret}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.ok) return await res.json();
+      console.error(`Could not ask the Go API ${what}: HTTP ${res.status}`);
+      await res.body?.cancel();
+    } catch (e) {
+      console.error(`Could not ask the Go API ${what}: ${e?.name === 'TimeoutError' ? 'timed out' : (e?.cause?.code ?? 'network error')}`);
+    }
+    return null;
+  }
+
+  /**
+   * Each player's streak and last day played, as the app has them. A Map by Telegram id, without those who
+   * never played. Undefined when no Go API is set up, so the bot's own records are the ones to use; null
+   * when it can't be reached. Never throws.
+   */
+  async function playStats(telegramIds) {
+    if (!url || !secret) return undefined;
+    const stats = new Map();
+    for (let i = 0; i < telegramIds.length; i += 500) {
+      const res = await ask('about streaks', 'telegram/streaks', { telegramIds: telegramIds.slice(i, i + 500) });
+      if (!Array.isArray(res?.players)) return null;
+      for (const p of res.players) stats.set(p.telegramId, p);
+    }
+    return stats;
+  }
+
+  /** The app's weekly board for the week of `day`, best first. Undefined and null as in `playStats`. */
+  async function weeklyBoard(day) {
+    if (!url || !secret) return undefined;
+    const res = await ask('for the weekly board', `weekly/leaderboard?week=${day}`);
+    return Array.isArray(res?.top) ? res.top : null;
+  }
+
+  return { dailyShown, playStats, weeklyBoard, shareContact, withPhone, nextBroadcast, broadcastImage, reportBroadcast, pooledQuestions };
 }

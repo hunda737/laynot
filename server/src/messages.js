@@ -110,6 +110,7 @@ const T = {
   quizNext: { en: 'Want 10 more? Tap Play.', am: 'ተጨማሪ 10 ይፈልጋሉ? «ተጫወት» ይጫኑ።' },
   topHeader: { en: "🏆 <b>This week's top players</b>", am: '🏆 <b>የዚህ ሳምንት ምርጥ ተጫዋቾች</b>' },
   topEmpty: { en: 'No scores yet this week. Be the first: tap Play.', am: 'በዚህ ሳምንት ገና ውጤት የለም። የመጀመሪያው ይሁኑ፦ «ተጫወት» ይጫኑ።' },
+  topUnavailable: { en: 'The leaderboard can’t be read right now. Try again in a minute.', am: 'የደረጃ ሰንጠረዡን አሁን ማንበብ አልተቻለም። ከደቂቃ በኋላ ይሞክሩ።' },
   topFooter: { en: 'Best 5 of 7 days counts.', am: 'ከ7 ቀናት ውስጥ ምርጥ 5ቱ ይቆጠራል።' },
 
   // A shared phone number

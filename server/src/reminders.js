@@ -5,6 +5,22 @@ import { localParts } from './time.js';
 /** A reminder goes out in the hour a player chose and the two after it; later than that, today is skipped. */
 export const REMIND_WINDOW_HOURS = 3;
 
+/** Could this player be reminded right now, whatever they have played? */
+function isRemindTime(user, now) {
+  if (!user.started || user.status !== 'active' || !user.remind_on) return false;
+  const local = localParts(now, user.tz_offset);
+  if (user.last_reminder_day === local.day) return false;
+  return local.hour >= user.remind_hour && local.hour < user.remind_hour + REMIND_WINDOW_HOURS;
+}
+
+/** The bot's record of a player, with what the Go API says they have played. */
+function withStats(user, stats) {
+  const last = stats?.lastDay ?? null;
+  // Playing again starts the comeback messages over.
+  const returned = last && user.last_reminder_day && last >= user.last_reminder_day;
+  return { ...user, last_played_day: last, streak: stats?.current ?? 0, nudges: returned ? 0 : user.nudges };
+}
+
 /**
  * Which reminder, if any, this player should get right now:
  *   streak     played yesterday and has a streak of 2 or more: "ends at midnight"
@@ -14,11 +30,9 @@ export const REMIND_WINDOW_HOURS = 3;
  * At most one reminder a day, and none to someone who already played today.
  */
 export function reminderKind(user, now) {
-  if (!user.started || user.status !== 'active' || !user.remind_on) return null;
+  if (!isRemindTime(user, now)) return null;
   const local = localParts(now, user.tz_offset);
-  if (user.last_reminder_day === local.day) return null;
   if (user.last_played_day === local.day) return null;
-  if (local.hour < user.remind_hour || local.hour >= user.remind_hour + REMIND_WINDOW_HOURS) return null;
 
   const since = user.last_played_day ?? localParts(user.joined_at, user.tz_offset).day;
   const gap = daysBetween(since, local.day);
@@ -42,9 +56,15 @@ export function dueReminders(users, now) {
 }
 
 /** Send every reminder that is due. Returns how many were sent. */
-export async function runReminders({ db, notifier, now, dailyShown = async () => true }) {
+export async function runReminders({ db, notifier, now, dailyShown = async () => true, playStats = async () => undefined }) {
   let sent = 0;
-  const due = dueReminders(db.reminderCandidates(), now);
+  let users = db.reminderCandidates().filter((u) => isRemindTime(u, now));
+  if (users.length === 0) return 0;
+  const stats = await playStats(users.map((u) => u.id));
+  // The API is set up but not answering: wait for it rather than tell a player something wrong.
+  if (stats === null) return 0;
+  if (stats) users = users.map((u) => withStats(u, stats.get(u.id)));
+  const due = dueReminders(users, now);
   // Every reminder is about the Daily Challenge, so there are none while an admin has it hidden.
   if (due.length === 0 || !(await dailyShown())) return 0;
   for (const { user, kind } of due) {
@@ -58,8 +78,8 @@ export async function runReminders({ db, notifier, now, dailyShown = async () =>
 }
 
 /** Check once a minute. Returns a function that stops it. */
-export function startReminders({ db, notifier, dailyShown, now = Date.now, intervalMs = 60_000 }) {
-  const tick = () => runReminders({ db, notifier, dailyShown, now: now() }).catch((e) => console.error('Reminders failed:', e.message));
+export function startReminders({ db, notifier, dailyShown, playStats, now = Date.now, intervalMs = 60_000 }) {
+  const tick = () => runReminders({ db, notifier, dailyShown, playStats, now: now() }).catch((e) => console.error('Reminders failed:', e.message));
   const timer = setInterval(tick, intervalMs);
   void tick();
   return () => clearInterval(timer);
