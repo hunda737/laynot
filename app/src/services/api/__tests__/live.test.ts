@@ -86,6 +86,34 @@ describe('request: expired access token', () => {
   });
 });
 
+describe('deleting the account', () => {
+  function loadAuth() {
+    load(BASE);
+    let mods!: { auth: typeof import('../auth'); http: typeof import('../http') };
+    jest.isolateModules(() => {
+      mods = { auth: require('../auth'), http: require('../http') };
+    });
+    mods.http.setAccessToken('tok');
+    return mods;
+  }
+
+  it('asks the server, then drops the token', async () => {
+    const { auth, http } = loadAuth();
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, status: 204, text: async () => '' } as Response);
+    await auth.deleteAccount();
+    expect(new URL(fetchMock.mock.calls[0][0] as string).pathname).toBe('/v1/me');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('DELETE');
+    expect(http.getAccessToken()).toBeNull();
+  });
+
+  it('stays signed in when the server does not delete it', async () => {
+    const { auth, http } = loadAuth();
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(json(500, { error: { code: 'error', message: '' } }));
+    await expect(auth.deleteAccount()).rejects.toMatchObject({ status: 500 });
+    expect(http.getAccessToken()).toBe('tok');
+  });
+});
+
 describe('reporting a question', () => {
   it('posts the reason and note for that question', async () => {
     load(BASE);

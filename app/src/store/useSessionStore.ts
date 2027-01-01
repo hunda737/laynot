@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { fetchMe, restoreSession, signOutRemote } from '@/services/api/auth';
+import { deleteAccount, fetchMe, restoreSession, signOutRemote } from '@/services/api/auth';
 import { ApiError, type Me } from '@/services/api/contracts';
 import { API_URL, setAccessToken, setRefresher } from '@/services/api/http';
 
@@ -19,6 +19,8 @@ interface SessionState {
   /** Try to sign in without asking: saved refresh token, then Telegram. */
   start: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Delete the account on the server, then sign out. Throws, still signed in, if the server did not. */
+  deleteAccount: () => Promise<void>;
   /** Back to idle (leaving Live mode). Keeps the saved refresh token for next time. */
   pause: () => void;
 }
@@ -50,6 +52,11 @@ export const useSession = create<SessionState>()((set) => ({
 
   signOut: async () => {
     await signOutRemote();
+    set({ status: 'signedOut', user: null });
+  },
+
+  deleteAccount: async () => {
+    await deleteAccount();
     set({ status: 'signedOut', user: null });
   },
 

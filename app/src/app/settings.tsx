@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
+import { DeleteAccount } from "@/components/DeleteAccount";
 import { FadeInUp } from "@/components/motion";
 import {
   Button,
@@ -149,6 +150,8 @@ export default function Settings() {
           )}
         </Card>
       </FadeInUp>
+
+      {live && <DeleteAccount />}
 
       {!live && (
         <FadeInUp index={4}>

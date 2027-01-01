@@ -50,6 +50,13 @@ export async function signOutRemote(): Promise<void> {
   if (refreshToken) await request('POST', '/v1/auth/logout', { body: { refreshToken }, anonymous: true }).catch(() => {});
 }
 
+/** Close the account for good. Nothing is forgotten on this phone unless the server did it. */
+export async function deleteAccount(): Promise<void> {
+  await request('DELETE', '/v1/me');
+  setAccessToken(null);
+  await saved.clear();
+}
+
 export const fetchMe = (): Promise<Me> => request<Me>('GET', '/v1/me');
 
 export const updateMe = (patch: { displayName?: string; lang?: 'en' | 'am'; adult?: boolean }): Promise<Me> =>

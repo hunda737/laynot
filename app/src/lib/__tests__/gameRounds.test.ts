@@ -1,6 +1,7 @@
-jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+/* eslint-disable @typescript-eslint/no-require-imports -- mock factories can't use imports */
 
 import { useGame } from '@/store/useGameStore';
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 describe('saved daily mini-game rounds', () => {
   beforeEach(() => useGame.getState().resetAll());
