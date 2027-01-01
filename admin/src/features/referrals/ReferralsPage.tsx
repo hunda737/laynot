@@ -93,7 +93,7 @@ export function ReferralsPage() {
       key: 'status',
       header: 'Status',
       cell: (r) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:flex-wrap">
           <Badge tone={REFERRAL_STATUS[r.status].tone}>{REFERRAL_STATUS[r.status].label}</Badge>
           {r.flagged && (
             <Badge tone="red" title={r.flagReason ?? undefined}>
@@ -112,7 +112,7 @@ export function ReferralsPage() {
       key: 'actions',
       header: '',
       cell: (r) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 max-md:flex-wrap max-md:justify-start">
           <Button
             size="sm"
             disabled={flag.isPending}

@@ -108,7 +108,7 @@ export function LiveRoomPage() {
       key: 'player',
       header: 'Player',
       cell: (p) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 max-md:flex-wrap">
           {personLabel(p.name, p.userId)}
           {p.host && <Badge tone="indigo">Host</Badge>}
           {!p.connected && <Badge tone="amber">Disconnected</Badge>}
@@ -122,6 +122,7 @@ export function LiveRoomPage() {
           {
             key: 'actions',
             header: 'Actions',
+            label: '',
             cell: (p: AdminRoomPlayer) =>
               p.host ? null : (
                 <Button size="sm" variant="danger" onClick={() => setKicking(p)}>

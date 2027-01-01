@@ -121,6 +121,8 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
     {
       key: 'select',
       className: 'w-8',
+      label: 'Select',
+      phoneHeader: 'Select all on this page',
       header: (
         <input
           type="checkbox"
@@ -206,7 +208,7 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
         ),
     },
     { key: 'updated', header: 'Updated', cell: (q) => <DateTime value={q.updatedAt} /> },
-    ...(review ? [{ key: 'actions', header: 'Actions', cell: (q: QuestionListItem) => <WorkflowActions question={q} compact only={['approve', 'reject']} /> }] : []),
+    ...(review ? [{ key: 'actions', header: 'Actions', label: '', cell: (q: QuestionListItem) => <WorkflowActions question={q} compact only={['approve', 'reject']} /> }] : []),
   ];
 
   const filtered = !!(filters.category || filters.difficulty || filters.daily || filters.q);
@@ -248,7 +250,7 @@ export function QuestionsPage({ mode = 'all' }: { mode?: 'all' | 'review' }) {
                 type="button"
                 aria-selected={active}
                 onClick={() => update({ status: t.value })}
-                className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
+                className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium max-lg:min-h-11 ${active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
               >
                 {t.label}
                 <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums text-slate-600">{count === undefined ? '…' : formatNumber(count)}</span>

@@ -95,7 +95,7 @@ export function LeagueDetailPage() {
       header: '',
       cell: (m) =>
         m.role === 'owner' ? null : (
-          <div className="flex justify-end">
+          <div className="flex justify-end max-md:justify-start">
             <Button size="sm" variant="danger" aria-label={`Remove ${personLabel(m.name, m.userId)}`} onClick={() => setRemoving(m)}>
               Remove
             </Button>

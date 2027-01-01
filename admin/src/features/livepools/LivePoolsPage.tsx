@@ -35,7 +35,7 @@ export function LivePoolsPage() {
       key: 'name',
       header: 'Pool',
       cell: (p) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 max-md:flex-wrap">
           <Link to={`/live-pools/${p.id}`} className="font-medium text-indigo-700 hover:underline">
             {p.name}
           </Link>

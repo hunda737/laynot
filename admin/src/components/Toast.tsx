@@ -48,11 +48,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-80 flex-col gap-2" aria-live="polite">
+      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-80 flex-col gap-2 max-md:bottom-auto max-md:left-4 max-md:top-16 max-md:w-auto" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} role={t.kind === 'error' ? 'alert' : 'status'} className={`pointer-events-auto flex items-start gap-2 rounded-md border px-3 py-2 text-sm shadow ${STYLE[t.kind]}`}>
-            <span className="flex-1">{t.message}</span>
-            <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="text-slate-500 hover:text-slate-800">
+          <div key={t.id} role={t.kind === 'error' ? 'alert' : 'status'} className={`pointer-events-auto flex items-start gap-2 rounded-md border px-3 py-2 text-sm shadow max-md:backdrop-blur-md ${STYLE[t.kind]}`}>
+            <span className="min-w-0 flex-1 max-lg:self-center">{t.message}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="text-slate-500 hover:text-slate-800 max-lg:-my-2 max-lg:-mr-3 max-lg:size-11 max-lg:shrink-0">
               ✕
             </button>
           </div>

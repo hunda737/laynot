@@ -6,6 +6,7 @@ import type { AdminDuelDetail, DuelAnswerRow } from '@/api/types';
 import { useCurrentUser } from '@/auth/AuthProvider';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { CARDS } from '@/components/cards';
 import { DateTime } from '@/components/DateTime';
 import { EmptyState, ErrorBanner, Notice, PageHeader, Skeleton } from '@/components/feedback';
 import { NoteDialog } from '@/components/NoteDialog';
@@ -100,36 +101,36 @@ export function DuelDetailPage() {
         </div>
       )}
 
-      <dl className="mb-5 grid grid-cols-3 gap-3">
+      <dl className="mb-5 grid grid-cols-3 gap-3 max-sm:grid-cols-1">
         <Tile label="Score" value={scoreLine(duel)} />
         <Tile label="Result" value={winner ?? '—'} />
         <Tile label="Finished" value={duel.finishedAt ? <DateTime value={duel.finishedAt} /> : '—'} />
       </dl>
 
-      <table className="min-w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm" aria-label="Answers">
-        <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <tr>
-            <th scope="col" className="px-3 py-2.5">
+      <table role="table" className={`min-w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm max-md:relative ${CARDS.table}`} aria-label="Answers">
+        <thead role="rowgroup" className="max-md:block bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr role="row">
+            <th role="columnheader" scope="col" className={`px-3 py-2.5 ${CARDS.th}`}>
               Question
             </th>
-            <th scope="col" className="px-3 py-2.5">
+            <th role="columnheader" scope="col" className={`px-3 py-2.5 ${CARDS.th}`}>
               {challenger}
             </th>
-            <th scope="col" className="px-3 py-2.5">
+            <th role="columnheader" scope="col" className={`px-3 py-2.5 ${CARDS.th}`}>
               {opponent}
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody role="rowgroup" className={`divide-y divide-slate-100 ${CARDS.body}`}>
           {questions.map((qid, i) => (
-            <tr key={`${qid}-${i}`}>
-              <td className="px-3 py-2 font-mono text-xs text-slate-600">
+            <tr key={`${qid}-${i}`} role="row" className={CARDS.row}>
+              <td role="cell" className="px-3 py-2 font-mono text-xs text-slate-600 max-md:block max-md:px-0 max-md:py-1">
                 {i + 1}. {qid}
               </td>
-              <td className="px-3 py-2">
+              <td role="cell" data-label={challenger} className={`px-3 py-2 ${CARDS.cell}`}>
                 <Answer row={challengerAnswers?.[i]} />
               </td>
-              <td className="px-3 py-2">
+              <td role="cell" data-label={opponent} className={`px-3 py-2 ${CARDS.cell}`}>
                 <Answer row={opponentAnswers?.[i]} />
               </td>
             </tr>
@@ -158,7 +159,7 @@ function Tile({ label, value }: { label: string; value: React.ReactNode }) {
 function Answer({ row }: { row: DuelAnswerRow | undefined }) {
   if (!row) return <span className="text-slate-400">Not played</span>;
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-2 max-md:flex-wrap">
       <Badge tone={row.mark === 'correct' ? 'green' : row.mark === 'wrong' ? 'red' : 'slate'}>{MARK_LABEL[row.mark]}</Badge>
       <span className="tabular-nums text-slate-700">{row.points}</span>
     </span>

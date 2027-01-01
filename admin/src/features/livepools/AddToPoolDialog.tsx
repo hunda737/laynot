@@ -94,7 +94,7 @@ export function AddToPoolDialog({ ids, poolId, onClose, onAdded }: Props) {
         {p && p.failed.length > 0 && (
           <div>
             <p className="font-medium">{count(p.failed.length)} can't be added</p>
-            <ul className="mt-1 max-h-40 overflow-y-auto">
+            <ul className="mt-1 max-h-40 overflow-y-auto max-md:max-h-none">
               {p.failed.map((f) => (
                 <li key={f.id}>
                   <span className="font-mono">{f.id}</span>: {f.message}

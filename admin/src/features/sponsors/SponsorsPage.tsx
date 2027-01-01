@@ -160,7 +160,7 @@ export function SponsorsPage() {
       key: 'actions',
       header: '',
       cell: (s) => (
-        <span className="flex justify-end gap-2">
+        <span className="flex justify-end gap-2 max-md:flex-wrap max-md:justify-start">
           <Button size="sm" aria-label={`Edit ${s.name}`} onClick={() => setDialog({ editing: s })}>
             Edit
           </Button>

@@ -141,7 +141,7 @@ export function LoginPage() {
             <p className="text-sm text-slate-600">
               If <span className="font-medium">{phone}</span> belongs to a staff account, the Laynot bot has sent a 6-digit code in
               Telegram.{' '}
-              <button type="button" className="text-indigo-600 underline" onClick={() => show('phone')}>
+              <button type="button" className="text-indigo-600 underline max-lg:min-h-11" onClick={() => show('phone')}>
                 Change
               </button>
             </p>
@@ -171,7 +171,7 @@ export function LoginPage() {
         )}
 
         <p className="mt-4 text-center text-sm">
-          <button type="button" className="text-indigo-600 underline" disabled={busy} onClick={() => show(step === 'password' ? 'phone' : 'password')}>
+          <button type="button" className="text-indigo-600 underline max-lg:min-h-11" disabled={busy} onClick={() => show(step === 'password' ? 'phone' : 'password')}>
             {step === 'password' ? 'Use a Telegram code instead' : 'Use a username and password'}
           </button>
         </p>

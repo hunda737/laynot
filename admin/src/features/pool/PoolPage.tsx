@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { getAttention, getPoolHealth } from '@/api/pool';
-import type { AttentionItem, AttentionReason, CategoryHealth, DailyHealth, HealthCell, HealthStatus, PoolHealth } from '@/api/types';
+import type { AttentionItem, AttentionReason, CategoryHealth, DailyHealth, Difficulty, HealthCell, HealthStatus, PoolHealth } from '@/api/types';
 import { Badge, DifficultyBadge } from '@/components/Badge';
 import type { Tone } from '@/components/Badge';
+import { CARDS } from '@/components/cards';
 import { EmptyState, ErrorBanner, Notice, PageHeader, Skeleton } from '@/components/feedback';
 
 const STATUS: Record<HealthStatus, { label: string; tone: Tone }> = {
@@ -22,6 +23,8 @@ const REASON: Record<AttentionReason, { label: string; tone: Tone }> = {
   expiring: { label: 'Expiring', tone: 'blue' },
 };
 
+const LEVEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+
 function days(n: number): string {
   if (n < 1) return 'under a day';
   return `${Math.round(n)} ${Math.round(n) === 1 ? 'day' : 'days'}`;
@@ -30,45 +33,47 @@ function days(n: number): string {
 function Cell({ cell }: { cell: HealthCell }) {
   const s = STATUS[cell.status];
   return (
-    <td className="px-3 py-2 align-top">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge tone={s.tone}>{s.label}</Badge>
-        <span className="text-sm text-slate-900">{cell.servable}</span>
+    <td role="cell" data-label={LEVEL[cell.level]} className={`px-3 py-2 align-top ${CARDS.cell}`}>
+      <div className={CARDS.value}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={s.tone}>{s.label}</Badge>
+          <span className="text-sm text-slate-900">{cell.servable}</span>
+        </div>
+        <p className="mt-0.5 text-xs text-slate-500">
+          {cell.runwayDays !== null
+            ? `${days(cell.runwayDays)} left for heavy players`
+            : cell.servable === 0
+              ? 'no questions'
+              : 'nobody has played it lately'}
+        </p>
       </div>
-      <p className="mt-0.5 text-xs text-slate-500">
-        {cell.runwayDays !== null
-          ? `${days(cell.runwayDays)} left for heavy players`
-          : cell.servable === 0
-            ? 'no questions'
-            : 'nobody has played it lately'}
-      </p>
     </td>
   );
 }
 
 function CategoryRows({ categories }: { categories: CategoryHealth[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
+    <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <table role="table" className={`w-full text-left text-sm ${CARDS.table}`}>
         <caption className="sr-only">Questions left by category and level</caption>
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th scope="col" className="px-3 py-2 font-medium">
+        <thead role="rowgroup" className="max-md:block max-md:border-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <tr role="row">
+            <th role="columnheader" scope="col" className={`px-3 py-2 font-medium ${CARDS.th}`}>
               Category
             </th>
             {(['easy', 'medium', 'hard'] as const).map((l) => (
-              <th key={l} scope="col" className="px-3 py-2 font-medium">
+              <th key={l} role="columnheader" scope="col" className={`px-3 py-2 font-medium ${CARDS.th}`}>
                 <DifficultyBadge difficulty={l} />
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody role="rowgroup" className={`divide-y divide-slate-100 ${CARDS.body}`}>
           {categories.map((c) => (
-            <tr key={c.id}>
-              <th scope="row" className="px-3 py-2 text-left align-top font-medium text-slate-900">
+            <tr key={c.id} role="row" className={CARDS.row}>
+              <th role="rowheader" scope="row" className="px-3 py-2 text-left align-top font-medium text-slate-900 max-md:block max-md:px-0 max-md:py-1">
                 {c.name.en}
-                <div className="mt-0.5 flex items-center gap-1.5 text-xs font-normal text-slate-500">
+                <div className="mt-0.5 flex items-center gap-1.5 text-xs font-normal max-md:flex-wrap text-slate-500">
                   {c.servable} questions
                   {c.hidden && <Badge title="An admin has hidden this category">Hidden</Badge>}
                   {!c.hidden && !c.playable && (
@@ -97,40 +102,46 @@ const DAILY_STATUS: Record<DailyHealth['status'], { label: string; tone: Tone; h
 
 function DailyReserve({ health }: { health: PoolHealth }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
+    <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <table role="table" className={`w-full text-left text-sm ${CARDS.table}`}>
         <caption className="sr-only">Questions reserved for the Daily Challenge, by level</caption>
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th scope="col" className="px-3 py-2 font-medium">
+        <thead role="rowgroup" className="max-md:block max-md:border-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <tr role="row">
+            <th role="columnheader" scope="col" className={`px-3 py-2 font-medium ${CARDS.th}`}>
               Level
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th role="columnheader" scope="col" className={`px-3 py-2 font-medium ${CARDS.th}`}>
               Reserved
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th role="columnheader" scope="col" className={`px-3 py-2 font-medium ${CARDS.th}`}>
               Used a day
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th role="columnheader" scope="col" className={`px-3 py-2 font-medium ${CARDS.th}`}>
               Lasts
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th role="columnheader" scope="col" className={`px-3 py-2 font-medium ${CARDS.th}`}>
               Status
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody role="rowgroup" className={`divide-y divide-slate-100 ${CARDS.body}`}>
           {health.daily.map((d) => {
             const s = DAILY_STATUS[d.status];
             return (
-              <tr key={d.level}>
-                <th scope="row" className="px-3 py-2 text-left">
+              <tr key={d.level} role="row" className={CARDS.row}>
+                <th role="rowheader" scope="row" className="px-3 py-2 text-left max-md:block max-md:px-0 max-md:py-1">
                   <DifficultyBadge difficulty={d.level} />
                 </th>
-                <td className="px-3 py-2">{d.reserve}</td>
-                <td className="px-3 py-2">{d.perDay}</td>
-                <td className="px-3 py-2">{days(d.days)}</td>
-                <td className="px-3 py-2">
+                <td role="cell" data-label="Reserved" className={`px-3 py-2 ${CARDS.cell}`}>
+                  {d.reserve}
+                </td>
+                <td role="cell" data-label="Used a day" className={`px-3 py-2 ${CARDS.cell}`}>
+                  {d.perDay}
+                </td>
+                <td role="cell" data-label="Lasts" className={`px-3 py-2 ${CARDS.cell}`}>
+                  {days(d.days)}
+                </td>
+                <td role="cell" data-label="Status" className={`px-3 py-2 ${CARDS.cell}`}>
                   <Badge tone={s.tone} title={s.hint}>
                     {s.label}
                   </Badge>

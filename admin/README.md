@@ -101,6 +101,11 @@ After that, admins can change anyone's role on the **Users** page.
 | `/live/:id` | editor, admin | One room and its players, refreshing every 3 seconds. Admins can close the room or remove a player, each with a written reason. Editors see it read-only. A list of more than 20 players has a search box |
 | `/users` | **admin** | Search, change roles, ban and unban |
 
+**On a phone.** Every screen works from 360px wide:
+
+- Below 1024px (Tailwind's `lg`) the sidebar becomes a drawer behind the menu button, the account controls fold into one button, and buttons and fields grow to touch size. Fields use 16px text, as iOS Safari zooms in on anything smaller.
+- Below 768px (`md`) each table row becomes a card of "label: value" lines. `DataTable` does this from the column's `header`. Set `label` when the header isn't plain text, or `label: ''` to give a column of buttons the whole width. A hand-written table uses the classes in `src/components/cards.ts`.
+
 **Social screens.** The Referrals, Leagues, Duels and Live Room screens are written against the contract in [../docs/social-api-contract.md](../docs/social-api-contract.md) and the Go backend now serves all of them. Against an older server they show "isn't available on this server yet" in place of data. The tests use a fake of the contract; the backend's own tests cover the real endpoints. Live rooms are held in memory, so a server restart empties the monitor.
 
 What the API can't do yet, and how the portal copes, is in [BACKEND_GAPS.md](BACKEND_GAPS.md).

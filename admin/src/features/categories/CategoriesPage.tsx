@@ -159,7 +159,7 @@ export function CategoriesPage() {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
       cell: (c) => (
-        <div className="flex justify-end gap-1.5">
+        <div className="flex justify-end gap-1.5 max-md:flex-wrap max-md:justify-start">
           <Button size="sm" disabled={busy} aria-label={`Edit ${c.name.en}`} onClick={() => setOpen({ kind: 'edit', category: c })}>
             Edit
           </Button>

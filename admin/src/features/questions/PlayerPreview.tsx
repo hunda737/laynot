@@ -26,7 +26,7 @@ export function PlayerPreview({ question }: { question: Pick<Content, 'text' | '
 
   return (
     <section aria-label="Player preview" className="rounded-lg border border-slate-200 bg-white p-4">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between gap-2 max-md:flex-wrap">
         <h2 className="text-sm font-semibold text-slate-900">Player preview</h2>
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Preview language" className="inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
@@ -36,7 +36,7 @@ export function PlayerPreview({ question }: { question: Pick<Content, 'text' | '
                 type="button"
                 aria-pressed={lang === l}
                 onClick={() => setLang(l)}
-                className={`px-3 py-1 ${lang === l ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+                className={`px-3 py-1 max-lg:min-h-11 ${lang === l ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
               >
                 {l === 'en' ? 'English' : 'አማርኛ'}
               </button>
@@ -70,7 +70,7 @@ export function PlayerPreview({ question }: { question: Pick<Content, 'text' | '
                 lang={lang}
                 disabled={revealed}
                 onClick={() => setPicked(idx)}
-                className={`flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm disabled:cursor-default ${style}`}
+                className={`flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm max-lg:min-h-11 disabled:cursor-default ${style}`}
               >
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600" lang="en">
                   {'ABCD'[position]}
