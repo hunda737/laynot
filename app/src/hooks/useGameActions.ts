@@ -4,6 +4,7 @@ import { PRACTICE_REWARD, DAILY_SOLVE_COINS, type DayGames, type GameId, type Ga
 import { useIsLive, isLive } from '@/services/api';
 import { endPractice, newRequestId, postGameResult, spendInGame, startPractice } from '@/services/api/core';
 import { useGame } from '@/store/useGameStore';
+import { useLiveDaily } from '@/store/useLiveDailyStore';
 import { useLiveGames } from '@/store/useLiveGamesStore';
 import { applyWallet, useWallet } from '@/store/useWalletStore';
 import type { DayKey } from '@/lib/clock';
@@ -57,7 +58,8 @@ export function useGameActions(game: GameId, day: DayKey): GameActions {
       const record: GameRecord = { ...result, coins: result.solved ? DAILY_SOLVE_COINS : 0, streakAfter: 0 };
       useLiveGames.getState().setRecord(games.day || d, game, record);
       postGameResult(game, result.points, result.solved, newRequestId())
-        .then(() => useLiveGames.getState().refresh())
+        // A mini-game can start or extend the streak, which comes with the Daily's state.
+        .then(() => Promise.all([useLiveGames.getState().refresh(), useLiveDaily.getState().refresh()]))
         .catch(() => void useLiveGames.getState().refresh());
       return record;
     },

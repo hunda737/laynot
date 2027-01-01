@@ -24,18 +24,48 @@ func (h *Handlers) mountPools(editor func(pattern string, fn httpx.HandlerFunc))
 	editor("POST /v1/admin/live-pools/{id}/questions/remove", h.poolRemove)
 }
 
-// MountBot registers the route our Telegram bot reads, behind the secret it shares with the API.
+// MountBot registers the routes our Telegram bot reads, behind the secret it shares with the API.
 func (h *Handlers) MountBot(mux *http.ServeMux, botSecret string) {
-	mux.Handle("GET /v1/internal/live-pools/questions", httpx.Handle(func(w http.ResponseWriter, r *http.Request) error {
-		if err := auth.CheckBotSecret(r, botSecret); err != nil {
-			return err
-		}
+	bot := func(pattern string, fn httpx.HandlerFunc) {
+		mux.Handle(pattern, httpx.Handle(func(w http.ResponseWriter, r *http.Request) error {
+			if err := auth.CheckBotSecret(r, botSecret); err != nil {
+				return err
+			}
+			return fn(w, r)
+		}))
+	}
+	bot("GET /v1/internal/live-pools/questions", func(w http.ResponseWriter, r *http.Request) error {
 		ids, err := h.svc.PooledIDs(r.Context())
 		if err != nil {
 			return err
 		}
 		return httpx.OK(w, map[string]any{"ids": ids})
-	}))
+	})
+	// For the bot's reminders: who has a streak running, and who has already played today.
+	bot("POST /v1/internal/telegram/streaks", func(w http.ResponseWriter, r *http.Request) error {
+		var body struct {
+			TelegramIDs []int64 `json:"telegramIds"`
+		}
+		if err := httpx.Decode(r, &body); err != nil {
+			return err
+		}
+		if len(body.TelegramIDs) > 500 {
+			return httpx.BadRequest("too_many", "at most 500 ids at a time")
+		}
+		players, err := h.svc.TelegramStreaks(r.Context(), body.TelegramIDs)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(w, map[string]any{"players": players})
+	})
+	// The app's own weekly board, for /top and the channel's winners post.
+	bot("GET /v1/internal/weekly/leaderboard", func(w http.ResponseWriter, r *http.Request) error {
+		b, err := h.svc.WeeklyLeaderboard(r.Context(), 0, r.URL.Query().Get("week"))
+		if err != nil {
+			return err
+		}
+		return httpx.OK(w, b)
+	})
 }
 
 func poolID(r *http.Request) (int64, error) { return httpx.PathInt64(r, "id", "pool") }

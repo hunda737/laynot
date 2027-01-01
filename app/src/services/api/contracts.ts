@@ -521,6 +521,15 @@ export interface DailyAnswerMark {
 
 export type DailyStatus = 'unavailable' | 'not_started' | 'in_progress' | 'finished';
 
+/** The server's count of days played, from the Daily Challenge and the daily mini-games. */
+export interface DailyStreak {
+  current: number;
+  best: number;
+  lastDay: string | null;
+  /** Days played among the last seven. */
+  days: string[];
+}
+
 export interface DailyState {
   day: string;
   number: number;
@@ -531,6 +540,8 @@ export interface DailyState {
   correct: number;
   answers: DailyAnswerMark[];
   current: ServedQuestion | null;
+  /** Missing from a server that has not been updated yet. */
+  streak?: DailyStreak;
 }
 
 export interface DailySummary {
@@ -541,6 +552,7 @@ export interface DailySummary {
   total: number;
   totalMs: number;
   answers: DailyAnswerMark[];
+  streak?: DailyStreak;
 }
 
 export interface DailyNext {

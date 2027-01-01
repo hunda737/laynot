@@ -53,13 +53,13 @@ export function useHomeData() {
   const points = live ? (weekly.board.find((e) => e.isYou)?.score ?? 0) : demoPoints;
   const shownPoints = useCountUp(points);
   // A day with only a Games puzzle played still counts as played on the strip.
-  // The server keeps no streak yet, so in Live the strip shows only today.
-  const liveStreak = EMPTY_STREAK;
-  const shownStreak = live ? liveStreak : streak;
-  const days = useMemo(
-    () => weekStrip(live ? (record ? { [today]: record } : {}) : { ...games, ...history }, shownStreak, today),
-    [live, record, games, history, shownStreak, today],
-  );
+  // Live: the server counts the streak.
+  const liveStreak = liveToday?.streak;
+  const shownStreak = live ? (liveStreak ?? EMPTY_STREAK) : streak;
+  const days = useMemo(() => {
+    const served = Object.fromEntries((liveStreak?.days ?? []).map((d) => [d, true]));
+    return weekStrip(live ? { ...served, ...(record ? { [today]: record } : {}) } : { ...games, ...history }, shownStreak, today);
+  }, [live, liveStreak, record, games, history, shownStreak, today]);
   const atRisk = streakAtRisk(shownStreak, today) && !record;
   // An at-risk streak still counts until today ends, so show the days it would keep.
   const streakShown = atRisk ? shownStreak.current : effectiveStreak(shownStreak, today);

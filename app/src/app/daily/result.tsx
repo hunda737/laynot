@@ -102,7 +102,7 @@ export default function DailyResult() {
           </Txt>
           <MarkGrid marks={marks} />
           <View style={styles.pills}>
-            {!live && (
+            {record.streakAfter > 0 && (
               <View style={[styles.streak, { backgroundColor: colors.onAccent }]}>
                 <Badge
                   icon="flame"

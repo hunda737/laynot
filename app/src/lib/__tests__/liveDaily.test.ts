@@ -1,5 +1,9 @@
 import type { DailyAnswerResult, ServedQuestion } from '@/services/api/contracts';
+import { recordFrom } from '@/store/useLiveDailyStore';
 import { forReview, revealed, toBoardEntries, toLog, toPlayable } from '../liveDaily';
+
+// The live Daily store reaches the saved settings, which need the phone's storage.
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const served: ServedQuestion = {
   idx: 2,
@@ -92,4 +96,11 @@ describe('toBoardEntries', () => {
   it('has no you row when you have not played', () => {
     expect(toBoardEntries([top[0]], null, 'You').some((x) => x.isYou)).toBe(false);
   });
+});
+
+it("takes the streak for the result from the server's answer", () => {
+  const streak = { current: 3, best: 5, lastDay: '2027-01-01', days: ['2027-01-01'] };
+  const summary = { day: '2027-01-01', score: 10, correct: 1, total: 10, answers: [], streak };
+  expect(recordFrom(summary, []).streakAfter).toBe(3);
+  expect(recordFrom({ ...summary, streak: undefined }, []).streakAfter).toBe(0);
 });

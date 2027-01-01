@@ -64,6 +64,10 @@ It goes to active editors and admins with a Telegram account, and to `ADMIN_TELE
 
 `STAFF_ALERTS=console` (the default in dev) writes them to the log, and `telegram` (the default in prod) sends them. `laynot daily-check` prints the state at any time, and `laynot daily-check --send` also sends it to the staff now.
 
+### Streaks
+
+A streak counts days in a row on which a player finished the Daily Challenge or turned in a daily mini-game. It is worked out from those records, so nothing is stored or migrated. `GET /v1/daily` and the finished Daily's summary carry `streak {current, best, lastDay, days}` (`days`: those played among the last seven).
+
 For a new server, see the [launch checklist](../docs/launch-checklist.md).
 
 ### Refreshing the question seed from the app
@@ -519,7 +523,7 @@ The Mini App still plays offline: it ships all its questions with the right answ
 - Handle `GET /v1/daily` returning `status: "unavailable"` (an editor hasn't approved today) and `POST /v1/daily/next` answering `409 daily_unavailable`: show a message instead of a challenge.
 - Leaderboards: the app's bot-seeded board goes away; `GET /v1/daily/leaderboard` and `GET /v1/weekly/leaderboard` ("best 5 of 7 days", the same rule as `BEST_OF_DAYS` in the app) are real.
 - Prizes: replace the app's demo (`PRIZE_AMOUNTS`, `weeklySponsor()`, `lastWeekWinners`, `prizeEligibility`) with `GET /v1/prizes` (this week's sponsor and amounts, the caller's eligibility) and `GET /v1/prizes/last-week` (winners and the caller's own prize, so the Paid / In-review badge becomes the real `status`). The app's "I am 18 or older" box is `PATCH /v1/me {adult: true}`; a signed-up player has a display name (`PATCH /v1/me {displayName}`). A winner submits where to be paid with `POST /v1/prizes/{id}/claim`. Sponsors come from the API with `name`, `tagline {en, am}`, `color`, `logoUrl`, `linkUrl` and `phones` in `+251…` form (the app's list holds `0941…`); the app's `icon` field has no equivalent, so use `logoUrl`.
-- The Node bot reads scores and streaks from its own SQLite database (`/api/event`). Moving `/quiz`, `/top` and the reminders to this API is a separate piece of work.
+- The Node bot reads streaks, who has played today and the weekly board from this API (`POST /v1/internal/telegram/streaks`, `GET /v1/internal/weekly/leaderboard`, both behind `BOT_API_SECRET`). Without `API_URL` it falls back to the scores the app reports to `/api/event`. Its admin `/stats` still counts from those. `/quiz` still posts the app's bundled questions.
 - Offline play is not supported: it would need the answers on the phone. If it is added, allow it only for practice with no coins or XP.
 
 ## Known limits

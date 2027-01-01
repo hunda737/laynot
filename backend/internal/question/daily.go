@@ -184,10 +184,12 @@ type DailyState struct {
 	Correct     int             `json:"correct"`
 	Answers     []AnswerMark    `json:"answers"`
 	Current     *ServedQuestion `json:"current"` // the question waiting for an answer, if any
+	Streak      Streak          `json:"streak"`
 }
 
 type attemptRow struct {
 	ID       int64
+	UserID   int64
 	Day      string
 	Score    int
 	Correct  int
@@ -196,9 +198,9 @@ type attemptRow struct {
 
 func lockAttempt(ctx context.Context, tx pgx.Tx, userID int64, day string) (*attemptRow, error) {
 	var a attemptRow
-	err := tx.QueryRow(ctx, `SELECT id, day::text, score, correct, finished_at IS NOT NULL FROM daily_attempts
+	err := tx.QueryRow(ctx, `SELECT id, user_id, day::text, score, correct, finished_at IS NOT NULL FROM daily_attempts
 		WHERE user_id = $1 AND day = $2::text::date FOR UPDATE`, userID, day).
-		Scan(&a.ID, &a.Day, &a.Score, &a.Correct, &a.Finished)
+		Scan(&a.ID, &a.UserID, &a.Day, &a.Score, &a.Correct, &a.Finished)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -226,19 +228,23 @@ func answerRows(ctx context.Context, q db.Querier, attemptID int64) ([]answerRow
 
 func (s *Service) State(ctx context.Context, userID int64) (*DailyState, error) {
 	day := s.Today()
+	streak, err := s.streak(ctx, s.pool, userID)
+	if err != nil {
+		return nil, err
+	}
 	set, err := s.dailySet(ctx, day)
 	if isUnavailable(err) {
 		return &DailyState{Day: day, Number: DailyNumber(day), TimeLimitMs: int(s.limit.Milliseconds()),
-			Status: "unavailable", Answers: []AnswerMark{}}, nil
+			Status: "unavailable", Answers: []AnswerMark{}, Streak: streak}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	st := &DailyState{Day: day, Number: DailyNumber(day), Total: len(set), TimeLimitMs: int(s.limit.Milliseconds()),
-		Status: "not_started", Answers: []AnswerMark{}}
+		Status: "not_started", Answers: []AnswerMark{}, Streak: streak}
 	var a attemptRow
-	err = s.pool.QueryRow(ctx, `SELECT id, day::text, score, correct, finished_at IS NOT NULL FROM daily_attempts
-		WHERE user_id = $1 AND day = $2::text::date`, userID, day).Scan(&a.ID, &a.Day, &a.Score, &a.Correct, &a.Finished)
+	err = s.pool.QueryRow(ctx, `SELECT id, user_id, day::text, score, correct, finished_at IS NOT NULL FROM daily_attempts
+		WHERE user_id = $1 AND day = $2::text::date`, userID, day).Scan(&a.ID, &a.UserID, &a.Day, &a.Score, &a.Correct, &a.Finished)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
@@ -280,6 +286,7 @@ type Summary struct {
 	Total   int          `json:"total"`
 	TotalMs int          `json:"totalMs"`
 	Answers []AnswerMark `json:"answers"`
+	Streak  Streak       `json:"streak"`
 }
 
 // Next serves the next question and starts its clock. If the current one is still waiting for an
@@ -634,6 +641,9 @@ func (s *Service) summary(ctx context.Context, q db.Querier, a *attemptRow, tota
 		if r.Answered {
 			sum.Answers = append(sum.Answers, AnswerMark{Idx: r.Idx, Mark: *r.Mark, Points: r.Points})
 		}
+	}
+	if sum.Streak, err = s.streak(ctx, q, a.UserID); err != nil {
+		return nil, err
 	}
 	return sum, nil
 }
