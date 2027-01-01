@@ -19,7 +19,8 @@ interface LiveDailyState {
   /** Today's state from the server, or null until read. */
   today: DailyState | null;
   result: LiveResult | null;
-  refresh: () => Promise<void>;
+  /** False when the server could not be read. */
+  refresh: () => Promise<boolean>;
   finish: (summary: DailySummary, logs: AnswerLog[], questions: Record<string, Question>) => void;
   clear: () => void;
 }
@@ -44,8 +45,10 @@ export const useLiveDaily = create<LiveDailyState>()((set) => ({
             ? { record: recordFrom({ ...today, total: today.total }, []), questions: {} }
             : s.result,
       }));
+      return true;
     } catch {
       // Keep what we have.
+      return false;
     }
   },
   finish: (summary, logs, questions) => {
