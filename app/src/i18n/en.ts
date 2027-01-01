@@ -271,8 +271,8 @@ export const en = {
   'lives.lost': '−1 life',
 
   'topics.title': 'Topic Play',
-  'topics.body': '5 questions a round. A wrong answer costs a life.',
-  'topics.best': 'Best {n}/5',
+  'topics.body': '{n} questions a round. A wrong answer costs a life.',
+  'topics.best': 'Best {n}/{total}',
   'topics.new': 'Not played yet',
   'topics.hintFifty': '50/50 · {n}',
   'topics.hintSkip': 'Skip · {n}',

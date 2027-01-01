@@ -5,6 +5,8 @@ export const HINT_COST = { fifty: 30, skip: 50 } as const;
 export type HintKind = keyof typeof HINT_COST;
 
 export const TOPIC_ROUND_SIZE = 5;
+/** Questions in a Live round, which the server deals. Must match `play.RoundSize` in the backend. */
+export const LIVE_ROUND_SIZE = 10;
 
 /** Most recent missed questions kept for review. */
 export const MISSED_CAP = 30;

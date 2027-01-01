@@ -274,8 +274,8 @@ export const am: Record<StringKey, string> = {
   'lives.lost': '−1 ሕይወት',
 
   'topics.title': 'በርዕስ ጨዋታ',
-  'topics.body': 'በአንድ ዙር 5 ጥያቄዎች። የተሳሳተ መልስ አንድ ሕይወት ያስከፍላል።',
-  'topics.best': 'ምርጥ {n}/5',
+  'topics.body': 'በአንድ ዙር {n} ጥያቄዎች። የተሳሳተ መልስ አንድ ሕይወት ያስከፍላል።',
+  'topics.best': 'ምርጥ {n}/{total}',
   'topics.new': 'ገና አልተጫወትክም',
   'topics.hintFifty': '50/50 · {n}',
   'topics.hintSkip': 'እለፍ · {n}',
