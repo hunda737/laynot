@@ -57,6 +57,8 @@ export function PoolQuestions({ queryKey, load, blocked, byState, actions, empty
     {
       key: 'select',
       className: 'w-8',
+      label: 'Select',
+      phoneHeader: 'Select all on this page',
       header: <input type="checkbox" aria-label="Select all on this page" className="size-4 align-middle" checked={allOnPage} disabled={open.length === 0} onChange={() => select(open, !allOnPage)} />,
       cell: (q) => (
         <input type="checkbox" aria-label={`Select ${q.id}`} className="size-4 align-middle" checked={picked.has(q.id)} disabled={!!blocked?.(q)} onChange={(e) => select([q], e.target.checked)} />

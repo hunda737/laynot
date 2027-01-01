@@ -86,7 +86,7 @@ export function UsersPage() {
       cell: (u) => {
         const self = u.id === me.id;
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-md:flex-wrap">
             <RoleBadge role={u.role} />
             <Select
               label={`Role for ${who(u)}`}
@@ -114,7 +114,7 @@ export function UsersPage() {
         // A player can't have one, and your own is under "Change password" at the top.
         if (u.role === 'player') return <span className="text-slate-400">—</span>;
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-md:flex-wrap">
             {u.username && <span className="font-mono">{u.username}</span>}
             {u.id !== me.id && u.status === 'active' && (
               <Button size="sm" className="whitespace-nowrap" aria-label={`${u.username ? 'Change' : 'Set'} login for ${who(u)}`} onClick={() => setLogin(u)}>

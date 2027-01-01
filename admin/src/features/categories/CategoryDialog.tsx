@@ -59,7 +59,7 @@ export function CategoryDialog({ category, onClose, onSaved }: Props) {
       }
     >
       <form
-        className="max-h-[65vh] space-y-4 overflow-y-auto px-1"
+        className="max-h-[65vh] space-y-4 overflow-y-auto px-1 max-md:max-h-none max-md:overflow-visible"
         onSubmit={(e) => {
           e.preventDefault();
           submit();

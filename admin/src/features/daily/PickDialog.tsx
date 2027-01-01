@@ -128,7 +128,7 @@ export function PickDialog({ day, room, busy, onAdd, onClose }: PickDialogProps)
         </p>
       )}
       {data && data.questions.length > 0 && (
-        <ul className={`max-h-96 space-y-2 overflow-y-auto ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-label="Questions to pick from">
+        <ul className={`max-h-96 space-y-2 overflow-y-auto max-md:max-h-none ${list.isPlaceholderData ? 'opacity-60' : ''}`} aria-label="Questions to pick from">
           {data.questions.map((q) => {
             const checked = selected.has(q.id);
             return (

@@ -55,7 +55,7 @@ export function LivePage() {
       key: 'phase',
       header: 'Stage',
       cell: (r) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 max-md:flex-wrap">
           <Badge tone={ROOM_PHASE[r.phase].tone}>{ROOM_PHASE[r.phase].label}</Badge>
           {r.phase !== 'lobby' && r.phase !== 'final' && <span className="text-xs text-slate-500">{progressLabel(r)}</span>}
           {event?.gameId === r.id && <Badge tone="indigo">Event room</Badge>}

@@ -36,7 +36,7 @@ function Entry({ rev, prev }: { rev: Revision; prev: Revision | undefined }) {
       </div>
       {rev.note && <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-sm text-amber-900">“{rev.note}”</p>}
       {canExpand ? (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-1 text-xs font-medium text-indigo-700 hover:underline">
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-1 text-xs font-medium text-indigo-700 hover:underline max-lg:min-h-11">
           {open ? 'Hide' : prev ? `Show ${changes.length} change${changes.length === 1 ? '' : 's'}` : 'Show content'}
         </button>
       ) : (

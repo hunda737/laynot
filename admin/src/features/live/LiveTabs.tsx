@@ -14,7 +14,7 @@ export function LiveTabs() {
           to={t.to}
           end
           className={({ isActive }) =>
-            `-mb-px border-b-2 px-3 py-2 text-sm font-medium ${isActive ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`
+            `-mb-px border-b-2 px-3 py-2 text-sm font-medium max-lg:flex max-lg:min-h-11 max-lg:items-center ${isActive ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`
           }
         >
           {t.label}

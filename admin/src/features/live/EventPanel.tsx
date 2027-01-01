@@ -134,7 +134,7 @@ function EventLink({ link }: { link: string }) {
             Copy link
           </Button>
           {qr.data && (
-            <a href={qr.data} download="laynot-live-event.png" className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-800 hover:bg-slate-50">
+            <a href={qr.data} download="laynot-live-event.png" className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-800 hover:bg-slate-50 max-lg:inline-flex max-lg:min-h-11 max-lg:items-center">
               Download QR code
             </a>
           )}

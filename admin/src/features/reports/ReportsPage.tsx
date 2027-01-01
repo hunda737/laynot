@@ -83,9 +83,10 @@ export function ReportsPage() {
     {
       key: 'actions',
       header: 'Actions',
+      label: '',
       cell: (r) =>
         r.status === 'open' ? (
-          <div className="flex gap-1.5">
+          <div className="flex gap-1.5 max-md:flex-wrap">
             <Button size="sm" variant="primary" disabled={pendingId === r.id} onClick={() => resolve.mutate({ report: r, status: 'resolved' })}>
               Resolve
             </Button>

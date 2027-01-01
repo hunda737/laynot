@@ -19,7 +19,7 @@ const playerColumns: Column<RoomGamePlayer>[] = [
     key: 'player',
     header: 'Player',
     cell: (p) => (
-      <span className="flex items-center gap-2">
+      <span className="flex items-center gap-2 max-md:flex-wrap">
         {personLabel(p.name, p.userId)}
         {p.host && <Badge tone="indigo">Host</Badge>}
         {p.left && <Badge tone="amber">Left</Badge>}

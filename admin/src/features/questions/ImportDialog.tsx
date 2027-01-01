@@ -110,7 +110,7 @@ export function ImportDialog({ pool, onClose, onImported }: Props) {
             <summary className="cursor-pointer font-medium">
               What to write in the <code className="rounded bg-slate-100 px-1">category</code> column
             </summary>
-            <ul className="mt-2 grid max-h-40 grid-cols-2 gap-x-4 gap-y-1 overflow-y-auto">
+            <ul className="mt-2 grid max-h-40 grid-cols-2 gap-x-4 gap-y-1 overflow-y-auto max-md:max-h-none">
               {categories.data.map((c) => (
                 <li key={c.id}>
                   <code className="rounded bg-slate-100 px-1">{c.id}</code> {c.name.en}
@@ -134,7 +134,7 @@ export function ImportDialog({ pool, onClose, onImported }: Props) {
             accept=".csv,text/csv"
             onChange={(e) => void onPick(e)}
             disabled={busy}
-            className="min-w-0 flex-1 text-sm file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-800 hover:file:bg-slate-50"
+            className="min-w-0 flex-1 text-sm max-md:basis-full file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-800 hover:file:bg-slate-50"
           />
         </div>
 
@@ -167,7 +167,7 @@ export function ImportDialog({ pool, onClose, onImported }: Props) {
             <p className="px-3 py-2 font-medium">
               Nothing was imported. Fix {formatNumber(report.errors.length)} {report.errors.length === 1 ? 'problem' : 'problems'} and choose the file again.
             </p>
-            <ul className="max-h-64 divide-y divide-red-100 overflow-y-auto border-t border-red-100">
+            <ul className="max-h-64 divide-y divide-red-100 overflow-y-auto max-md:max-h-none border-t border-red-100">
               {report.errors.map((e, i) => (
                 <li key={i} className="flex gap-3 px-3 py-1.5">
                   <span className="w-14 shrink-0 font-mono text-xs leading-5 text-red-700">{e.row > 0 ? `Row ${e.row}` : 'File'}</span>
