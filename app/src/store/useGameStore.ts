@@ -123,6 +123,8 @@ interface PersistedState {
   showBanners: boolean;
   /** Daily puzzles from the Games tab, by day. Only the last couple of weeks are kept. */
   gameResults: Record<DayKey, DayGames>;
+  /** The daily mini-game round in progress or just ended, by mode and game, so a reload resumes it. */
+  gameRounds: Record<string, { day: DayKey; state: unknown }>;
   /** Lifetime games points that counted (after the daily cap). Kept apart because old results are pruned. */
   gamesPoints: number;
 }
@@ -166,6 +168,8 @@ interface Actions {
   finishGameDaily: (game: GameId, day: DayKey, result: { points: number; solved: boolean; grid: string }) => GameRecord;
   /** End a practice puzzle. A win gives back the staked life and pays coins. Returns the coins. */
   finishGamePractice: (won: boolean) => number;
+  /** Keep where a daily mini-game stands. One round per key: a new day's replaces the old. */
+  saveRound: (key: string, day: DayKey, state: unknown) => void;
   /** The once-a-day sponsored life. Returns false if today's is already used. */
   claimSponsoredRefill: () => boolean;
   createLeague: (name: string) => League;
@@ -220,6 +224,7 @@ const initialState = (): PersistedState => ({
   showBanners: true,
   gameResults: {},
   gamesPoints: 0,
+  gameRounds: {},
 });
 
 export const refillMsOf = (s: Pick<PersistedState, 'fastRefill'>) => (s.fastRefill ? FAST_REFILL_MS : REFILL_MS);
@@ -401,6 +406,8 @@ export const useGame = create<GameState>()(
         });
         return record;
       },
+
+      saveRound: (key, day, state) => set((s) => ({ gameRounds: { ...s.gameRounds, [key]: { day, state } } })),
 
       finishGamePractice: (won) => {
         if (!won) return 0;

@@ -12,6 +12,7 @@ import { blitzRun, type Statement } from '@/data/games/blitz';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
+import { useSavedRound, type RoundResult } from '@/hooks/useSavedRound';
 import { useT } from '@/i18n';
 import {
   applyBlitzAnswer,
@@ -46,6 +47,21 @@ interface Outcome {
   grid: string;
 }
 
+/** What a reload needs to carry on the daily run. */
+interface Round {
+  phase: Phase;
+  st: BlitzState;
+  index: number;
+  missed: Statement[];
+  adUsed: boolean;
+  /** When the clock runs out. It keeps running while the app is closed. */
+  deadline: number;
+  /** Time left when the lives ran out, for the ad continue. */
+  left: number;
+  outcome: Outcome | null;
+  result?: RoundResult;
+}
+
 export default function Blitz() {
   const { t, L } = useT();
   const { colors } = useTheme();
@@ -64,14 +80,30 @@ export default function Blitz() {
   const ad = useRewardedAd();
   const open = useOpenGame();
 
-  const [phase, setPhase] = useState<Phase>(() => (stored ? 'done' : 'ready'));
-  const [st, setSt] = useState<BlitzState>(BLITZ_START);
-  const [index, setIndex] = useState(0);
-  const [missed, setMissed] = useState<Statement[]>([]);
-  const [remaining, setRemaining] = useState(BLITZ_MS);
-  const [adUsed, setAdUsed] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const deadline = useRef(0);
+  const [saved, save] = useSavedRound<Round>('blitz', day, daily);
+
+  const [localPhase, setPhase] = useState<Phase>(() => saved?.phase ?? (stored ? 'done' : 'ready'));
+  // A result that arrives after opening (from another phone, say) ends the run too.
+  const phase: Phase = stored ? 'done' : localPhase;
+  const [st, setSt] = useState<BlitzState>(saved?.st ?? BLITZ_START);
+  const [index, setIndex] = useState(saved?.index ?? 0);
+  const [missed, setMissed] = useState<Statement[]>(saved?.missed ?? []);
+  const [remaining, setRemaining] = useState(() => {
+    if (!saved) return BLITZ_MS;
+    return saved.phase === 'over' ? saved.left : Math.max(0, saved.deadline - Date.now());
+  });
+  const [adUsed, setAdUsed] = useState(saved?.adUsed ?? false);
+  const [outcome, setOutcome] = useState<Outcome | null>(saved?.outcome ?? null);
+  /** Counts the bought seconds, so buying them saves the new deadline. */
+  const [bought, setBought] = useState(0);
+  const deadline = useRef(saved?.deadline ?? 0);
+
+  useEffect(() => {
+    if (localPhase === 'ready') return;
+    const left = Math.max(0, deadline.current - Date.now());
+    save({ phase: localPhase, st, index, missed, adUsed, deadline: deadline.current, left, outcome, result: outcome ?? undefined });
+  }, [save, localPhase, st, index, missed, adUsed, outcome, bought]);
+
   /** A throw asked for by a tap or an arrow key; the card flies off the same way as a swipe. */
   const [flick, setFlick] = useState<{ pick: boolean; id: string } | null>(null);
 
@@ -152,6 +184,7 @@ export default function Blitz() {
     if (!spend('time', EXTRA_TIME_COST)) return haptic.warning();
     haptic.tap();
     deadline.current += EXTRA_TIME_MS;
+    setBought((n) => n + 1);
   };
 
   const skip = () => {

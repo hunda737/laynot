@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { GameDone, Note, useQuitGuard } from '@/components/games/GameKit';
@@ -11,6 +11,7 @@ import { AM_ANSWERS, EN_ANSWERS, EN_GUESSES } from '@/data/games/wordle';
 import { useAdsLeft } from '@/hooks/useEconomy';
 import { useGameActions } from '@/hooks/useGameActions';
 import { useOpenGame } from '@/hooks/useOpenGame';
+import { useSavedRound, type RoundResult } from '@/hooks/useSavedRound';
 import { useT, type StringKey } from '@/i18n';
 import { dailyItem, practiceItem } from '@/lib/games/common';
 import { familyOf, FIDEL } from '@/lib/games/fidel';
@@ -65,6 +66,25 @@ export default function WordleScreen() {
   return <WordleGame key={lang} lang={lang} onLang={setLang} daily={daily} />;
 }
 
+interface Outcome {
+  points: number;
+  coins: number;
+  streak?: number;
+  grid: string;
+}
+
+/** What a reload needs to carry on the daily round. */
+interface Round {
+  guesses: string[][];
+  marks: TileState[][];
+  extra: number;
+  hints: number[];
+  status: 'play' | 'lost' | 'done';
+  won: boolean;
+  outcome: Outcome | null;
+  result?: RoundResult;
+}
+
 function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: WordleLang) => void; daily: boolean }) {
   const { t } = useT();
   const [day] = useState(todayKey);
@@ -80,15 +100,25 @@ function WordleGame({ lang, onLang, daily }: { lang: WordleLang; onLang: (lang: 
   const ad = useRewardedAd();
   const open = useOpenGame();
 
-  const [guesses, setGuesses] = useState<string[][]>([]);
-  const [marks, setMarks] = useState<TileState[][]>([]);
+  const [saved, save] = useSavedRound<Round>(game, day, daily);
+
+  const [guesses, setGuesses] = useState<string[][]>(saved?.guesses ?? []);
+  const [marks, setMarks] = useState<TileState[][]>(saved?.marks ?? []);
   const [current, setCurrent] = useState<string[]>([]);
-  const [extra, setExtra] = useState(0);
-  const [hints, setHints] = useState<number[]>([]);
-  const [status, setStatus] = useState<'play' | 'lost' | 'done'>(() => (stored ? 'done' : 'play'));
-  const [won, setWon] = useState(false);
+  const [extra, setExtra] = useState(saved?.extra ?? 0);
+  const [hints, setHints] = useState<number[]>(saved?.hints ?? []);
+  const [localStatus, setStatus] = useState<Round['status']>(() => saved?.status ?? (stored ? 'done' : 'play'));
+  const [won, setWon] = useState(saved?.won ?? false);
   const [message, setMessage] = useState<{ text: string; n: number } | null>(null);
-  const [outcome, setOutcome] = useState<{ points: number; coins: number; streak?: number; grid: string } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(saved?.outcome ?? null);
+  // A result that arrives after opening (from another phone, say) ends the round too.
+  const status = stored ? 'done' : localStatus;
+
+  useEffect(() => {
+    if (guesses.length === 0 && hints.length === 0) return;
+    const result = outcome ? { points: outcome.points, solved: won, grid: outcome.grid } : undefined;
+    save({ guesses, marks, extra, hints, status: localStatus, won, outcome, result });
+  }, [save, guesses, marks, extra, hints, localStatus, won, outcome]);
 
   const rows = MAX_GUESSES + extra;
   const keys = useMemo(() => keyStates(guesses, marks), [guesses, marks]);
