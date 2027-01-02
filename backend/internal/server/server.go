@@ -99,7 +99,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, d *Deps) http.Handler {
 
 	d.Dashboard.Mount(mux, requireUser, requireEditor)
 	d.Sections.Mount(mux, requireUser, requireAdmin)
-	picture.Mount(mux, pool, requireUser, requireEditor)
+	picture.Mount(mux, pool, d.Questions.Links, requireUser, requireEditor)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

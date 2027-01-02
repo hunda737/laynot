@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { MAX_PICTURE_BYTES, listFlags, uploadPicture } from '@/api/pictures';
+import { MAX_PICTURE_BYTES, addPictureLink, listFlags, uploadPicture } from '@/api/pictures';
 import { Button } from '@/components/Button';
-import { Select } from '@/components/fields';
+import { Input, Select } from '@/components/fields';
 import { QuestionPicture } from '@/components/QuestionPicture';
 import { friendlyMessage } from '@/lib/errors';
 
@@ -13,26 +13,39 @@ interface Props {
   error?: string;
 }
 
-/** A question's picture: one of the built-in flags, or an uploaded JPG or PNG. */
+/** A question's picture: one of the built-in flags, or a JPG or PNG from this computer or a web link. */
 export function PictureField({ value, onChange, disabled, error }: Props) {
   const flags = useQuery({ queryKey: ['flags'], queryFn: listFlags, staleTime: Infinity });
   const file = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'file' | 'link' | null>(null);
+  const [link, setLink] = useState('');
   const [problem, setProblem] = useState<string>();
   const sorted = [...(flags.data ?? [])].sort((a, b) => a.name.en.localeCompare(b.name.en));
   const isFlag = sorted.some((f) => f.key === value);
 
-  async function upload(chosen: File) {
+  async function add(from: 'file' | 'link', save: () => Promise<string>) {
     setProblem(undefined);
-    if (chosen.size > MAX_PICTURE_BYTES) return setProblem('The picture is larger than 2 MB.');
-    setBusy(true);
+    setBusy(from);
     try {
-      onChange(await uploadPicture(chosen));
+      onChange(await save());
+      setLink('');
     } catch (e) {
       setProblem(friendlyMessage(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
+  }
+
+  function upload(chosen: File) {
+    if (chosen.size > MAX_PICTURE_BYTES) return setProblem('The picture is larger than 2 MB.');
+    void add('file', () => uploadPicture(chosen));
+  }
+
+  function addLink() {
+    const url = link.trim();
+    if (!url || busy || disabled) return;
+    if (!/^https?:\/\//i.test(url)) return setProblem('Paste the full address of the picture, starting with https://');
+    void add('link', () => addPictureLink(url));
   }
 
   return (
@@ -50,7 +63,7 @@ export function PictureField({ value, onChange, disabled, error }: Props) {
             ))}
           </Select>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" loading={busy} disabled={disabled} onClick={() => file.current?.click()}>
+            <Button size="sm" loading={busy === 'file'} disabled={disabled || busy !== null} onClick={() => file.current?.click()}>
               Upload a picture
             </Button>
             {value && (
@@ -68,11 +81,32 @@ export function PictureField({ value, onChange, disabled, error }: Props) {
             onChange={(e) => {
               const chosen = e.target.files?.[0];
               e.target.value = '';
-              if (chosen) void upload(chosen);
+              if (chosen) upload(chosen);
             }}
           />
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <Input
+                label="Or paste a picture link"
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                disabled={disabled}
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault(); // Enter would save the question without the picture
+                  addLink();
+                }}
+              />
+            </div>
+            <Button loading={busy === 'link'} disabled={disabled || busy !== null || !link.trim()} onClick={addLink}>
+              Add from link
+            </Button>
+          </div>
           <p className="text-xs text-slate-500">
-            JPG or PNG, up to 2 MB. Players see it above the question. It must not show the answer in writing. Only upload pictures you are
+            JPG or PNG, up to 2 MB. For a link, right-click the picture and copy the image address; we keep our own copy. Players see it above the question. It must not show the answer in writing. Only upload pictures you are
             allowed to use.
           </p>
           {(problem ?? error) && (

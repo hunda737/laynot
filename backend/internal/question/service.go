@@ -20,6 +20,7 @@ import (
 	"laynot/backend/internal/client"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
+	"laynot/backend/internal/picture"
 )
 
 type Service struct {
@@ -29,12 +30,14 @@ type Service struct {
 	limit time.Duration // time allowed per daily question
 	grace time.Duration // extra allowance for network delay before an answer counts as a timeout
 
+	Links *picture.Fetcher // downloads pictures named by a web link
+
 	mu     sync.Mutex
 	marked string // the day whose questions were last marked as used
 }
 
 func NewService(pool *pgxpool.Pool, tz *time.Location) *Service {
-	return &Service{pool: pool, tz: tz, now: time.Now, limit: QuestionTime, grace: AnswerGrace}
+	return &Service{pool: pool, tz: tz, now: time.Now, limit: QuestionTime, grace: AnswerGrace, Links: picture.NewFetcher()}
 }
 
 var errNotFound = httpx.NotFound("question not found")

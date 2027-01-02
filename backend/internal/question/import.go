@@ -18,12 +18,14 @@ import (
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/db"
 	"laynot/backend/internal/httpx"
+	"laynot/backend/internal/picture"
 )
 
 // Limits for one CSV upload. The row cap keeps a whole import inside the server's request timeout.
 const (
 	MaxImportBytes = 2 << 20
 	MaxImportRows  = 500
+	importLinkTime = 2 * time.Minute // for downloading every picture link of a file
 )
 
 // ImportColumns lists the columns a CSV may have. Order in the file is free; "daily" is optional.
@@ -60,6 +62,7 @@ type ImportReport struct {
 type ImportRow struct {
 	Row int
 	Content
+	Link string // a web link to the picture, which is still to be downloaded
 }
 
 // ParseCSV reads an upload. It returns every row that parsed and passed validation, and a problem
@@ -105,14 +108,14 @@ func ParseCSV(r io.Reader) ([]ImportRow, []RowError) {
 		if seen > MaxImportRows {
 			return nil, []RowError{{0, fmt.Sprintf("too many rows: at most %d questions per upload", MaxImportRows)}}
 		}
-		c, rowErrs := buildContent(rec, col)
+		c, link, rowErrs := buildContent(rec, col)
 		if len(rowErrs) > 0 {
 			for _, m := range rowErrs {
 				errs = append(errs, RowError{line, m})
 			}
 			continue
 		}
-		rows = append(rows, ImportRow{Row: line, Content: c})
+		rows = append(rows, ImportRow{Row: line, Content: c, Link: link})
 	}
 	if seen == 0 {
 		return nil, []RowError{{0, "the file has a header but no questions"}}
@@ -173,8 +176,11 @@ func mapHeader(header []string) (map[string]int, string) {
 	return col, ""
 }
 
-// buildContent turns one record into a question, or says what is wrong with it.
-func buildContent(rec []string, col map[string]int) (Content, []string) {
+// noPictureYet stands in for a linked picture while the other columns are checked.
+const noPictureYet = "00000000000000000000000000000000"
+
+// buildContent turns one record into a question and the link to its picture, if it has one, or says what is wrong.
+func buildContent(rec []string, col map[string]int) (Content, string, []string) {
 	get := func(name string) string {
 		if i, ok := col[name]; ok && i < len(rec) {
 			return rec[i]
@@ -182,10 +188,14 @@ func buildContent(rec []string, col map[string]int) (Content, []string) {
 		return ""
 	}
 	var problems []string
+	pic, link := get("picture"), ""
+	if picture.IsLink(pic) {
+		pic, link = noPictureYet, strings.TrimSpace(pic)
+	}
 	c := Content{
 		Category:   get("category"),
 		Difficulty: strings.ToLower(strings.TrimSpace(get("difficulty"))),
-		Picture:    get("picture"), // a country code for a built-in flag, or a picture's key
+		Picture:    pic, // a country code for a built-in flag, or a picture's key
 		Text:       Localized{get("text_en"), get("text_am")},
 		Fact:       Localized{get("fact_en"), get("fact_am")},
 		Choices: [4]Localized{
@@ -227,7 +237,10 @@ func buildContent(rec []string, col map[string]int) (Content, []string) {
 			problems = append(problems, columnWords(p))
 		}
 	}
-	return c, problems
+	if link != "" {
+		c.Picture = ""
+	}
+	return c, link, problems
 }
 
 var (
@@ -327,6 +340,41 @@ func sortErrors(errs []RowError) []RowError {
 	return errs
 }
 
+// fetchPictures downloads the pictures of the rows that name a web link. It returns the rows that have their picture, or
+// need none, and a problem for each of the others. A check downloads them too: only then is it known that they work.
+func (s *Service) fetchPictures(ctx context.Context, actor auth.Principal, rows []ImportRow) ([]ImportRow, []RowError) {
+	var links []string
+	for _, r := range rows {
+		if r.Link != "" {
+			links = append(links, r.Link)
+		}
+	}
+	if len(links) == 0 {
+		return rows, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, importLinkTime)
+	defer cancel()
+	keys, problems := s.Links.SaveLinks(ctx, s.pool, actor.UserID, links)
+	var ok []ImportRow
+	var errs []RowError
+	for _, r := range rows {
+		if err := problems[r.Link]; err != nil {
+			msg := "could not save the picture: try again"
+			var apiErr *httpx.Error
+			if errors.As(err, &apiErr) {
+				msg = apiErr.Message
+			}
+			errs = append(errs, RowError{r.Row, msg})
+			continue
+		}
+		if r.Link != "" {
+			r.Picture = keys[r.Link]
+		}
+		ok = append(ok, r)
+	}
+	return ok, errs
+}
+
 // Import checks a CSV upload and, unless dryRun is set or anything is wrong, creates every row as a
 // draft in one transaction, in the live pool poolID unless that is 0. The returned report says what
 // happened; an error means a server fault or an unknown pool.
@@ -343,6 +391,8 @@ func (s *Service) Import(ctx context.Context, actor auth.Principal, data io.Read
 			errs = append(errs, RowError{r.Row, "daily must be no: these questions are for a live pool"})
 		}
 	}
+	rows, noPicture := s.fetchPictures(ctx, actor, rows)
+	errs = append(errs, noPicture...)
 
 	if dryRun {
 		more, err := checkRows(ctx, s.pool, rows)

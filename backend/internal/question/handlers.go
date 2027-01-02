@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	"laynot/backend/internal/auth"
 	"laynot/backend/internal/httpx"
@@ -198,6 +199,7 @@ func (h *Handlers) adminImport(w http.ResponseWriter, r *http.Request) error {
 		}
 		return httpx.BadRequest("bad_body", "could not read the upload")
 	}
+	httpx.AllowTime(w, importLinkTime+30*time.Second)
 	rep, err := h.svc.Import(r.Context(), auth.MustPrincipal(r.Context()), bytes.NewReader(body), dryRun, pool)
 	if err != nil {
 		return err
