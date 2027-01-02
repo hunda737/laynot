@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import { scriptWarning } from '@/lib/script';
 
 /** Characters as the server counts them (code points), not UTF-16 units. */
 export function charCount(s: string | undefined): number {
@@ -42,13 +43,14 @@ export function BilingualField({ label, name, multiline, rows = 3, max, enValue,
   const base = useId();
   const cell = (lang: 'en' | 'am', value: string, error: string | undefined, props: ControlProps) => {
     const id = `${base}-${lang}`;
+    const warning = readOnly || error ? null : scriptWarning(lang, value);
     const cls = `block w-full rounded-md border px-3 py-2 text-sm placeholder:text-slate-400 read-only:bg-slate-50 read-only:text-slate-600 ${error ? 'border-red-500' : 'border-slate-300'}`;
     const common = {
       id,
       lang,
       readOnly,
       'aria-invalid': !!error || undefined,
-      'aria-describedby': [error ? `${id}-error` : '', max ? `${id}-count` : ''].filter(Boolean).join(' ') || undefined,
+      'aria-describedby': [error ? `${id}-error` : '', warning ? `${id}-warning` : '', max ? `${id}-count` : ''].filter(Boolean).join(' ') || undefined,
       className: cls,
       ...props,
     };
@@ -64,6 +66,11 @@ export function BilingualField({ label, name, multiline, rows = 3, max, enValue,
         {error && (
           <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-red-600">
             {error}
+          </p>
+        )}
+        {warning && (
+          <p id={`${id}-warning`} className="mt-1 text-xs text-amber-700">
+            {warning}
           </p>
         )}
       </div>
