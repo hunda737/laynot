@@ -52,20 +52,16 @@ export async function importQuestions(csv: string, dryRun: boolean, livePool?: n
   }
 }
 
-const PATCHABLE = ['category', 'difficulty', 'text', 'choices', 'fact', 'daily', 'tags', 'groupId', 'levelLocked'] as const;
-
 /**
- * Send only the changed fields plus the version the editor loaded. The server rejects unknown
- * keys, and a missing version skips its conflict check, so both are handled here.
+ * Send only the changed fields plus the version the editor loaded. Whatever the editor changed is sent, so a new
+ * field can't be forgotten here. A missing version would skip the server's conflict check.
  */
 export const updateQuestion = (id: string, patch: ContentPatch, version: number) => {
-  const body: Record<string, unknown> = { version };
-  for (const key of PATCHABLE) {
-    if (patch[key] !== undefined) body[key] = patch[key];
-  }
+  const { expiresAt, ...fields } = patch;
+  const body: Record<string, unknown> = { ...fields, version };
   // null can't be told apart from "unchanged" in the server's patch, so removing the expiry is its own flag.
-  if (patch.expiresAt === null) body.clearExpiry = true;
-  else if (patch.expiresAt !== undefined) body.expiresAt = endOfDay(patch.expiresAt);
+  if (expiresAt === null) body.clearExpiry = true;
+  else if (expiresAt !== undefined) body.expiresAt = endOfDay(expiresAt);
   return request<SavedQuestion>('PATCH', `/v1/admin/questions/${encodeURIComponent(id)}`, { body });
 };
 
