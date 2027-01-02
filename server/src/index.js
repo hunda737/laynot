@@ -40,9 +40,9 @@ try {
 const db = new Db(cfg.dbPath);
 const sender = new Sender(tg);
 const notifier = createNotifier({ sender, db, cfg });
-const content = createContent({ db, cfg });
-const admin = createAdmin({ cfg, db, sender, notifier });
 const backend = createBackend({ url: cfg.apiUrl, secret: cfg.apiSecret });
+const content = createContent({ db, cfg, backend });
+const admin = createAdmin({ cfg, db, sender, notifier });
 const bot = new Bot({ cfg, tg, sender, notifier, db, admin, content, backend });
 
 const api = createApi({ cfg, db });
@@ -58,7 +58,7 @@ const syncPhones = async () => {
   if (!(await bot.syncPhones().catch((e) => (console.error('Phone check failed:', e.message), false)))) setTimeout(syncPhones, 60_000).unref();
 };
 void syncPhones();
-const stopReminders = startReminders({ db, notifier, dailyShown: backend.dailyShown });
+const stopReminders = startReminders({ db, notifier, dailyShown: backend.dailyShown, playStats: backend.playStats });
 const stopBroadcasts = cfg.apiUrl ? startBroadcasts({ cfg, db, notifier, backend }) : () => {};
 const stopChannel = startChannelJobs({ cfg, db, sender, notifier, content });
 

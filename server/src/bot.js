@@ -137,7 +137,7 @@ export class Bot {
       case 'quiz':
         return void (await this.#sendQuiz(user));
       case 'top':
-        return void (await this.#reply(user, this.content.topText(user.lang, this.now())));
+        return void (await this.#reply(user, await this.content.topText(user.lang, this.now())));
       default:
         // /start, /play, and anything else.
         return void (await this.#welcome(user));

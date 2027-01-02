@@ -24,10 +24,10 @@ interface LiveDailyState {
   clear: () => void;
 }
 
-/** A record the result screen can show. Coins and streak are not part of the server's Daily, so they stay zero. */
-export function recordFrom(summary: Pick<DailySummary, 'day' | 'score' | 'correct' | 'total' | 'answers'>, logs: AnswerLog[]): DailyRecord {
+/** A record the result screen can show. Coins are not part of the server's Daily, so they stay zero. */
+export function recordFrom(summary: Pick<DailySummary, 'day' | 'score' | 'correct' | 'total' | 'answers' | 'streak'>, logs: AnswerLog[]): DailyRecord {
   const answers: AnswerLog[] = summary.answers.map((a, i) => logs[i] ?? { questionId: `daily-${a.idx}`, pick: null, mark: a.mark, points: a.points });
-  return { day: summary.day, score: summary.score, correct: summary.correct, total: summary.total, answers, coins: 0, streakAfter: 0 };
+  return { day: summary.day, score: summary.score, correct: summary.correct, total: summary.total, answers, coins: 0, streakAfter: summary.streak?.current ?? 0 };
 }
 
 export const useLiveDaily = create<LiveDailyState>()((set) => ({
@@ -51,7 +51,7 @@ export const useLiveDaily = create<LiveDailyState>()((set) => ({
   finish: (summary, logs, questions) => {
     set((s) => ({
       result: { record: recordFrom(summary, logs), questions },
-      today: s.today ? { ...s.today, status: 'finished', score: summary.score, correct: summary.correct } : s.today,
+      today: s.today ? { ...s.today, status: 'finished', score: summary.score, correct: summary.correct, streak: summary.streak } : s.today,
     }));
   },
   clear: () => set({ today: null, result: null }),

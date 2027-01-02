@@ -143,3 +143,27 @@ test.describe('runReminders', () => {
     assert.equal(db.getUser(1).nudges, 0);
   });
 });
+
+test('with a Go API, what a player played comes from it, not from the bot’s own records', async () => {
+  const sent = [];
+  const notifier = { toUser: async (user, text) => (sent.push([user.id, text]), 'sent') };
+  const marked = [];
+  const db = {
+    reminderCandidates: () => [
+      player({ id: 1, streak: 0, last_played_day: null }), // has a streak on the server
+      player({ id: 2, streak: 5 }), // played today on the server
+    ],
+    markReminded: (id) => marked.push(id),
+  };
+  const playStats = async () => new Map([
+    [1, { current: 4, lastDay: '2026-11-16' }],
+    [2, { current: 6, lastDay: '2026-11-17' }],
+  ]);
+  assert.equal(await runReminders({ db, notifier, now: NOW, playStats }), 1);
+  assert.deepEqual(marked, [1]);
+  assert.match(sent[0][1], /4/);
+
+  // Down: nothing is sent, and nobody is marked, so the next minute tries again.
+  assert.equal(await runReminders({ db, notifier, now: NOW, playStats: async () => null }), 0);
+  assert.deepEqual(marked, [1]);
+});

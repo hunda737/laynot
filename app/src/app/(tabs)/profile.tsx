@@ -11,7 +11,7 @@ import { useCoins } from '@/hooks/useEconomy';
 import { useTopicStats } from '@/hooks/useTopicStats';
 import { useToday } from '@/hooks/useNow';
 import { formatDay, useT } from '@/i18n';
-import { duelOutcome, useDuels } from '@/hooks/useDuels';import { effectiveStreak } from '@/lib/streak';
+import { duelOutcome, useDuels } from '@/hooks/useDuels';import { effectiveStreak, EMPTY_STREAK } from '@/lib/streak';
 import type { SectionId } from '@/lib/sections';
 import { useBoard } from '@/hooks/useBoard';
 import { useNeedsTelegram, useProfile, useProfileGaps } from '@/hooks/useProfile';
@@ -39,12 +39,14 @@ export default function Profile() {
   const profile = useProfile();
   const needsPhone = useProfileGaps().phone;
   const needsTelegram = useNeedsTelegram();
-  const streak = useGame((s) => s.streak);
+  const localStreak = useGame((s) => s.streak);
   const coins = useCoins();
   const localHistory = useGame((s) => s.dailyHistory);
-  // Live: the server keeps no streak or lifetime totals, so show what it does have: today's
+  // Live: the server keeps no lifetime totals, so show what it does have: the streak, today's
   // result and this week's points. Demo: everything from this phone.
   const serverMode = useIsLive();
+  const liveStreak = useLiveDaily((s) => s.today?.streak);
+  const streak = serverMode ? (liveStreak ?? EMPTY_STREAK) : localStreak;
   const liveRecord = useLiveDaily((s) => s.result?.record);
   const refreshLive = useLiveDaily((s) => s.refresh);
   useEffect(() => {
@@ -204,22 +206,22 @@ export default function Profile() {
           label={serverMode ? t('ranks.week') : t('profile.totalPoints')}
           style={styles.wide}
         />
+        <CountTile
+          icon="flame"
+          iconColor={colors.primary}
+          iconBg={colors.primarySoft}
+          value={effectiveStreak(streak, today)}
+          label={t('profile.streak')}
+        />
+        <CountTile
+          icon="ribbon"
+          iconColor={tints.purple.fg}
+          iconBg={tints.purple.soft}
+          value={streak.best}
+          label={t('profile.best')}
+        />
         {!serverMode && (
           <>
-            <CountTile
-              icon="flame"
-              iconColor={colors.primary}
-              iconBg={colors.primarySoft}
-              value={effectiveStreak(streak, today)}
-              label={t('profile.streak')}
-            />
-            <CountTile
-              icon="ribbon"
-              iconColor={tints.purple.fg}
-              iconBg={tints.purple.soft}
-              value={streak.best}
-              label={t('profile.best')}
-            />
             <CountTile
               icon="calendar"
               iconColor={colors.success}
