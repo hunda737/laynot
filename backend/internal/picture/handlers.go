@@ -21,7 +21,7 @@ func IsPublic(r *http.Request) bool {
 }
 
 // Mount serves pictures to anyone and lets editors add them.
-func Mount(mux *http.ServeMux, pool *pgxpool.Pool, requireUser, requireEditor func(http.Handler) http.Handler) {
+func Mount(mux *http.ServeMux, pool *pgxpool.Pool, links *Fetcher, requireUser, requireEditor func(http.Handler) http.Handler) {
 	editor := func(pattern string, fn httpx.HandlerFunc) {
 		mux.Handle(pattern, requireUser(requireEditor(httpx.Handle(fn))))
 	}
@@ -54,6 +54,22 @@ func Mount(mux *http.ServeMux, pool *pgxpool.Pool, requireUser, requireEditor fu
 			return httpx.BadRequest("bad_body", "could not read the upload")
 		}
 		key, err := Save(r.Context(), pool, auth.MustPrincipal(r.Context()).UserID, data)
+		if err != nil {
+			return err
+		}
+		httpx.WriteJSON(w, http.StatusCreated, map[string]string{"key": key})
+		return nil
+	})
+
+	editor("POST /v1/admin/pictures/link", func(w http.ResponseWriter, r *http.Request) error {
+		var body struct {
+			URL string `json:"url"`
+		}
+		if err := httpx.Decode(r, &body); err != nil {
+			return err
+		}
+		httpx.AllowTime(w, 2*linkTimeout)
+		key, err := links.SaveLink(r.Context(), pool, auth.MustPrincipal(r.Context()).UserID, body.URL)
 		if err != nil {
 			return err
 		}

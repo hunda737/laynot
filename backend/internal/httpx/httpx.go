@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 )
 
 // Error is an API error with a stable machine-readable code. Handlers return it and
@@ -137,3 +138,11 @@ func Page(r *http.Request) int {
 
 // PageSize is how many rows a staff list returns.
 const PageSize = 50
+
+// AllowTime lets one slow request take this long from now, past the server's usual read and write limits.
+func AllowTime(w http.ResponseWriter, d time.Duration) {
+	rc := http.NewResponseController(w)
+	// The read limit counts too: when it passes, Go treats the caller as gone and cancels the request.
+	_ = rc.SetReadDeadline(time.Now().Add(d))
+	_ = rc.SetWriteDeadline(time.Now().Add(d))
+}

@@ -18,9 +18,11 @@ function server(question = makeDetail(), onPatch?: () => Response) {
     if (call.path === '/v1/admin/categories') return json(200, { categories: CATEGORIES });
     if (call.path === '/v1/admin/questions/gen-1' && call.method === 'GET') return json(200, question);
     if (call.path === '/v1/admin/questions/gen-1' && call.method === 'PATCH') return onPatch ? onPatch() : json(200, question);
+    if (call.path === '/v1/admin/pictures/link') return json(201, { key: 'b'.repeat(32) });
+    if (call.path === '/v1/admin/pictures') return json(201, { key: 'a'.repeat(32) });
     return apiError(404, 'not_found');
   });
-  return { patch: () => api.calls.filter((c) => c.method === 'PATCH') };
+  return { calls: api.calls, patch: () => api.calls.filter((c) => c.method === 'PATCH') };
 }
 
 describe('game fields in the editor', () => {
@@ -43,6 +45,43 @@ describe('game fields in the editor', () => {
       expiresAt: '2026-12-31T23:59:59Z',
       levelLocked: true,
     });
+  });
+
+  it('saves an uploaded picture, and removing one', async () => {
+    const s = server(makeDetail({ picture: '' }), () => json(200, makeQuestion({ picture: 'a'.repeat(32), version: 4 })));
+    const user = userEvent.setup();
+    const first = renderRoutes({ route: '/questions/gen-1/edit', routes, user: makeUser({ role: 'editor' }) });
+    await user.upload(await screen.findByLabelText('Picture file'), new File(['x'], 'badge.png', { type: 'image/png' }));
+    await screen.findByAltText('Picture for this question');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(s.patch()).toHaveLength(1));
+    expect(s.patch()[0].body).toEqual({ version: 3, picture: 'a'.repeat(32) });
+    first.unmount();
+
+    const again = server(makeDetail({ picture: 'a'.repeat(32) }));
+    renderRoutes({ route: '/questions/gen-1/edit', routes, user: makeUser({ role: 'editor' }) });
+    await user.click(await screen.findByRole('button', { name: 'Remove picture' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(again.patch()).toHaveLength(1));
+    expect(again.patch()[0].body).toEqual({ version: 3, picture: '' });
+  });
+
+  it('saves a picture from a link, and Enter in the link does not save the question', async () => {
+    const s = server(makeDetail({ picture: '' }));
+    const user = userEvent.setup();
+    renderRoutes({ route: '/questions/gen-1/edit', routes, user: makeUser({ role: 'editor' }) });
+    const field = await screen.findByLabelText('Or paste a picture link');
+    await user.type(field, 'badge.png{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('starting with https://');
+    await user.clear(field);
+    await user.type(field, 'https://pictures.test/badge.png{Enter}');
+    await screen.findByAltText('Picture for this question');
+    expect(field).toHaveValue('');
+    expect(s.calls.find((c) => c.path === '/v1/admin/pictures/link')?.body).toEqual({ url: 'https://pictures.test/badge.png' });
+    expect(s.patch()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(s.patch()).toHaveLength(1));
+    expect(s.patch()[0].body).toEqual({ version: 3, picture: 'b'.repeat(32) });
   });
 
   it('removes an expiry with its own flag, since null looks like "unchanged" to the server', async () => {

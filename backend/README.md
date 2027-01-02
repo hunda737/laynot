@@ -134,13 +134,14 @@ A question can carry one picture, named by `picture`: a key made from the image'
 
 - **Built-in flags** (195) come from [flag-icons](https://github.com/lipis/flag-icons) (MIT, `internal/picture/flags/LICENSE`), rendered to 640px PNGs by `app/scripts/build-flags.mjs`. The app keeps the same files in `app/assets/flags`.
 - **Built-in logos** (140) come from [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0), and 11 Ethiopian ones from Wikimedia Commons (`internal/picture/logos/CREDITS.md`), built by `app/scripts/build-logos.mjs`; 40 more Ethiopian ones come from the companies' own sites and apps (`build-logos-ethiopia.mjs`). The trademarks stay their owners'.
-- **Uploads** are JPG or PNG, read from the bytes, at most 2 MB, each side 100 to 4000px, no more than 4:1. The file name is dropped. The portal and the app show them; the bot never posts them.
+- **Uploads** are JPG or PNG, read from the bytes, at most 2 MB, each side 100 to 4000px, no more than 4:1. The file name is dropped. They can also be given as a web link: the server downloads the picture once and keeps its own copy, so nothing is loaded from the link later. Only public addresses on ports 80 and 443 are opened, at most 15 seconds and 5 redirects. The portal and the app show them; the bot never posts them.
 
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/v1/pictures/{key}` | No sign-in (`<img>` can't send headers). Cached for good |
 | GET 🔒 | `/v1/admin/pictures/flags` | Editor or admin. The built-in flags and their keys |
 | POST 🔒 | `/v1/admin/pictures` | Editor or admin. The image as the raw body → `{key}` |
+| POST 🔒 | `/v1/admin/pictures/link` | Editor or admin. `{url}` → `{key}`. `400 image_link_invalid` says what is wrong with the link, `image_invalid` with the picture |
 
 **Older apps.** An app says it can show pictures with `?pictures=1` on every call and on the room socket. Without it, Topic Play, practice and new duels and rooms leave picture questions out, Flags isn't listed, and `capitals` is sent as `geography`. A Daily, duel, room or round that already holds a picture question answers `410 update_required`; no other question is swapped in.
 
@@ -248,7 +249,7 @@ All the numbers above are starting values to tune with real data. They are const
 | GET | `/v1/admin/questions?status=&category=&difficulty=&daily=true\|false&q=&page=` | `daily=true` is the Daily Challenge reserve, `daily=false` the category questions |
 | POST | `/v1/admin/questions/bulk` | `{ids, action, note?}` for up to 500 questions → `{done, failed: [{id, code, message}]}`. The workflow actions plus `publish` (approves; for admins, drafts too) |
 | POST | `/v1/admin/questions` | Creates a draft. The id continues the category's numbering |
-| POST | `/v1/admin/questions/import?dryRun=true` | Bulk-create drafts from a CSV sent as the raw body (`Content-Type: text/csv`, up to 2 MB and 500 rows). All or nothing. Always answers `{rows, created, dryRun, errors: [{row, message}]}`. A dry run checks the file and always answers 200. A real run with problems answers 422 and creates nothing. See [CSV import](#csv-import). The optional `picture` column takes a country code with a built-in flag (such as `et`); two rows are duplicates when text and picture both match |
+| POST | `/v1/admin/questions/import?dryRun=true` | Bulk-create drafts from a CSV sent as the raw body (`Content-Type: text/csv`, up to 2 MB and 500 rows). All or nothing. Always answers `{rows, created, dryRun, errors: [{row, message}]}`. A dry run checks the file and always answers 200. A real run with problems answers 422 and creates nothing. See [CSV import](#csv-import). The optional `picture` column takes a country code with a built-in flag (such as `et`) or a web link to a JPG or PNG; two rows are duplicates when text and picture both match |
 | GET | `/v1/admin/questions/attention` | Questions that need a look (see above) |
 | GET | `/v1/admin/questions/{id}` | Includes revisions, open reports and `stats` (null until someone has seen it) |
 | PATCH | `/v1/admin/questions/{id}` | Send `version` to detect conflicting edits. Published and retired questions can only be edited by an admin. Also takes `tags`, `groupId`, `expiresAt` (`clearExpiry: true` removes it) and `levelLocked`. Setting `daily` on a question players have already seen adds `exposure: {players}` to the response |
@@ -272,7 +273,7 @@ All the numbers above are starting values to tune with real data. They are const
 
 #### CSV import
 
-One header row, then one row per question. Header names are case-insensitive and may be in any order; `daily`, `tags`, `group_id` and `expires_at` are optional. Blank rows are skipped, and a UTF-8 byte order mark (what Excel adds) is accepted.
+One header row, then one row per question. Header names are case-insensitive and may be in any order; `daily`, `tags`, `group_id`, `expires_at` and `picture` are optional. Blank rows are skipped, and a UTF-8 byte order mark (what Excel adds) is accepted.
 
 | Column | Notes |
 | --- | --- |
@@ -286,6 +287,7 @@ One header row, then one row per question. Header names are case-insensitive and
 | `tags` | Optional. Separated by `\|` or `;` (commas belong to the CSV), up to 8. The first is the subtopic |
 | `group_id` | Optional. Near-duplicates and translations share one, so a player never gets both |
 | `expires_at` | Optional. A date like `2026-12-31`, the last day the question is served |
+| `picture` | Optional. A country code with a built-in flag (`et`), or a web link (`https://…`) to a JPG or PNG up to 2 MB. Checking the file downloads the linked pictures, 3 at a time and for up to 2 minutes in all; each link that fails is reported with its row. Links that worked are remembered for an hour, so choosing the file again only downloads the rest |
 
 The rules are the same as for creating a question by hand. Extra checks: `text_en` must not repeat another row or a question already in the bank (case-insensitive). Every problem in the file is reported with its line number (the header is line 1; a row with line breaks inside quotes counts from its first line), and nothing is created if there is any. Imported questions are drafts with a "csv import" note on their first revision.
 

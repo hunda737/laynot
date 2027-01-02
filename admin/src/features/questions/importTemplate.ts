@@ -49,7 +49,7 @@ const EXAMPLE: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   tags: 'cities|ethiopia', // separated by | or ; because commas belong to the CSV
   group_id: '',
   expires_at: '', // a date like 2026-12-31, or empty for never
-  picture: '', // a country code such as et for that flag, or empty
+  picture: '', // a country code such as et for that flag, a picture's web link, or empty
 };
 
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
